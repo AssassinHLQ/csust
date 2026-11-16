@@ -353,7 +353,7 @@ func _apply_skin() -> void:
 			continue
 		var am := m.mesh as ArrayMesh
 		for s in am.get_surface_count():
-			var src := am.surface_get_material(s) as StandardMaterial3D
+			var src := m.get_active_material(s) as StandardMaterial3D
 			var sm := ShaderMaterial.new()
 			sm.shader = SKIN_SHADER
 			if src != null:

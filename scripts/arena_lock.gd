@@ -529,17 +529,17 @@ func _on_boss_died(_by: float) -> void:
 
 
 func _lower_walls() -> void:
-	_fade_ceiling(0.0, 2.6)
-	var i := 0
+	_restore_ceiling_player()
+	if _ceiling_tween != null and _ceiling_tween.is_valid():
+		_ceiling_tween.kill()
+	if is_instance_valid(_ceiling):
+		_ceiling.queue_free()
 	for w in _walls:
-		if w == null or not is_instance_valid(w):
-			continue
-		var buried := float(w.get_meta("buried_y", w.position.y))
-		var tw := create_tween()
-		tw.tween_interval(0.12 * float(i))
-		tw.tween_property(w, "position:y", buried, 2.6) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		i += 1
+		if is_instance_valid(w):
+			w.queue_free()
+	_walls.clear()
+	if is_instance_valid(_boss):
+		_boss.queue_free()
 	Sfx.play("ui_close", -2.0)
 
 

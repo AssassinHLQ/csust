@@ -121,7 +121,7 @@
 |---|---|---|---|---|---|
 | 工具墙图标（7-Zip / GitHub / hashcat / Ollama / 知天下）<br>`assets/icons` | Simple Icons（CC0 矢量）+ 各商标持有人；hashcat / 知天下 图标由使用者提供 | Simple Icons 官网 / GitHub；用户提供 | https://simpleicons.org/ | 矢量图 CC0 1.0；图标本身是各厂商商标，仅作演示与识别用 | CC0 只覆盖著作权、不授予商标权；知天下图标对外发布前需向主办方确认 |
 | 剧情文本（开场 / 设定）<br>`story` | 本项目作者 | 本项目（本地制作） | 本地来源，尚无外部链接 | MIT；原文 `LICENSE` | story/开场.txt、story/设定.md；角色名来自 Blue Archive，属同人创作 |
-| 项目图标<br>`icon.png` | 待确认 | 待查（现有记录未注明来源平台） | 本地来源，尚无外部链接 | 待确认（若不是原创请替换） |  |
+| 项目图标<br>`icon.png` | 使用者自行设计 | 本项目（本地制作） | 使用者提供 | 由使用者设计，具体授权由使用者决定 | 使用者确认图标为自己设计 |
 | 柴关电脑城配置单插图（B300 / 八卡 5090 两张）<br>`assets/story` | 本项目作者（Pillow 排版）+ AI 生成（GPT-Image 2.5，接口 usa0.top） | 本地 Pillow 排版；usa0.top（GPT-Image 2.5 接口） | https://usa0.top | 排版与文案为本项目原创（MIT）；B300 那张右侧为 AI 生成图，5090 那张右侧为网络整机图（见 SOURCES.md）；原文 `LICENSE` | 两张都是 1600×970：config_sheet.png（B300）、config_sheet_5090.png（八卡 5090）、hero_b300.png（AI 机器照）；中文用微软雅黑排版 |
 | 游戏开发部活动室配图（买完电脑 · 确认收货地址）<br>`assets/story/gamedev_room.jpg` | Blue Archive 游戏内场景（NEXON Games / Yostar）；截图由使用者提供 | Blue Archive 游戏（用户提供截图） | 用户 2026-11 提供的桌面文件 BG_GameDevRoom.jpg | 专有：仅本地学习演示，不可商用、不可再分发 | 商店买完整机后，选「确认收货地址」弹出；下方配文「千禧年学院一年级游戏开发部活动室」。`.gitignore` 排除，缺图时对话会跳过这一步 |
 | 配置单悬停用的零件照片（19 张）<br>`assets/story/parts` | NVIDIA / Intel / AMD / 三星 / 金百达 / 超花（Super Flower）/ Corsair 等厂商及知乎、IT之家、搜狐、什么值得买、阿里巴巴、中国制造网等媒体/商城 | 厂商官网；知乎 / IT之家 / 搜狐 / 什么值得买 / 阿里巴巴 / 中国制造网等 | 逐张出处见 assets/story/parts/SOURCES.md | 第三方新闻 / 商品图，**未获授权**：仅限本地学习演示，不得再分发、不得商用 | 逐张作者、平台与网址保留在 assets/story/parts/SOURCES.md，不将网络产品照片写成本项目原创。 |

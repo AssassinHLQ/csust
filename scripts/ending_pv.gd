@@ -23,6 +23,7 @@ const SLIDES := [
 	"res://assets/ending_pv/07_decagrammaton.jpg",
 ]
 const SIDE_CROP := 0.05
+const SLIDE_SECONDS := 9.0
 
 enum Phase { IDLE, VICTORY, FADE, CREDITS, COMPLETE, RETURN }
 var phase := Phase.IDLE
@@ -42,6 +43,7 @@ var _page: Control
 var _slide: TextureRect
 var _slide_index := -1
 var _slide_requested := {}
+var _slide_cache := {}
 var _black: ColorRect
 var _victory: VBoxContainer
 var _roll: VBoxContainer
@@ -106,12 +108,13 @@ func _build() -> void:
 	_slide.stretch_mode = TextureRect.STRETCH_SCALE
 	_slide.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slide.hide()
-	_page.add_child(_slide)
+	_root.add_child(_slide)
+	_root.move_child(_slide, _page.get_index())
 	var shade := ColorRect.new()
 	shade.size = PAGE
-	shade.color = Color(0, 0, 0, 0.68)
+	shade.color = Color(0, 0, 0, 0.24)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slide.add_sibling(shade)
+	_page.add_child(shade)
 	shade.hide()
 	shade.name = "CreditsShade"
 	var font := UiSkinLib.ui_font()
@@ -206,14 +209,16 @@ func _request_slide(index: int) -> void:
 		_slide_requested[index] = true
 
 
-func _update_slide(progress: float) -> void:
-	var scaled := clampf(progress, 0.0, 0.999999) * SLIDES.size()
-	var index := int(scaled)
+func _update_slide(seconds: float) -> void:
+	var scaled := maxf(seconds, 0.0) / SLIDE_SECONDS
+	var index := int(scaled) % SLIDES.size()
 	if index != _slide_index:
 		_request_slide(index)
-		if ResourceLoader.load_threaded_get_status(SLIDES[index]) != ResourceLoader.THREAD_LOAD_LOADED:
-			return
-		var texture := ResourceLoader.load_threaded_get(SLIDES[index]) as Texture2D
+		if not _slide_cache.has(index):
+			if ResourceLoader.load_threaded_get_status(SLIDES[index]) != ResourceLoader.THREAD_LOAD_LOADED:
+				return
+			_slide_cache[index] = ResourceLoader.load_threaded_get(SLIDES[index]) as Texture2D
+		var texture := _slide_cache[index] as Texture2D
 		if texture == null:
 			return
 		var atlas := AtlasTexture.new()
@@ -223,12 +228,13 @@ func _update_slide(progress: float) -> void:
 		_slide.texture = atlas
 		_slide_index = index
 		_slide.show()
-		_request_slide(index + 1)
+		_request_slide((index + 1) % SLIDES.size())
 	var image_size := _slide.texture.get_size()
-	var scale_factor := maxf(PAGE.x / image_size.x, PAGE.y / image_size.y)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var scale_factor := maxf(viewport_size.x / image_size.x, viewport_size.y / image_size.y) * 1.12
 	_slide.size = image_size * scale_factor
-	_slide.position = Vector2((PAGE.x - _slide.size.x) * 0.5,
-		-(maxf(_slide.size.y - PAGE.y, 0.0)) * (scaled - index))
+	_slide.position = Vector2((viewport_size.x - _slide.size.x) * 0.5,
+		-(maxf(_slide.size.y - viewport_size.y, 0.0)) * fposmod(scaled, 1.0))
 
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
@@ -292,7 +298,7 @@ func _advance(seconds: float) -> void:
 				if _music.stream != null:
 					_music.play()
 		Phase.CREDITS:
-			_update_slide(_elapsed / _roll_duration)
+			_update_slide(_elapsed)
 			_roll.position.y = PAGE.y - _roll_distance * minf(_elapsed / _roll_duration, 1.0)
 			_skip.visible = _elapsed >= 5.0
 			if _elapsed >= _roll_duration:

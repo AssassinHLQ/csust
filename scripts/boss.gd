@@ -251,7 +251,8 @@ func _build_model() -> void:
 		for s in am.get_surface_count():
 			var mat := am.surface_get_material(s)
 			if mat is StandardMaterial3D:
-				var sm := mat as StandardMaterial3D
+				var sm := mat.duplicate() as StandardMaterial3D
+				m.set_surface_override_material(s, sm)
 				var key := sm.resource_name
 				if tex_map.has(key):
 					var tex: Texture2D = load(tex_map[key])

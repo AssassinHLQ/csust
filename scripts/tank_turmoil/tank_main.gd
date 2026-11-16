@@ -1255,8 +1255,8 @@ func _laser_path_hits_target_exact(owner: int, target: int, angle: float) -> boo
 	var bounces := 0
 	for step_index in 2600:
 		var bounced := false
-		if fast_wall(Vector2(position.x + velocity.x, position.y)): velocity.x *= -1.0; bounced = true
-		if fast_wall(Vector2(position.x, position.y + velocity.y)): velocity.y *= -1.0; bounced = true
+		if circle_hits_wall(Vector2(position.x + velocity.x, position.y), 1.0): velocity.x *= -1.0; bounced = true
+		if circle_hits_wall(Vector2(position.x, position.y + velocity.y), 1.0): velocity.y *= -1.0; bounced = true
 		if bounced:
 			bounces += 1
 			if bounces >= 10: return false

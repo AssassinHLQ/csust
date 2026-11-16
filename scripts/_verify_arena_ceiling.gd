@@ -100,6 +100,9 @@ func _unit() -> void:
 	lock._confine_below_ceiling(player)
 	_check(player.position.y + 1.5 < 100.0 and is_zero_approx(player.velocity.y) and is_equal_approx(player.velocity.x, 12.0), "already airborne player returns inside with ascent cancelled")
 	player.set_collision_mask_value(5, true)
+	var defeated_boss := Node3D.new()
+	lock.add_child(defeated_boss)
+	lock._boss = defeated_boss
 	lock._lower_walls()
 	await physics_frame
 	await physics_frame
@@ -107,8 +110,8 @@ func _unit() -> void:
 	_check(not player.get_collision_mask_value(Arena.CEILING_LAYER) and player.get_collision_mask_value(5), "release restores ceiling bit and preserves other mask changes")
 	await _move(player, Vector3(0, 95, 0), Vector3.UP * 20.0)
 	_check(player.position.y > 110.0, "flight passes above Y100 after victory", player.position)
-	await create_timer(3.3).timeout
-	_check(not lock._ceiling.visible, "red ceiling hides after release fade")
+	_check(not is_instance_valid(lock._ceiling) and lock._walls.is_empty(), "victory removes ceiling and walls completely")
+	_check(not is_instance_valid(defeated_boss), "victory removes the defeated final boss")
 	player.set_collision_mask_value(Arena.CEILING_LAYER, true)
 	lock._bind_ceiling_player(player)
 	lock._fade_ceiling(1.0, 0.0)
