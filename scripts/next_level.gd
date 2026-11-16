@@ -27,6 +27,7 @@ const DevMode := preload("res://scripts/dev_mode.gd")
 ## 终局「校园封锁 + 最终 BOSS」（用户 2026-11-13）。见 `scripts/arena_lock.gd`。
 const ArenaLockScript := preload("res://scripts/arena_lock.gd")
 const EndingPVScript := preload("res://scripts/ending_pv.gd")
+const MechState := preload("res://scripts/mech_state.gd")
 ## 自由摄像头（开发者模式 F7，2026-11-12 用户要的拍摄工具）。见 `free_camera.gd`。
 const FreeCamScript := preload("res://scripts/free_camera.gd")
 ## 和 `game.gd::PERF_KEY` 保持一致
@@ -89,6 +90,7 @@ const SKY_POOL := ["day", "pink", "overcast", "coldsunset", "bluesunset"]
 const SKY_DEFAULT := "pink"
 ## 上一次抽到的 key：避免连续两次同一张（关卡来回切的时候很明显）。
 static var _last_sky := ""
+static var _workshop_kei_departed := false
 
 @onready var _player: Node3D = $Player
 @onready var _hud: CanvasLayer = $HUD
@@ -683,6 +685,7 @@ var _party: Array[Node3D] = []
 func _spawn_party(boss: Node3D) -> void:
 	if _player == null or _party.size() > 0:
 		return
+	_remove_workshop_kei()
 	var ps := load("res://scenes/companion.tscn") as PackedScene
 	if ps == null:
 		push_warning("[ConstructivistLevel] 找不到 companion.tscn，主角团没来")
@@ -838,9 +841,30 @@ func _open_exit_door() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_workshop_kei()
 	_update_campus_visibility()
 	_tick_perf_overlay(delta)
 	_tick_key_echo(delta)
+
+
+func _update_workshop_kei() -> void:
+	if _workshop_kei_departed:
+		_remove_workshop_kei()
+		return
+	if not MechState.carrier_unlocked():
+		return
+	if not is_instance_valid(_player):
+		return
+	var local_pos := to_local(_player.global_position)
+	if absf(local_pos.x) > 15.0 or absf(local_pos.z) > 10.0:
+		_remove_workshop_kei()
+
+
+func _remove_workshop_kei() -> void:
+	_workshop_kei_departed = true
+	var kei := get_node_or_null("Kei")
+	if is_instance_valid(kei):
+		kei.queue_free()
 
 
 ## 校园泼溅的可见性闸门：
