@@ -60,6 +60,22 @@ func _run() -> void:
 	_check(ending.phase == Ending.Phase.CREDITS and ending._black.color.a == 1.0, "全黑后开始滚动")
 	_check(ending._music.playing, "滚动时钢琴曲在播放")
 	_check(root.disable_3d, "黑底片尾停止校园3D绘制")
+	_check(Ending.SLIDES.size() == 7, "片尾七张图片")
+	for i in Ending.SLIDES.size():
+		var progress := float(i) / Ending.SLIDES.size()
+		var deadline := Time.get_ticks_msec() + 15000
+		while ending._slide_index != i and Time.get_ticks_msec() < deadline:
+			ending._update_slide(progress)
+			await process_frame
+		_check(ending._slide_index == i, "图片按顺序加载 %d" % (i + 1))
+		if ending._slide_index == i:
+			var atlas := ending._slide.texture as AtlasTexture
+			_check(is_equal_approx(atlas.region.position.x, atlas.atlas.get_width() * 0.05)
+				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * 0.9),
+				"图片左右各裁 5%% %d" % (i + 1))
+			var top := ending._slide.position.y
+			ending._update_slide(progress + 0.5 / Ending.SLIDES.size())
+			_check(ending._slide.position.y < top, "图片视野向下扫动 %d" % (i + 1))
 	MusicLib.play("mondrian")
 	_check(MusicLib.current().is_empty(), "延迟天空还原不能抢回校园 BGM")
 	var first_y := ending._roll.position.y

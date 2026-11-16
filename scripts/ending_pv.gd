@@ -13,6 +13,16 @@ const VICTORY_SECONDS := 4.0
 const FADE_SECONDS := 4.5
 const END_HOLD := 6.0
 const PAGE := Vector2(1280, 720)
+const SLIDES := [
+	"res://assets/ending_pv/01_gamedev.jpg",
+	"res://assets/ending_pv/02_aris.png",
+	"res://assets/ending_pv/03_teaser.jpg",
+	"res://assets/ending_pv/04_millenium_18.jpg",
+	"res://assets/ending_pv/05_millenium_58.jpg",
+	"res://assets/ending_pv/06_pv4.jpg",
+	"res://assets/ending_pv/07_decagrammaton.jpg",
+]
+const SIDE_CROP := 0.05
 
 enum Phase { IDLE, VICTORY, FADE, CREDITS, COMPLETE, RETURN }
 var phase := Phase.IDLE
@@ -29,6 +39,9 @@ var _previous_disable_3d := false
 var _previous_music := ""
 var _root: Control
 var _page: Control
+var _slide: TextureRect
+var _slide_index := -1
+var _slide_requested := {}
 var _black: ColorRect
 var _victory: VBoxContainer
 var _roll: VBoxContainer
@@ -88,6 +101,19 @@ func _build() -> void:
 	_page.size = PAGE
 	_page.clip_contents = true
 	_root.add_child(_page)
+	_slide = TextureRect.new()
+	_slide.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_slide.stretch_mode = TextureRect.STRETCH_SCALE
+	_slide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slide.hide()
+	_page.add_child(_slide)
+	var shade := ColorRect.new()
+	shade.size = PAGE
+	shade.color = Color(0, 0, 0, 0.68)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slide.add_sibling(shade)
+	shade.hide()
+	shade.name = "CreditsShade"
 	var font := UiSkinLib.ui_font()
 	if font != null:
 		var theme := Theme.new()
@@ -126,6 +152,9 @@ func _build() -> void:
 			if not String(row["platform"]).is_empty():
 				var platform := _label(names, row["platform"], 18, Color(0.7, 0.76, 0.82))
 				platform.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			for source in row["sources"]:
+				var source_label := _label(names, "来源：" + source, 15, Color(0.75, 0.8, 0.85))
+				source_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_gap(_roll, 48)
 	_label(_roll, "免责声明", 28, Color(0.94, 0.86, 0.65))
 	_label(_roll, CreditsData.DISCLAIMER, 23, Color(0.8, 0.82, 0.86))
@@ -166,7 +195,40 @@ func _build() -> void:
 		if _music.stream is AudioStreamOggVorbis:
 			(_music.stream as AudioStreamOggVorbis).loop = false
 	_layout()
+	_request_slide(0)
 	get_viewport().size_changed.connect(_layout)
+
+
+func _request_slide(index: int) -> void:
+	if index < 0 or index >= SLIDES.size() or _slide_requested.has(index):
+		return
+	if ResourceLoader.load_threaded_request(SLIDES[index], "Texture2D") == OK:
+		_slide_requested[index] = true
+
+
+func _update_slide(progress: float) -> void:
+	var scaled := clampf(progress, 0.0, 0.999999) * SLIDES.size()
+	var index := int(scaled)
+	if index != _slide_index:
+		_request_slide(index)
+		if ResourceLoader.load_threaded_get_status(SLIDES[index]) != ResourceLoader.THREAD_LOAD_LOADED:
+			return
+		var texture := ResourceLoader.load_threaded_get(SLIDES[index]) as Texture2D
+		if texture == null:
+			return
+		var atlas := AtlasTexture.new()
+		atlas.atlas = texture
+		var size := texture.get_size()
+		atlas.region = Rect2(size.x * SIDE_CROP, 0.0, size.x * (1.0 - SIDE_CROP * 2.0), size.y)
+		_slide.texture = atlas
+		_slide_index = index
+		_slide.show()
+		_request_slide(index + 1)
+	var image_size := _slide.texture.get_size()
+	var scale_factor := maxf(PAGE.x / image_size.x, PAGE.y / image_size.y)
+	_slide.size = image_size * scale_factor
+	_slide.position = Vector2((PAGE.x - _slide.size.x) * 0.5,
+		-(maxf(_slide.size.y - PAGE.y, 0.0)) * (scaled - index))
 
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
@@ -222,12 +284,15 @@ func _advance(seconds: float) -> void:
 				_roll_distance = PAGE.y + _roll.get_combined_minimum_size().y
 				_victory.hide()
 				_roll.show()
+				_page.get_node("CreditsShade").show()
+				_update_slide(0.0)
 				# 黑底正片期间停掉校园的3D绘制，保留滚动署名与音频。
 				get_viewport().disable_3d = true
 				Sfx.stop_all()
 				if _music.stream != null:
 					_music.play()
 		Phase.CREDITS:
+			_update_slide(_elapsed / _roll_duration)
 			_roll.position.y = PAGE.y - _roll_distance * minf(_elapsed / _roll_duration, 1.0)
 			_skip.visible = _elapsed >= 5.0
 			if _elapsed >= _roll_duration:
@@ -254,6 +319,9 @@ func _finish_credits() -> void:
 	phase = Phase.COMPLETE
 	_roll.hide()
 	_skip.hide()
+	_slide.hide()
+	_slide.texture = null
+	_page.get_node("CreditsShade").hide()
 	_end_card.show()
 	completed.emit()
 

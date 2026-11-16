@@ -952,6 +952,18 @@ const ENTRIES := [
 	},
 	{
 		"group": "剧情与图标",
+		"path": "assets/ending_pv",
+		"title": "片尾 PV 图片（七张）",
+		"author": "原作者待核实",
+		"platform": "用户提供",
+		"license": "原始许可待核实",
+		"distributed": true,
+		"source": "用户提供的桌面图片；原始出处待核实",
+		"license_file": "",
+		"note": "片尾展示时左右各裁切 5%；第三张文件名含碧蓝档案预告片信息，具体来源与权利仍待核实。",
+	},
+	{
+		"group": "剧情与图标",
 		"path": "assets/icons",
 		"title": "工具墙图标（7-Zip / GitHub / hashcat / Ollama / 知天下）",
 		"author": "Simple Icons（CC0 矢量）+ 各商标持有人；hashcat / 知天下 图标由使用者提供",
@@ -1180,11 +1192,15 @@ static func ending_sections() -> Array[Dictionary]:
 			if not indices.has(key):
 				indices[key] = rows.size()
 				rows.append({"author": entry["author"], "platform": entry["platform"],
-					"titles": PackedStringArray()})
+					"titles": PackedStringArray(), "sources": PackedStringArray()})
 			var index: int = indices[key]
 			var titles: PackedStringArray = rows[index]["titles"]
 			if not titles.has(entry["title"]):
 				titles.append(entry["title"])
 			rows[index]["titles"] = titles
+			var sources: PackedStringArray = rows[index]["sources"]
+			if not entry["source"].is_empty() and not sources.has(entry["source"]):
+				sources.append(entry["source"])
+			rows[index]["sources"] = sources
 		sections.append({"group": group, "rows": rows})
 	return sections
