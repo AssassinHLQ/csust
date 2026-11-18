@@ -320,6 +320,10 @@ func _player_state() -> String:
 
 ## ── F3 性能浮层 ──
 func _toggle_perf_overlay() -> void:
+	if _is_player_in_esports_room():
+		if _perf_layer != null:
+			_perf_layer.visible = false
+		return
 	if _perf_layer == null:
 		_build_perf_overlay()
 	_perf_layer.visible = not _perf_layer.visible
@@ -355,6 +359,9 @@ func _build_perf_overlay() -> void:
 
 
 func _tick_perf_overlay(delta: float) -> void:
+	if _perf_layer != null and _is_player_in_esports_room():
+		_perf_layer.visible = false
+		return
 	if _perf_layer == null or not _perf_layer.visible:
 		return
 	_perf_dts.append(delta * 1000.0)
@@ -371,6 +378,12 @@ func _tick_perf_overlay(delta: float) -> void:
 		return
 	_perf_clock = 0.0
 	_update_perf_overlay()
+
+
+func _is_player_in_esports_room() -> bool:
+	var room := get_node_or_null("EsportsRoom")
+	var area := room.get_node_or_null("MusicZone") as Area3D if room != null else null
+	return area != null and _player != null and area.get_overlapping_bodies().has(_player)
 
 
 func _update_perf_overlay() -> void:

@@ -78,6 +78,8 @@ func _run() -> void:
 			tex.get_height() if tex else 0])
 	var defeat: AudioStream = _tank.get("SOUND_MOMOI_DEFEAT")
 	_check(defeat != null, "桃井败北音效已加载")
+	var ex_skill: AudioStream = _tank.get("SOUND_MOMOI_EX_SKILL")
+	_check(ex_skill != null and ex_skill.get_length() > 0.0, "桃井强化语音已加载")
 	var victory: AudioStream = _tank.get("SOUND_ALICE_VICTORY")
 	_check(victory != null and absf(victory.get_length() - 1.25) < 0.05, "爱丽丝获胜语音已加载，时长约 1.25 秒")
 
@@ -188,7 +190,7 @@ func _run() -> void:
 	_check(not bool(_tank.call("_kei_protects_alice", 0, 4)), "爱丽丝仍可攻击凯伊")
 	_check(int(_tank.call("homing_target", 4, battle[0].pos)) != 0, "凯伊不会以爱丽丝为目标")
 	_check(float(_tank.call("ai_skill", 3)) < float(_tank.call("ai_skill", 4)), "桃井反应弱于凯伊")
-	_check(is_equal_approx(float(_tank.call("ai_laser_skill", 2)), 0.72) and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 0.58), "柚子和凯伊使用较低的激光命中率")
+	_check(is_equal_approx(float(_tank.call("ai_laser_skill", 2)), 0.72) and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 0.82), "凯伊激光命中判定提速但仍保留射偏")
 	battle[1].pos = Vector2(400, 400)
 	battle[1].angle = PI / 2.0
 	battle[1].weapon = "laser"
@@ -321,6 +323,10 @@ func _run() -> void:
 	_tank.set("pickup_timer", 100.0)
 	_tank.call("update_pickups", 0.0)
 	_check(str(battle[1].weapon) == "laser", "小绿到达后成功拾取激光")
+	var pickups_before_laser_overlap := (_tank.get("pickups") as Array).size()
+	_tank.get("pickups").append({"pos": Vector2(400, 600), "kind": "shotgun"})
+	_tank.call("update_pickups", 0.0)
+	_check(str(battle[1].weapon) == "laser" and (_tank.get("pickups") as Array).size() == pickups_before_laser_overlap + 1, "小绿持激光时不会覆盖武器或捡走其他道具")
 	_tank.call("new_round")
 	battle = _tank.get("tanks")
 	battle[1].pos = Vector2(400, 400)
@@ -651,7 +657,54 @@ func _run() -> void:
 	_tank.set("suppress_space_fire", true)
 	_tank.call("release_all")
 	_check(not bool(_tank.get("suppress_space_fire")), "退出与重新进入时清除残留空格抑制")
+	_tank.set("momoi_losses", 9)
 	_tank.call("new_round")
+	var loss_round: Array = _tank.get("tanks")
+	for i in [1, 2, 4]: loss_round[i].alive = false
+	_tank.call("tank_was_hit", 3)
+	_check(bool(_tank.get("momoi_cheat_next_round")) and int(_tank.get("momoi_losses")) == 0,
+		"桃井第十次败局会预约强化局")
+	_tank.call("new_round")
+	var powered_round: Array = _tank.get("tanks")
+	_check(bool(_tank.get("momoi_cheat_active")) and str(powered_round[3].weapon) == "laser"
+		and int(powered_round[3].ammo) == -1, "下一局桃井开场拥有无限弹药激光")
+	var ex_skill_playing := false
+	for child in _tank.get_children():
+		if child is AudioStreamPlayer and child.stream == ex_skill and child.playing:
+			ex_skill_playing = true
+	_check(ex_skill_playing, "强化局开场播放桃井 EX 技能语音")
+	_tank.get("walls").clear()
+	_tank.call("build_prediction_mask")
+	for i in [2, 4]: powered_round[i].alive = false
+	powered_round[1].pos = Vector2(950, 750)
+	powered_round[3].pos = Vector2(400, 400)
+	powered_round[3].angle = 0.0
+	powered_round[3].cooldown = 0.0
+	powered_round[0].pos = Vector2(800, 600)
+	_tank.get("bullets").append({"pos": Vector2(350, 400), "vel": Vector2(200, 0),
+		"owner": 0, "weapon": "normal", "life": 2.0, "grace": 0.0, "bounces": 0})
+	_tank.set("ai_danger_budget", 0)
+	_tank.call("update_ai", 3, 1.0 / 60.0)
+	_check(Vector2(powered_round[3].danger_velocity).length_squared() > 0.0,
+		"强化桃井会像柚子一样优先预测并躲避来袭子弹")
+	_tank.get("bullets").clear()
+	powered_round[1].alive = true
+	powered_round[1].pos = Vector2(950, 750)
+	powered_round[3].pos = Vector2(400, 400)
+	powered_round[3].angle = 0.0
+	powered_round[3].cooldown = 0.0
+	powered_round[0].pos = Vector2(500, 400)
+	_tank.call("fire", 3)
+	_check(not bool(powered_round[0].alive) and int(powered_round[3].ammo) == -1,
+		"桃井激光沿用小绿命中逻辑且射击不消耗弹药")
+	powered_round[0].alive = true
+	powered_round[3].cooldown = 0.0
+	_tank.call("fire", 3)
+	_check(not bool(powered_round[0].alive) and int(powered_round[3].ammo) == -1,
+		"桃井可重复连发激光且弹药保持无限")
+	_tank.call("new_round")
+	_check(not bool(_tank.get("momoi_cheat_active")) and str((_tank.get("tanks") as Array)[3].weapon) == "normal",
+		"强化效果只持续一局")
 
 	# ── ⑥ 输入：喂一个 W 事件，主角应该动 ──
 	# 倒计时（2.8 秒）走完之前 `_process()` 不动坦克，所以先把倒计时清零并放一帧。
@@ -749,6 +802,7 @@ func _check_host() -> void:
 			gm.append(str(m["name"]))
 		_check(gm.has("_build_esports_desk_play"), "game.gd 有 _build_esports_desk_play()")
 		_check(gm.has("_sync_esports_play_visibility"), "game.gd 有显隐同步 _sync_esports_play_visibility()")
+		_check(gm.has("_is_player_in_esports_room"), "game.gd 能检测玩家是否在电竞房以屏蔽性能浮层")
 		_check(not gm.has("_build_esports_arcade"), "旧的街机柜入口已经拿掉")
 
 	# ── ③ 新宿主脚本在、接口齐 ──

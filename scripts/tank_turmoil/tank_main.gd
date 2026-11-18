@@ -96,6 +96,7 @@ const PORTRAIT_ALICE: Texture2D = preload("res://assets/tank_turmoil/characters/
 const PORTRAIT_KEI: Texture2D = preload("res://assets/tank_turmoil/characters/kei.png")
 const PORTRAIT_YUUKA: Texture2D = preload("res://assets/tank_turmoil/characters/yuuka.png")
 const SOUND_MOMOI_DEFEAT: AudioStream = preload("res://assets/tank_turmoil/sfx/momoi_defeat.ogg")
+const SOUND_MOMOI_EX_SKILL: AudioStream = preload("res://assets/tank_turmoil/sfx/momoi_ex_skill_level_3.ogg")
 const SOUND_ALICE_VICTORY: AudioStream = preload("res://assets/tank_turmoil/sfx/alice_victory.ogg")
 
 ## ── 音乐：不搬 ──
@@ -126,6 +127,9 @@ var laser_beams: Array[Dictionary] = []
 var pickups: Array[Dictionary] = []
 var pickup_timer := 0.0
 var scores := [0, 0, 0, 0, 0]
+var momoi_losses := 0
+var momoi_cheat_next_round := false
+var momoi_cheat_active := false
 var mode := 0 # 0 菜单 / 1 对战（唯一玩法） / 2 单人调试 / 3 BOSS 调试
 var round_over := false
 var paused := false
@@ -478,6 +482,9 @@ func selectable_character_count() -> int:
 func start_game(new_mode: int) -> void:
 	mode = new_mode
 	scores = [0, 0, 0, 0, 0]
+	momoi_losses = 0
+	momoi_cheat_next_round = false
+	momoi_cheat_active = false
 	apply_map_size()
 	_set_ai_tier()
 	new_round()
@@ -568,6 +575,8 @@ func resize_arena() -> void:
 	queue_redraw()
 
 func new_round() -> void:
+	momoi_cheat_active = mode == 1 and momoi_cheat_next_round
+	momoi_cheat_next_round = false
 	apply_map_size()
 	generate_maze()
 	refresh_static_map()
@@ -628,6 +637,13 @@ func new_round() -> void:
 		enemy.role = (i - 1) % 5
 		enemy.squad = (i - 1) % maxi(1, ai_squads)
 		tanks.append(enemy)
+	if momoi_cheat_active:
+		for fighter in tanks:
+			if str(fighter.name) == "才羽桃井":
+				fighter.weapon = "laser"
+				fighter.ammo = -1
+				break
+		play_sound(SOUND_MOMOI_EX_SKILL)
 	bullets.clear()
 	laser_beams.clear()
 	pickups.clear()
@@ -734,11 +750,11 @@ func _process(delta: float) -> void:
 			ai_danger_budget = 1
 			ai_bank_budget = 0
 			frame_squad = (frame_squad + 1) % maxi(1, ai_squads)
-			# Yuzu receives the first available danger prediction each frame.
+			# 柚子和强化桃井优先获得本帧危险预测预算。
 			for ai_index in range(1, tanks.size()):
-				if str(tanks[ai_index].name) == "柚子": update_ai(ai_index, delta)
+				if str(tanks[ai_index].name) == "柚子" or (str(tanks[ai_index].name) == "才羽桃井" and momoi_cheat_active): update_ai(ai_index, delta)
 			for ai_index in range(1, tanks.size()):
-				if str(tanks[ai_index].name) != "柚子": update_ai(ai_index, delta)
+				if str(tanks[ai_index].name) != "柚子" and not (str(tanks[ai_index].name) == "才羽桃井" and momoi_cheat_active): update_ai(ai_index, delta)
 		else:
 			update_human(1, delta)
 		update_weapon_bursts(delta)
@@ -937,7 +953,7 @@ func ai_skill(index: int) -> float:
 func ai_laser_skill(index: int) -> float:
 	match str(tanks[index].name):
 		"柚子": return 0.72
-		"凯伊": return 0.58
+		"凯伊": return 0.82
 	return ai_skill(index)
 
 func update_ai(index: int, delta: float) -> void:
@@ -945,7 +961,10 @@ func update_ai(index: int, delta: float) -> void:
 	var ai := tanks[index]
 	var is_yuzu := str(ai.name) == "柚子"
 	var is_midori := str(ai.name) == "才羽绿"
+	var is_momoi_powered := str(ai.name) == "才羽桃井" and momoi_cheat_active
+	var has_yuzu_evasion := is_yuzu or is_momoi_powered
 	var has_midori_laser := is_midori and str(ai.weapon) == "laser"
+	var has_precision_laser := has_midori_laser or is_momoi_powered
 	var kei_rage := bool(ai.get("kei_rage", false))
 	var movement_scale := 2.0 if kei_rage else 1.0
 	var skill := ai_skill(index)
@@ -954,20 +973,20 @@ func update_ai(index: int, delta: float) -> void:
 	var opponent: Dictionary = tanks[target_index]
 	ai.cooldown = maxf(0.0, ai.cooldown - delta)
 	ai.danger_timer -= delta
-	var immediate_threat := (is_yuzu or is_midori or kei_rage) and _yuzu_immediate_threat(index)
+	var immediate_threat := (has_yuzu_evasion or is_midori or kei_rage) and _yuzu_immediate_threat(index)
 	if immediate_threat:
 		ai.danger_timer = minf(float(ai.danger_timer), 0.0)
 		ai.danger_velocity = find_ai_evasion(ai.pos, float(ai.angle), index)
 	# 预测错峰运行，每帧共享一次完整预算；低难度角色的反应间隔更长。
 	var my_squad := int(ai.get("squad", 0))
-	if ai.danger_timer <= 0.0 and ai_danger_budget > 0 and (is_yuzu or my_squad == frame_squad):
-		ai.danger_timer = (0.035 if is_yuzu else ai_danger_interval) / (skill * skill)
+	if ai.danger_timer <= 0.0 and ai_danger_budget > 0 and (has_yuzu_evasion or my_squad == frame_squad):
+		ai.danger_timer = (0.035 if has_yuzu_evasion else ai_danger_interval) / (skill * skill)
 		ai.danger_velocity = find_ai_evasion(ai.pos, float(ai.angle), index)
 		ai_danger_budget -= 1
 	var midori_laser_fired := false
 	var midori_laser_searching := false
 	ai.laser_solver_timer = maxf(0.0, float(ai.get("laser_solver_timer", 0.0)) - delta)
-	if has_midori_laser and not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx() and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and float(ai.laser_solver_timer) <= 0.0:
+	if has_precision_laser and not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx() and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and float(ai.laser_solver_timer) <= 0.0:
 		tanks[index] = ai
 		var laser_angle := find_laser_bank_angle(index, target_index)
 		ai = tanks[index]
@@ -982,7 +1001,7 @@ func update_ai(index: int, delta: float) -> void:
 		ai.laser_searching = midori_laser_searching
 	# Fire at a visible opponent before moving or evading. Yuzu only uses the
 	# instant normal-shot path; laser shots turn and fire at her imperfect aim.
-	if not midori_laser_fired and ((is_midori and not has_midori_laser) or (kei_rage and str(ai.weapon) != "laser") or (is_yuzu and str(ai.weapon) != "laser")) and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())) and clear_line(ai.pos, opponent.pos):
+	if not midori_laser_fired and ((is_midori and not has_midori_laser) or (is_momoi_powered and str(ai.weapon) != "laser") or (kei_rage and str(ai.weapon) != "laser") or (is_yuzu and str(ai.weapon) != "laser")) and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or is_momoi_powered or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())) and clear_line(ai.pos, opponent.pos):
 		var shot_angle := (ai.pos as Vector2).angle_to_point(opponent.pos)
 		if is_yuzu and str(ai.weapon) == "normal":
 			var target_velocity: Vector2 = Vector2(opponent.get("measured_velocity", Vector2.ZERO)).limit_length(250.0)
@@ -1010,7 +1029,7 @@ func update_ai(index: int, delta: float) -> void:
 	var evade_direction: Vector2 = ai.danger_velocity
 	if evade_direction.length_squared() > 0.0:
 		tanks[index] = ai
-		move_tank_direct(index, evade_direction, delta, ai_speed_evade * movement_scale * (1.25 if is_yuzu else 1.0))
+		move_tank_direct(index, evade_direction, delta, ai_speed_evade * movement_scale * (1.25 if has_yuzu_evasion else 1.0))
 		return
 	if midori_laser_searching:
 		tanks[index] = ai
@@ -1093,7 +1112,12 @@ func update_ai(index: int, delta: float) -> void:
 		# 巡航速度取 chase / evade 的中间值（优香 120 / 142 ⇒ 136；原版普通 AI 是 120）
 		# move_tank reverses steering while backing up; compensate when aiming.
 		var steering := -turn if drive < -0.05 else turn
-		var turn_scale := 0.48 if str(ai.weapon) == "laser" and (is_yuzu or str(ai.name) == "凯伊") else 1.0
+		var turn_scale := 1.0
+		if str(ai.weapon) == "laser":
+			if is_yuzu:
+				turn_scale = 0.48
+			elif str(ai.name) == "凯伊":
+				turn_scale = 0.80
 		move_tank(index, drive, steering * skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * lerpf(0.65, 1.0, skill) * movement_scale)
 	ai = tanks[index]
 	var player_angle: float = (ai.pos as Vector2).angle_to_point(opponent.pos as Vector2) + float(ai.get("aim_bias", 0.0))
@@ -1101,6 +1125,7 @@ func update_ai(index: int, delta: float) -> void:
 	var aim_error: float = INF if is_nan(firing_angle) else absf(wrapf(firing_angle - float(ai.angle), -PI, PI))
 	var fire_skill := ai_laser_skill(index) if str(ai.weapon) == "laser" else skill
 	var fire_tolerance := lerpf(0.09, ai_fire_tolerance, fire_skill)
+	var is_kei_laser := str(ai.name) == "凯伊" and str(ai.weapon) == "laser"
 	if has_sight and aim_error < fire_tolerance and float(ai.cooldown) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())):
 		if rng.randf() <= fire_skill and not circle_hits_wall(Vector2(ai.pos) + Vector2.from_angle(float(ai.angle)) * MUZZLE_OFFSET, BULLET_R):
 			if is_midori and str(ai.weapon) == "normal" and int(ai.burst_remaining) <= 0:
@@ -1116,7 +1141,8 @@ func update_ai(index: int, delta: float) -> void:
 					_reposition_after_unsafe_shot(index, float(ai.angle))
 			else:
 				fire(index)
-		ai.cooldown = maxf(float(ai.cooldown), 0.12 if kei_rage else (0.28 if is_yuzu else 0.45 / skill))
+		if not is_kei_laser and not is_momoi_powered:
+			ai.cooldown = maxf(float(ai.cooldown), 0.12 if kei_rage else (0.28 if is_yuzu else 0.45 / skill))
 
 func _yuzu_immediate_threat(index: int) -> bool:
 	var ai: Dictionary = tanks[index]
@@ -1614,15 +1640,16 @@ func fire(index: int) -> void:
 	if mode == 0 or round_over or paused or not tanks[index].alive: return
 	var t := tanks[index]
 	var kei_rage := bool(t.get("kei_rage", false))
+	var momoi_power_laser := momoi_cheat_active and str(t.name) == "才羽桃井"
 	var weapon: String = t.weapon
 	if (index != 0 and t.cooldown > 0.0) or (not kei_rage and weapon == "normal" and normal_bullet_count(index) >= MAX_OWN_NORMAL_BULLETS): return
 	if index > 0 and (mode == 1 or mode == 3):
 		var target := homing_target(index, t.pos)
-		if weapon == "laser" and str(t.name) == "才羽绿":
+		if weapon == "laser" and (str(t.name) == "才羽绿" or momoi_power_laser):
 			var searched_target := int(t.get("laser_search_target", -1))
 			if searched_target >= 0 and searched_target < tanks.size() and bool(tanks[searched_target].alive):
 				target = searched_target
-		if weapon == "laser" and str(t.name) == "才羽绿":
+		if weapon == "laser" and (str(t.name) == "才羽绿" or momoi_power_laser):
 			if not _laser_path_hits_target(index, target, float(t.angle)): return
 		elif weapon == "laser" and (str(t.name) == "柚子" or str(t.name) == "凯伊"):
 			if not _ai_shot_safe(index, float(t.angle), "laser"): return
@@ -1636,9 +1663,10 @@ func fire(index: int) -> void:
 	if weapon == "laser":
 		fire_laser(index)
 		play_sound(sound_shoot, 1.35)
-		t.cooldown = 0.0 if index == 0 else 0.55
-		t.ammo -= 1
-		if t.ammo <= 0: t.weapon = "normal"
+		t.cooldown = 0.0 if index == 0 else (0.12 if momoi_power_laser else 0.55)
+		if not momoi_power_laser:
+			t.ammo -= 1
+			if t.ammo <= 0: t.weapon = "normal"
 		tanks[index] = t
 		return
 	if weapon == "minigun":
@@ -1813,7 +1841,10 @@ func update_pickups(delta: float) -> void:
 		pickups.append({"pos": cell_center(c), "kind": kinds[rng.randi_range(0, kinds.size() - 1)]})
 	for pi in range(pickups.size() - 1, -1, -1):
 		for ti in tanks.size():
-			if tanks[ti].alive and tanks[ti].pos.distance_to(pickups[pi].pos) < TANK_R + 16.0:
+			if not tanks[ti].alive: continue
+			if momoi_cheat_active and str(tanks[ti].name) == "才羽桃井": continue
+			if str(tanks[ti].name) == "才羽绿" and str(tanks[ti].weapon) == "laser": continue
+			if tanks[ti].pos.distance_to(pickups[pi].pos) < TANK_R + 16.0:
 				var t := tanks[ti]
 				t.weapon = pickups[pi].kind
 				# 每个道具只提供一次特殊攻击，发射后自动恢复普通攻击。
@@ -1851,6 +1882,15 @@ func tank_was_hit(index: int) -> void:
 		round_message = "%s获胜！" % tanks[winner].name
 		if str(tanks[winner].name) == "爱丽丝":
 			play_sound(SOUND_ALICE_VICTORY)
+	if mode == 1:
+		for fighter in tanks:
+			if str(fighter.name) == "才羽桃井" and not bool(fighter.alive):
+				momoi_losses += 1
+				if momoi_losses >= 10:
+					momoi_losses = 0
+					momoi_cheat_next_round = true
+				print("[坦克] 桃井累计败局达到 10，下一局激活强化")
+				break
 	next_round_timer = 0.45
 
 func eliminated_names() -> PackedStringArray:
