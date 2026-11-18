@@ -57,8 +57,11 @@ func _init() -> void:
 	_check(kei >= 0 and absi(kei - alice) == 1,
 		"凯伊紧挨爱丽丝（凯伊 %d 号，爱丽丝 %d 号）" % [kei, alice])
 	var momoi := int(plan.get("CompanionMomoi", -1))
-	_check(momoi >= 0 and absi(momoi - alice) == 1,
-		"桃井也挨着爱丽丝（桃井 %d 号）" % momoi)
+	var midori := int(plan.get("CompanionMidori", -1))
+	var yuzu := int(plan.get("CompanionYuzu", -1))
+	_check(momoi == 0 and midori == 1 and alice == 2 and kei == 3 and yuzu == 4,
+		"从左至右为桃井、小绿、爱丽丝、凯伊、柚子（%d,%d,%d,%d,%d）"
+		% [momoi, midori, alice, kei, yuzu])
 	var seats_used := {}
 	for k in plan.keys():
 		seats_used[int(plan[k])] = true
@@ -74,6 +77,16 @@ func _init() -> void:
 			% [_tp.x, float(c.get("SEAT_X", 0.0))])
 	_check(is_equal_approx(float(c.get("SEAT_Y", 0.0)), 1.0),
 		"座面高 = 实测 1.00（人物平移到座面上）")
+	_check(is_equal_approx(float(c.get("SIT_TIME", 0.0)), 0.30)
+		and is_equal_approx(float(c.get("SIT_STAGGER", 0.0)), 0.09),
+		"入座动作略放慢（单人 %.2f s，错开 %.2f s）"
+		% [float(c.get("SIT_TIME", 0.0)), float(c.get("SIT_STAGGER", 0.0))])
+	var camera_eye: Vector3 = c.get("CUTSCENE_EYE", Vector3.ZERO)
+	var camera_look: Vector3 = c.get("CUTSCENE_LOOK", Vector3.ZERO)
+	_check(camera_eye.y > 2.3 and camera_eye.x > 52.3
+		and camera_look.x < 54.0 and camera_look.y < 1.55
+		and camera_look.z < 13.0,
+		"过场镜头上移、右移并略向左转，重新取整排座位")
 
 	# ── ② 素材（还没 import 时过场脚本会退回读原始 PNG，所以这里不断言 .import）──
 	_check(FileAccess.file_exists(LOGO_PATH), "游戏开发部标的文件在：%s" % LOGO_PATH)

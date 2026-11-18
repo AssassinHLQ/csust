@@ -60,9 +60,9 @@ const ALICE_SEAT := 2
 ##    现在按名字固定，顺序变了也不会挪位：
 ##      爱丽丝 2（中间）｜凯伊 1（紧邻左）｜桃井 3（紧邻右）｜小绿 0｜柚子 4
 const SEAT_BY_NAME := {
-	"CompanionKei": 1,
-	"CompanionMomoi": 3,
-	"CompanionMidori": 0,
+	"CompanionKei": 3,
+	"CompanionMomoi": 0,
+	"CompanionMidori": 1,
 	"CompanionYuzu": 4,
 }
 
@@ -86,8 +86,8 @@ const FACE_YAW := PI * 0.5
 # ══════════════ 动画节奏 ══════════════
 
 ## 单人位移时长 / 相邻两人错开多久（用户要「快速平移」）
-const SIT_TIME := 0.22
-const SIT_STAGGER := 0.07
+const SIT_TIME := 0.30
+const SIT_STAGGER := 0.09
 ## 平移时抬一点点的弧线高度，纯位移也有「跳上去」的感觉
 const SIT_HOP := 0.18
 ## 亮屏时长
@@ -108,8 +108,8 @@ const TELEPORT_DIST := 8.0
 ## 机位放在桌前走道靠门口那一头，斜着看整排工位，五个人和五块屏都在画面里。
 ## ⚠️ 别把机位往走道外侧挪（试过 x=50.85、y=2.55）：那个位置在窗边窗帘里面，
 ##    实拍整屏都是布。这组数值是实拍试出来的，动之前先出图看一眼。
-const CUTSCENE_EYE := Vector3(52.05, 1.98, 9.35)
-const CUTSCENE_LOOK := Vector3(54.10, 1.55, 14.10)
+const CUTSCENE_EYE := Vector3(52.42, 2.48, 9.20)
+const CUTSCENE_LOOK := Vector3(53.82, 1.45, 12.20)
 
 # ══════════════ 小游戏 ══════════════
 
