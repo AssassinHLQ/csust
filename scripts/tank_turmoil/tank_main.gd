@@ -61,6 +61,8 @@ const TOUCH_JOYSTICK_INPUT_RADIUS := 100.0 * TOUCH_CONTROL_SCALE
 const TOUCH_FIRE_RADIUS := 64.0 * TOUCH_CONTROL_SCALE
 const TOUCH_FIRE_INPUT_RADIUS := 84.0 * TOUCH_CONTROL_SCALE
 const MAX_OWN_NORMAL_BULLETS := 5
+const BULLET_MAX_BOUNCES := 8
+const SKILL_BULLET_MAX_BOUNCES := 10
 const LASER_SEARCH_RAYS_PER_FRAME := 8
 ## AI 预测的子弹上限。原版 3 / 2，五台同时在场时会撞帧，降到 2 / 1（见 `_set_ai_tier()`）。
 var ai_max_predicted_bullets := 3
@@ -1183,7 +1185,8 @@ func _yuzu_predictive_volley(index: int, target_index: int) -> bool:
 	for angle in angles:
 		bullets.append({"pos": origin + Vector2.from_angle(angle) * MUZZLE_OFFSET,
 			"vel": Vector2.from_angle(angle) * 200.0, "owner": index, "life": 60.0,
-			"grace": 0.24, "homing": false, "weapon": "normal", "bounces": 0, "kei_rage": false})
+			"grace": 0.24, "homing": false, "weapon": "normal", "bounces": 0,
+			"kei_rage": false, "timed": true})
 	shooter.angle = angles[0]
 	shooter.cooldown = 0.34
 	tanks[index] = shooter
@@ -1392,10 +1395,11 @@ func find_ai_evasion(ai_pos: Vector2, ai_angle: float, ai_index: int) -> Vector2
 		var segments_by_step: Array = []
 		var future: Vector2 = bullet.pos
 		var velocity: Vector2 = bullet.vel
-		var remaining_life: float = INF if bool(bullet.get("persist_until_bounces", false)) else float(bullet.life)
+		var timed_bullet := bool(bullet.get("skill", false)) or bool(bullet.get("timed", false))
+		var remaining_life: float = float(bullet.get("life", INF))
 		var bounce_count: int = int(bullet.bounces)
 		for step_index in predict_steps:
-			if remaining_life <= 0.0 or bounce_count >= 10: break
+			if remaining_life <= 0.0 or bounce_count >= (SKILL_BULLET_MAX_BOUNCES if timed_bullet else BULLET_MAX_BOUNCES): break
 			var step_segments := PackedVector2Array()
 			var travel := velocity.length() * PREDICT_DT
 			var substeps := maxi(1, ceili(travel / MASK_SCALE))
@@ -1415,7 +1419,7 @@ func find_ai_evasion(ai_pos: Vector2, ai_angle: float, ai_index: int) -> Vector2
 				step_segments.append(segment_start)
 				step_segments.append(future)
 			segments_by_step.append(step_segments)
-			remaining_life -= PREDICT_DT
+			if timed_bullet: remaining_life -= PREDICT_DT
 		trajectories.append({"segments": segments_by_step, "owner": owner, "grace": float(bullet.grace)})
 	if trajectories.is_empty(): return Vector2.ZERO
 
@@ -1690,18 +1694,21 @@ func fire(index: int) -> void:
 		return
 	var shots := [0.0]
 	var speed := 200.0
-	var life := 60.0
-	if kei_rage: life = 2.4
 	var homing := false
-	if weapon == "shotgun": shots = [-0.24, -0.12, 0.0, 0.12, 0.24]; speed = 185.0; life = 3.2
-	elif weapon == "minigun": speed = 250.0; life = 2.4
-	elif weapon == "homing": speed = 165.0; life = 9.0; homing = true
-	if kei_rage: life = minf(life, 2.4)
+	var skill_bullet := weapon != "normal" or kei_rage
+	var skill_life := 0.0
+	if kei_rage: skill_life = 2.4
+	if weapon == "shotgun": shots = [-0.24, -0.12, 0.0, 0.12, 0.24]; speed = 185.0; skill_life = 3.2
+	elif weapon == "minigun": speed = 250.0; skill_life = 2.4
+	elif weapon == "homing": speed = 165.0; skill_life = 9.0; homing = true
 	for spread in shots:
 		var a: float = t.angle + float(spread)
-		bullets.append({"pos": t.pos + Vector2.from_angle(a) * MUZZLE_OFFSET,
-			"vel": Vector2.from_angle(a) * speed, "owner": index, "life": life, "grace": 0.24,
-			"homing": homing, "weapon": weapon, "bounces": 0, "kei_rage": kei_rage})
+		var bullet := {"pos": t.pos + Vector2.from_angle(a) * MUZZLE_OFFSET,
+			"vel": Vector2.from_angle(a) * speed, "owner": index, "grace": 0.24,
+			"homing": homing, "weapon": weapon, "bounces": 0, "kei_rage": kei_rage,
+			"skill": skill_bullet}
+		if skill_bullet: bullet["life"] = skill_life
+		bullets.append(bullet)
 	play_sound(sound_shoot, rng.randf_range(0.92, 1.08))
 	if index == 0:
 		t.cooldown = 0.0
@@ -1743,12 +1750,13 @@ func update_weapon_bursts(delta: float) -> void:
 					continue
 				t.angle = adjusted
 				angle = adjusted + spread
-			var persist_until_bounces := str(t.name) == "才羽绿" and not bool(t.get("burst_is_skill", false))
-			bullets.append({"pos": t.pos + Vector2.from_angle(angle) * MUZZLE_OFFSET,
-				"vel": Vector2.from_angle(angle) * 250.0, "owner": index, "life": 2.4,
+			var burst_is_skill := bool(t.get("burst_is_skill", false))
+			var burst_bullet := {"pos": t.pos + Vector2.from_angle(angle) * MUZZLE_OFFSET,
+				"vel": Vector2.from_angle(angle) * 250.0, "owner": index,
 				"grace": 0.24, "homing": false, "weapon": "minigun", "bounces": 0,
-				"kei_rage": bool(t.get("kei_rage", false)), "skill": bool(t.get("burst_is_skill", false)),
-				"persist_until_bounces": persist_until_bounces})
+				"kei_rage": bool(t.get("kei_rage", false)), "skill": burst_is_skill}
+			if burst_is_skill: burst_bullet["life"] = 2.4
+			bullets.append(burst_bullet)
 			t.burst_remaining -= 1
 			t.burst_timer = 0.05 if str(t.name) == "才羽绿" else 0.085
 			# 每隔一发播放音效，避免同时创建过多音频节点。
@@ -1791,7 +1799,9 @@ func update_bullets(delta: float) -> void:
 			if target_index >= 0 and tanks[target_index].alive:
 				var wanted: Vector2 = b.pos.direction_to(tanks[target_index].pos) * b.vel.length()
 				b.vel = b.vel.lerp(wanted, minf(1.0, delta * 2.4))
-		b.life -= delta; b.grace -= delta
+		var timed_bullet := bool(b.get("skill", false)) or bool(b.get("timed", false))
+		if timed_bullet: b.life -= delta
+		b.grace -= delta
 		var hit := false
 		# Sub-step fast projectiles so lasers and close-range shots cannot tunnel through walls.
 		var travel: float = b.vel.length() * delta
@@ -1817,7 +1827,8 @@ func update_bullets(delta: float) -> void:
 				if bullet_hits_tank_at(b.pos, tanks[ti].pos, float(tanks[ti].angle), BULLET_R):
 					tank_was_hit(ti); hit = true; break
 			if hit: break
-		if hit or (b.life <= 0.0 and not bool(b.get("persist_until_bounces", false))) or int(b.bounces) >= 10: bullets.remove_at(i)
+		var max_bounces := SKILL_BULLET_MAX_BOUNCES if timed_bullet else BULLET_MAX_BOUNCES
+		if hit or (timed_bullet and b.life <= 0.0) or int(b.bounces) >= max_bounces: bullets.remove_at(i)
 		else: bullets[i] = b
 
 func _stable_ai_target(owner: int, position: Vector2) -> int:
