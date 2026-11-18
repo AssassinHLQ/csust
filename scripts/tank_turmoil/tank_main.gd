@@ -1615,7 +1615,7 @@ func fire(index: int) -> void:
 	var t := tanks[index]
 	var kei_rage := bool(t.get("kei_rage", false))
 	var weapon: String = t.weapon
-	if t.cooldown > 0.0 or (not kei_rage and weapon == "normal" and normal_bullet_count(index) >= MAX_OWN_NORMAL_BULLETS): return
+	if (index != 0 and t.cooldown > 0.0) or (not kei_rage and weapon == "normal" and normal_bullet_count(index) >= MAX_OWN_NORMAL_BULLETS): return
 	if index > 0 and (mode == 1 or mode == 3):
 		var target := homing_target(index, t.pos)
 		if weapon == "laser" and str(t.name) == "才羽绿":
@@ -1636,7 +1636,7 @@ func fire(index: int) -> void:
 	if weapon == "laser":
 		fire_laser(index)
 		play_sound(sound_shoot, 1.35)
-		t.cooldown = 0.55
+		t.cooldown = 0.0 if index == 0 else 0.55
 		t.ammo -= 1
 		if t.ammo <= 0: t.weapon = "normal"
 		tanks[index] = t
@@ -1648,7 +1648,7 @@ func fire(index: int) -> void:
 		t.burst_is_skill = true
 		t.weapon = "normal"
 		t.ammo = 0
-		t.cooldown = 0.78
+		t.cooldown = 0.0 if index == 0 else 0.78
 		tanks[index] = t
 		return
 	var shots := [0.0]
@@ -1666,7 +1666,9 @@ func fire(index: int) -> void:
 			"vel": Vector2.from_angle(a) * speed, "owner": index, "life": life, "grace": 0.24,
 			"homing": homing, "weapon": weapon, "bounces": 0, "kei_rage": kei_rage})
 	play_sound(sound_shoot, rng.randf_range(0.92, 1.08))
-	if bool(t.boss_unit):
+	if index == 0:
+		t.cooldown = 0.0
+	elif bool(t.boss_unit):
 		t.cooldown = ai_minigun_cooldown if weapon == "minigun" else 0.20
 	else:
 		t.cooldown = 0.12 if kei_rage else (0.10 if weapon == "minigun" else 0.34)
@@ -2327,18 +2329,13 @@ func draw_menu() -> void:
 	draw_circle(Vector2(768, 82), 8.0, Color("69dfdf"))
 	draw_circle(Vector2(792, 82), 8.0, Color("a884ff"))
 	draw_string(ThemeDB.fallback_font, Vector2(235, 90), "TANK  TROUBLE", HORIZONTAL_ALIGNMENT_CENTER, 530, 42, ui_text())
-	draw_string(ThemeDB.fallback_font, Vector2(235, 126), "电竞房 · 五人混战", HORIZONTAL_ALIGNMENT_CENTER, 530, 16, ui_muted())
 	draw_setting_row(155, "地图宽度", str(COLS), 38.0)
 	draw_setting_row(201, "地图高度", str(ROWS), 38.0)
 	# 原来这里有三行按钮（挑战 / BOSS / 本地双人）。五人模式把它们合并成一行：
 	# 五个角色各自作战，出局后观战，最后存活者独立计分。
-	draw_string(ThemeDB.fallback_font, Vector2(245, 259), "规则", HORIZONTAL_ALIGNMENT_RIGHT, 110, 17, ui_muted())
-	draw_neu_inset(Rect2(370, 243, 260, 38), 19.0)
-	draw_string(ThemeDB.fallback_font, Vector2(374, 268), "五人个人战 · 存活到最后", HORIZONTAL_ALIGNMENT_CENTER, 252, 17, ui_text())
 	draw_button(Rect2(270, 315, 460, 54), "开始对战", Color("46a96b"))
 	draw_button(Rect2(270, 381, 460, 54), "设置", Color("537a8a"))
 	draw_string(ThemeDB.fallback_font, Vector2(235, 470), "WASD 移动 · 空格开火 · P 暂停 · M 回主页 · Esc 退出", HORIZONTAL_ALIGNMENT_CENTER, 530, 15, ui_muted())
-	draw_string(ThemeDB.fallback_font, Vector2(235, 496), "音乐由电竞房统一播放", HORIZONTAL_ALIGNMENT_CENTER, 530, 14, ui_muted())
 
 func draw_settings() -> void:
 	draw_neu_panel(Rect2(175, 26, 650, 728 if mobile else 628), 34.0)
@@ -2350,7 +2347,6 @@ func draw_settings() -> void:
 	# ── 「音乐」滑条 + 「背景曲目」按钮整块删掉（用户 2026-11-14）──
 	# 曲库不并入，BGM 全程由电竞房负责，这里留个滑条只会误导。
 	# 空出来的 y≈300~400 放一行说明。
-	draw_string(ThemeDB.fallback_font, Vector2(235, 352), "背景音乐由电竞房统一播放", HORIZONTAL_ALIGNMENT_CENTER, 530, 16, ui_muted())
 	if mobile:
 		draw_setting_row(420, "按钮高度", ["高", "中", "低"][touch_height_index])
 		draw_setting_row(480, "按钮间距", ["紧凑", "标准", "宽"][touch_spacing_index])

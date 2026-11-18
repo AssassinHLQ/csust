@@ -481,6 +481,11 @@ func _run() -> void:
 	battle[0].pos = Vector2(700, 400)
 	battle[0].weapon = "normal"
 	battle[0].cooldown = 0.0
+	_tank.get("bullets").clear()
+	_tank.call("fire", 0)
+	_tank.call("fire", 0)
+	_check(int(_tank.call("normal_bullet_count", 0)) == 2 and is_zero_approx(float(battle[0].cooldown)), "玩家连续开火没有攻击间隔")
+	_tank.get("bullets").clear()
 	for i in 5: _tank.get("bullets").append({"owner": 0, "weapon": "normal"})
 	_tank.call("fire", 0)
 	_check((_tank.get("bullets") as Array).size() == 5, "普通子弹满五发后不能发射第六发")
