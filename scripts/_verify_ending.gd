@@ -76,16 +76,16 @@ func _run() -> void:
 				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * (1.0 - crop.x - crop.z))
 				and is_equal_approx(atlas.region.size.y, atlas.atlas.get_height() * (1.0 - crop.y - crop.w)),
 				"图片按配置裁剪 %d" % (i + 1))
-			var before := ending._slide.position
 			ending._update_slide(progress + Ending.slide_duration(i) * 0.5)
-			var size := atlas.atlas.get_size()
-			if Ending.slide_axis(i, atlas.region.size) == Ending.SlideAxis.HORIZONTAL:
-				_check(ending._slide.position.x < before.x, "横图视野向右扫动 %d" % (i + 1))
-			else:
-				_check(ending._slide.position.y < before.y, "竖图视野向下扫动 %d" % (i + 1))
+			var centered := (root.get_visible_rect().size - ending._slide.size) * 0.5
+			_check(absf(ending._slide.position.x - centered.x) < 0.1
+				and absf(ending._slide.position.y - centered.y) < 0.1,
+				"图片完整居中显示 %d" % (i + 1))
 	ending._update_slide(Ending.slide_total_duration())
 	_check(ending._slide_index == 0, "十九张图片播放完后循环")
-	_check(ending._slide.size.x >= root.get_visible_rect().size.x, "图片铺满窗口宽度")
+	_check(ending._slide.size.x <= root.get_visible_rect().size.x + 0.1
+		and ending._slide.size.y <= root.get_visible_rect().size.y + 0.1,
+		"图片完整适配窗口")
 	MusicLib.play("mondrian")
 	_check(MusicLib.current().is_empty(), "延迟天空还原不能抢回校园 BGM")
 	var first_y := ending._roll.position.y
