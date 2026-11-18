@@ -8,7 +8,7 @@ const CreditsData := preload("res://scripts/credits.gd")
 const MusicLib := preload("res://scripts/music.gd")
 const UiSkinLib := preload("res://scripts/ui_skin.gd")
 const AUDIO := "res://assets/music/ending_theme.ogg"
-const VICTORY_TEXT := "你拯救了长沙理工大学。"
+const VICTORY_TEXT := "拯救长沙理工大学"
 const VICTORY_SECONDS := 4.0
 const FADE_SECONDS := 4.5
 const END_HOLD := 6.0
@@ -97,7 +97,7 @@ func _build() -> void:
 	add_child(_root)
 	_black = ColorRect.new()
 	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_black.color = Color(0, 0, 0, 0.25)
+	_black.color = Color(0, 0, 0, 0.0)
 	_root.add_child(_black)
 	_page = Control.new()
 	_page.size = PAGE
@@ -110,13 +110,6 @@ func _build() -> void:
 	_slide.hide()
 	_root.add_child(_slide)
 	_root.move_child(_slide, _page.get_index())
-	var shade := ColorRect.new()
-	shade.size = PAGE
-	shade.color = Color(0, 0, 0, 0.24)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_page.add_child(shade)
-	shade.hide()
-	shade.name = "CreditsShade"
 	var font := UiSkinLib.ui_font()
 	if font != null:
 		var theme := Theme.new()
@@ -128,7 +121,6 @@ func _build() -> void:
 	_victory.add_theme_constant_override("separation", 24)
 	_page.add_child(_victory)
 	_label(_victory, VICTORY_TEXT, 40, Color.WHITE)
-	_label(_victory, "这一次，大家都能平安回去了。", 23, Color(0.82, 0.86, 0.9))
 	_roll = VBoxContainer.new()
 	_roll.position = Vector2(100, PAGE.y)
 	_roll.size.x = 1080
@@ -171,12 +163,15 @@ func _build() -> void:
 	_end_card.add_theme_constant_override("separation", 28)
 	_end_card.hide()
 	_page.add_child(_end_card)
-	_label(_end_card, "谢谢你，老师。", 40, Color.WHITE)
-	_label(_end_card, "长沙理工大学，恢复了往日的宁静。", 23, Color(0.75, 0.8, 0.86))
+	_label(_end_card, VICTORY_TEXT, 40, Color.WHITE)
 	var back := Button.new()
 	back.text = "返回校园"
 	back.custom_minimum_size.y = 52
 	back.add_theme_font_size_override("font_size", 24)
+	back.add_theme_color_override("font_color", Color.WHITE)
+	back.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	back.add_theme_constant_override("shadow_offset_x", 2)
+	back.add_theme_constant_override("shadow_offset_y", 2)
 	back.pressed.connect(return_to_campus)
 	_end_card.add_child(back)
 	_skip = Button.new()
@@ -184,6 +179,10 @@ func _build() -> void:
 	_skip.position = Vector2(1080, 657)
 	_skip.size = Vector2(150, 40)
 	_skip.modulate.a = 0.55
+	_skip.add_theme_color_override("font_color", Color.WHITE)
+	_skip.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	_skip.add_theme_constant_override("shadow_offset_x", 2)
+	_skip.add_theme_constant_override("shadow_offset_y", 2)
 	_skip.focus_mode = Control.FOCUS_NONE
 	_skip.hide()
 	_skip.pressed.connect(_finish_credits)
@@ -244,7 +243,10 @@ func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	label.add_theme_constant_override("shadow_offset_x", 2)
+	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
@@ -282,7 +284,7 @@ func _advance(seconds: float) -> void:
 				phase = Phase.FADE
 		Phase.FADE:
 			var ratio := clampf(_elapsed / FADE_SECONDS, 0.0, 1.0)
-			_black.color.a = lerpf(0.25, 1.0, smoothstep(0.0, 1.0, ratio))
+			_black.color.a = lerpf(0.0, 1.0, smoothstep(0.0, 1.0, ratio))
 			_victory.modulate.a = 1.0 - smoothstep(0.25, 0.95, ratio)
 			if _elapsed >= FADE_SECONDS:
 				_elapsed = 0.0
@@ -290,7 +292,6 @@ func _advance(seconds: float) -> void:
 				_roll_distance = PAGE.y + _roll.get_combined_minimum_size().y
 				_victory.hide()
 				_roll.show()
-				_page.get_node("CreditsShade").show()
 				_update_slide(0.0)
 				# 黑底正片期间停掉校园的3D绘制，保留滚动署名与音频。
 				get_viewport().disable_3d = true
@@ -327,7 +328,6 @@ func _finish_credits() -> void:
 	_skip.hide()
 	_slide.hide()
 	_slide.texture = null
-	_page.get_node("CreditsShade").hide()
 	_end_card.show()
 	completed.emit()
 

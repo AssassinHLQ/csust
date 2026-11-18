@@ -266,20 +266,32 @@ func _tick_chase(delta: float) -> void:
 		# 朝**当前朝向**走，而不是直接朝目标走 —— 这样它是「先转身再迈步」，
 		# 不会横着平移过去（大块头横向滑步特别假）
 		var previous := global_position
-		global_position += facing() * chase_speed * delta
-		_walking = true
-		if not _snap_to_ground() or not preload("res://scripts/boss_terrain_guard.gd").can_move(self, previous, global_position):
+		var step := facing() * chase_speed * delta
+		var guard := preload("res://scripts/boss_terrain_guard.gd")
+		var moved := false
+		global_position = previous + step
+		if _snap_to_ground() and guard.can_move(self, previous, global_position):
+			moved = true
+		else:
 			global_position = previous
-			_walking = false
 			# Seek a supported route around walls instead of pushing into them.
 			for angle in [35.0, -35.0, 70.0, -70.0, 110.0, -110.0]:
 				var direction := facing().rotated(Vector3.UP, deg_to_rad(float(angle)))
 				global_position = previous + direction * chase_speed * delta
-				if _snap_to_ground() and preload("res://scripts/boss_terrain_guard.gd").can_move(self, previous, global_position):
+				if _snap_to_ground() and guard.can_move(self, previous, global_position):
 					_face_towards(direction, delta)
-					_walking = true
+					moved = true
 					break
 				global_position = previous
+		# 校园扫描碰撞含有窄台阶、悬空边缘和不连续的建筑体积。
+		# 持续追击时不能因为体积扫掠误判就永久卡住，贴地成功即可继续追人。
+		if not moved and persistent_chase:
+			global_position = previous + step
+			if not _snap_to_ground():
+				global_position = previous
+			else:
+				moved = true
+		_walking = moved
 	else:
 		_walking = false
 		# 站住的时候也慢慢转向玩家（对峙感）
@@ -429,3 +441,16 @@ func _die(by_damage: float) -> void:
 	if _anim != null:
 		_anim.stop()
 	super._die(by_damage)
+	if not respawn_on_death:
+		# 死亡保留短暂的扑倒表现，随后隐藏模型，避免尸体一直占在校园里。
+		var tw := create_tween()
+		tw.tween_interval(0.7)
+		tw.tween_callback(_hide_dead_model)
+
+
+func _hide_dead_model() -> void:
+	if not is_instance_valid(self) or not _dead:
+		return
+	if model != null:
+		model.visible = false
+	_telegraph.visible = false
