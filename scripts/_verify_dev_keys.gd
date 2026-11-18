@@ -1,6 +1,7 @@
 extends SceneTree
 ## 验开发者快捷键 + 巡航者加速（用户 2026-11-08）。
 ##
+##   F2 → 开发者模式下银行卡直接入账 ¥999,999
 ##   F3 → 开发者模式开关（帧率面板归 `game.gd`，本自检只管开关本身）
 ##   F4 → 下一场景（**只在开发者模式打开后生效**）
 ##   F5 → 秒杀 `bosses` 分组里的敌人
@@ -14,9 +15,19 @@ const PlayerScene := preload("res://scenes/player.tscn")
 const MechState := preload("res://scripts/mech_state.gd")
 const CarrierForm := preload("res://scripts/carrier_form.gd")
 const DevMode := preload("res://scripts/dev_mode.gd")
+const BankCard := preload("res://scripts/bank_card.gd")
+
+class FakeFutures extends Node:
+	const Card := preload("res://scripts/bank_card.gd")
+	var bank_yuan := 0
+
+	func add_bank(yuan: int, _label: String) -> void:
+		bank_yuan += yuan
+		Card.add(yuan)
 
 var _pass := 0
 var _fail := 0
+var _bank_before_test := 0
 
 
 ## 假的 Boss：只记「吃了多少伤害」。
@@ -40,6 +51,7 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	_bank_before_test = BankCard.balance()
 	MechState.set_carrier_for_test(true)
 	DevMode.set_on(false)
 
@@ -68,6 +80,7 @@ func _run() -> void:
 	print("")
 	print("========== 1. 开发者模式默认关，F4/F5/F6 不该生效 ==========")
 	_check(not DevMode.is_on(), "默认是关的")
+	_check(not bool(player.call("_dev_key", KEY_F2)), "F2 在开发者模式关闭时不生效")
 	_check(not bool(player.call("_dev_key", KEY_F4)), "F4 在关着时不被吃掉")
 	_check(not bool(player.call("_dev_key", KEY_F5)), "F5 在关着时不被吃掉")
 	_check(not bool(player.call("_dev_key", KEY_F6)), "F6 在关着时不被吃掉")
@@ -84,6 +97,18 @@ func _run() -> void:
 	DevMode.set_on(true)
 	_check(DevMode.is_on(), "开发者模式已开（直接置位）")
 	_check(float(player.get("_dev_speed_scale")) == 1.0, "刚开时倍速还是 1.0（要按 F6 才变）")
+	var bank_before_f2 := BankCard.balance()
+	_check(bool(player.call("_dev_key", KEY_F2)), "F2 被吃掉")
+	_check(BankCard.balance() == bank_before_f2 + 999999,
+		"F2 将 ¥999,999 直接记入银行卡（余额 %d）" % BankCard.balance())
+	var futures := FakeFutures.new()
+	futures.add_to_group("futures")
+	futures.bank_yuan = BankCard.balance()
+	stage.add_child(futures)
+	_check(bool(player.call("_dev_key", KEY_F2)), "期货场景的 F2 被吃掉")
+	_check(futures.bank_yuan == bank_before_f2 + 1999998
+		and BankCard.balance() == futures.bank_yuan,
+		"有期货账本时银行卡与 HUD 余额同步（余额 %d）" % BankCard.balance())
 
 	print("")
 	print("========== 3. F6 五倍速，真的作用到移动上 ==========")
@@ -151,6 +176,7 @@ func _run() -> void:
 
 
 func _done() -> void:
+	BankCard.set_balance(_bank_before_test)
 	print("")
 	print("========== 结果 ==========")
 	if _fail == 0:

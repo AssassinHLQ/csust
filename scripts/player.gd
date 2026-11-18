@@ -6,9 +6,10 @@ const StepClimb := preload("res://scripts/step_climb.gd")
 const CollisionEscape := preload("res://scripts/collision_escape.gd")
 const CampusFlightPassage := preload("res://scripts/campus_flight_passage.gd")
 var _campus_passage := CampusFlightPassage.new()
-## 开发者快捷键（F3/F4/F5/F6）用到的两个静态工具
+## 开发者快捷键（F2/F3/F4/F5/F6）用到的静态工具
 const DevMode := preload("res://scripts/dev_mode.gd")
 const SceneFlowDev := preload("res://scripts/scene_flow.gd")
+const BankCard := preload("res://scripts/bank_card.gd")
 ## 第三人称主角控制器。
 ##
 ## 输入：
@@ -619,15 +620,26 @@ func _poll_mouse_buttons() -> void:
 
 ## ── 开发者快捷键（用户 2026-11-08）────────────────────────────────────────
 ##
+##   F2 → 开发者模式下，银行卡直接入账 ¥999,999
 ##   F3 → **不在本脚本处理**（见 `_input` 里那段注释，现在归 `game.gd`）
 ##   F4 → 直接切到另一个场景（在 `game.tscn` 就跳 `next_level.tscn`，反之亦然）
 ##   F5 → 秒杀场上所有 `bosses` 分组里的敌人
 ##   F6 → 角色速度 ×5 / 恢复（调试用；2026-11-11 用户从 ×3 提到 ×5）
 ##
-## F4/F5/F6 **只在开发者模式打开后生效**，避免正常玩的时候误触。
+## F2/F4/F5/F6 **只在开发者模式打开后生效**，避免正常玩的时候误触。
 ## 返回 true 表示这个键被吃掉了。
 func _dev_key(key: int) -> bool:
 	match key:
+		KEY_F2:
+			if not DevMode.is_on():
+				return false
+			var futures := get_tree().get_first_node_in_group("futures")
+			if futures != null and futures.has_method("add_bank"):
+				futures.call("add_bank", 999999, "开发者模式 F2")
+			else:
+				BankCard.add(999999)
+			print("[Dev] F2 银行卡 +¥999,999（余额 %s）" % BankCard.format_yuan(BankCard.balance()))
+			return true
 		KEY_F4:
 			if not DevMode.is_on():
 				return false
