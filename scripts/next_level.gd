@@ -531,7 +531,6 @@ func _ready() -> void:
 
 	_set_goal_open(false)
 	_update_scoreboard()
-	_show_message("击破 %d 个机关 —— 北门会下沉，可以出去看校园" % _total, 5.0)
 	print("[ConstructivistLevel] 关卡就绪：靶子 %d 个，玩家落点 %s"
 		% [_total, str(point.snappedf(0.01))])
 	SceneFlow.report_memory("构成主义关卡就绪")
@@ -557,7 +556,6 @@ func _on_target_died(_by: float) -> void:
 	if _left <= 0:
 		_set_goal_open(true)
 		_open_exit_door()
-		_show_message("机关全部击破 —— 北门下沉，可以出去看校园", 6.0)
 		Sfx.play("ui_open", -2.0)
 		print("[ConstructivistLevel] 机关清空，终点解锁 + 北门开启")
 
