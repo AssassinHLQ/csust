@@ -1399,7 +1399,7 @@ func find_ai_evasion(ai_pos: Vector2, ai_angle: float, ai_index: int) -> Vector2
 		var remaining_life: float = float(bullet.get("life", INF))
 		var bounce_count: int = int(bullet.bounces)
 		for step_index in predict_steps:
-			if remaining_life <= 0.0 or bounce_count >= (SKILL_BULLET_MAX_BOUNCES if timed_bullet else BULLET_MAX_BOUNCES): break
+			if (timed_bullet and remaining_life <= 0.0) or bounce_count >= (SKILL_BULLET_MAX_BOUNCES if timed_bullet else BULLET_MAX_BOUNCES): break
 			var step_segments := PackedVector2Array()
 			var travel := velocity.length() * PREDICT_DT
 			var substeps := maxi(1, ceili(travel / MASK_SCALE))
