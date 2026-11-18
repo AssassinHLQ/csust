@@ -61,7 +61,7 @@ const TOUCH_JOYSTICK_INPUT_RADIUS := 100.0 * TOUCH_CONTROL_SCALE
 const TOUCH_FIRE_RADIUS := 64.0 * TOUCH_CONTROL_SCALE
 const TOUCH_FIRE_INPUT_RADIUS := 84.0 * TOUCH_CONTROL_SCALE
 const MAX_OWN_NORMAL_BULLETS := 5
-const LASER_SEARCH_RAYS_PER_FRAME := 12
+const LASER_SEARCH_RAYS_PER_FRAME := 8
 ## AI 预测的子弹上限。原版 3 / 2，五台同时在场时会撞帧，降到 2 / 1（见 `_set_ai_tier()`）。
 var ai_max_predicted_bullets := 3
 var ai_max_predicted_minigun_bullets := 2
@@ -1031,9 +1031,6 @@ func update_ai(index: int, delta: float) -> void:
 		tanks[index] = ai
 		move_tank_direct(index, evade_direction, delta, ai_speed_evade * movement_scale * (1.25 if has_yuzu_evasion else 1.0))
 		return
-	if midori_laser_searching:
-		tanks[index] = ai
-		return
 	if float(ai.reposition_timer) > 0.0:
 		ai.reposition_timer = maxf(0.0, float(ai.reposition_timer) - delta)
 		tanks[index] = ai
@@ -1209,7 +1206,9 @@ func find_laser_bank_angle(owner: int, target: int) -> float:
 	var origin: Vector2 = shooter.pos
 	var destination: Vector2 = tanks[target].pos
 	var old_target_pos := Vector2(shooter.get("laser_search_target_pos", destination))
-	if int(shooter.get("laser_search_target", -1)) != target or Vector2(shooter.get("laser_search_origin", Vector2.ZERO)).distance_to(origin) > 12.0 or old_target_pos.distance_to(destination) > 42.0:
+	# Keep the incremental scan alive while Midori walks. Each candidate is still
+	# validated against the live tank positions before it can be fired.
+	if int(shooter.get("laser_search_target", -1)) != target or Vector2(shooter.get("laser_search_origin", Vector2.ZERO)).distance_to(origin) > 200.0 or old_target_pos.distance_to(destination) > 42.0:
 		shooter.laser_search_target = target
 		shooter.laser_search_origin = origin
 		shooter.laser_search_next_degree = 0
