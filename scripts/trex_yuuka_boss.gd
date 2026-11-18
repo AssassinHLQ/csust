@@ -66,6 +66,12 @@ var _telegraph_mat: StandardMaterial3D
 @export var persistent_chase := true
 ## 拴绳：离出生点超过这个距离就往回走
 @export var chase_leash := 45.0
+## 霸王龙体型大，校园扫描地面有断面和急坎；专用探针允许它跨过这些崎岖处。
+@export var chase_ground_probe_up := 8.0
+@export var chase_ground_probe_down := 12.0
+@export var chase_ground_max_step := 6.0
+@export var chase_ground_probe_radius := 2.0
+@export_range(0.1, 1.0, 0.05) var chase_ground_snap_strength := 0.85
 ## 大腿摆动的最大角度（度）
 @export var leg_swing_deg := 20.0
 ## 小腿反向弯的角度（度）
@@ -309,24 +315,51 @@ func _face_towards(dir: Vector3, delta: float) -> void:
 	rotation.y += clampf(diff, -step, step)
 
 
-## 向下打一条射线贴地：走坡不浮空也不陷进去。
-## 只查询场景地形并排除自身；缺地或高度突变时停止前进，避免悬在扫描空白上。
+## 向下打一组射线贴地：走坡不浮空也不陷进去。
+## 霸王龙允许跨过扫描地面的急坎和碎片化断面，但仍要求命中朝上的地面，
+## 不会因为撞到墙面就把墙当成地板。只影响霸王龙自己的追击。
 func _snap_to_ground() -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return false
-	var from := global_position + Vector3.UP * 2.0
-	var to := global_position + Vector3.DOWN * 3.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
-	q.exclude = [get_rid()]
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
+	var current_y := global_position.y
+	var best_y := -INF
+	var best_normal_y := -INF
+	# 中心 + 四个脚边采样。中心落在扫描缝隙时，脚边命中仍可继续追击。
+	var offsets := [
+		Vector3.ZERO,
+		Vector3.RIGHT * chase_ground_probe_radius,
+		Vector3.LEFT * chase_ground_probe_radius,
+		Vector3.FORWARD * chase_ground_probe_radius,
+		Vector3.BACK * chase_ground_probe_radius,
+	]
+	for offset: Vector3 in offsets:
+		var sample: Vector3 = global_position + offset
+		var from: Vector3 = sample + Vector3.UP * chase_ground_probe_up
+		var to: Vector3 = sample + Vector3.DOWN * chase_ground_probe_down
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		q.exclude = [get_rid()]
+		for group in ["bosses", "player"]:
+			for actor in get_tree().get_nodes_in_group(group):
+				if actor is PhysicsBody3D and actor != self:
+					q.exclude.append(actor.get_rid())
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var normal := hit["normal"] as Vector3
+		# 只接受有向上支撑分量的面；允许很陡的坡，但拒绝垂直墙和天花板。
+		if normal.y < 0.08:
+			continue
+		var gy: float = (hit["position"] as Vector3).y
+		if absf(gy - current_y) > chase_ground_max_step:
+			continue
+		if normal.y > best_normal_y or (is_equal_approx(normal.y, best_normal_y) and gy > best_y):
+			best_normal_y = normal.y
+			best_y = gy
+	if best_y == -INF:
 		return false
-	var gy: float = (hit["position"] as Vector3).y
-	if absf(gy - global_position.y) > 1.0:
-		return false
-	# 平滑贴地：地面有起伏时不要一格一格地跳
-	global_position.y = lerpf(global_position.y, gy, 0.5)
+	# 平滑贴地：地面有起伏时不要一格一格地跳；较高的强度保证能爬上急坎。
+	global_position.y = lerpf(current_y, best_y, chase_ground_snap_strength)
 	return true
 
 
