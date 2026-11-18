@@ -47,8 +47,8 @@ const FLOOR_Y := 0.51
 ## ⚠️ 是 `tris=39340` 那个「贴地星形底座」的 x 中心（53.32），不是桌子下面那块板；
 ##    实际落座点再往 +X 让 13 cm（53.45），否则人和椅背会叠在一起。
 const SEAT_X := 53.45
-## 座面顶：人物「站」在座面上时脚底就是这里
-const SEAT_Y := 1.00
+## 座面顶略下压：让角色落座时少一点站高感
+const SEAT_Y := 0.90
 ## 五把椅子的 Z（门 → 里，间距约 1.49 m）
 const SEAT_Z: Array[float] = [10.68, 12.17, 13.69, 15.16, 16.66]
 ## 爱丽丝坐中间那把（门口进来正对的那台），触发点也在它前面
@@ -66,11 +66,13 @@ const SEAT_BY_NAME := {
 	"CompanionYuzu": 4,
 }
 
-## 显示器屏面：x 54.36~54.40 的薄板（厚 0.05 m）、y 1.66~2.06、z 宽 0.60。
+## 显示器屏面：房间节点 Y 缩放为 -1.5，模型局部屏幕中心 y=2.3702 映射到世界 y≈1.31；
+## 离屏实拍显示贴片需略向下微调，最终中心取 y=1.16。
+## 屏面 x 54.36~54.40（厚 0.05 m），z 宽约 0.60。
 ## 前脸约在 x=54.357：贴片仅前移约 1 mm，避免深度冲突和斜视视差。
 ## 尺寸取屏面实际大小，让显示器边框保持可见。
 const SCREEN_X := 54.356
-const SCREEN_Y := 1.86
+const SCREEN_Y := 1.16
 const SCREEN_SIZE := Vector2(0.590, 0.394)
 const SCREEN_Z: Array[float] = [10.59, 12.08, 13.57, 15.07, 16.56]
 
@@ -108,6 +110,7 @@ const TELEPORT_DIST := 8.0
 ## 机位放在工位走道侧前方，沿着桌面斜看整排座位，避开 z≈9 的窗帘。
 const CUTSCENE_EYE := Vector3(52.00, 3.20, 13.67)
 const CUTSCENE_LOOK := Vector3(53.55, 1.45, 13.67)
+const CUTSCENE_FOV := 90.0
 
 # ══════════════ 小游戏 ══════════════
 
@@ -249,7 +252,7 @@ func _load_logo() -> Texture2D:
 func _build_cutscene_camera() -> void:
 	_cutscene_cam = Camera3D.new()
 	_cutscene_cam.name = "CutsceneCam"
-	_cutscene_cam.fov = 68.0
+	_cutscene_cam.fov = CUTSCENE_FOV
 	_cutscene_cam.near = 0.05
 	_cutscene_cam.far = 220.0
 	_cutscene_cam.position = CUTSCENE_EYE

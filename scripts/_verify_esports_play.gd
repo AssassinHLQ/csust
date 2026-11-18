@@ -75,8 +75,8 @@ func _init() -> void:
 		_check(_tp.x < float(c.get("SEAT_X", 0.0)) - 1.0,
 			"触发点在桌前走道上（x=%.2f，椅子 x=%.2f）"
 			% [_tp.x, float(c.get("SEAT_X", 0.0))])
-	_check(is_equal_approx(float(c.get("SEAT_Y", 0.0)), 1.0),
-		"座面高 = 实测 1.00（人物平移到座面上）")
+	_check(is_equal_approx(float(c.get("SEAT_Y", 0.0)), 0.9),
+		"人物落点下调到 y=0.90")
 	_check(is_equal_approx(float(c.get("SIT_TIME", 0.0)), 0.30)
 		and is_equal_approx(float(c.get("SIT_STAGGER", 0.0)), 0.09),
 		"入座动作略放慢（单人 %.2f s，错开 %.2f s）"
@@ -90,6 +90,9 @@ func _init() -> void:
 		and camera_look.z >= float(seat_z[0])
 		and camera_look.z <= float(seat_z[4]),
 		"过场镜头避开窗帘并瞄准五个座位的中段")
+	_check(float(c.get("CUTSCENE_FOV", 0.0)) >= 80.0
+		and float(c.get("CUTSCENE_FOV", 0.0)) <= 90.0,
+		"过场镜头 FOV 扩大以容纳全员")
 
 	# ── ② 素材（还没 import 时过场脚本会退回读原始 PNG，所以这里不断言 .import）──
 	_check(FileAccess.file_exists(LOGO_PATH), "游戏开发部标的文件在：%s" % LOGO_PATH)
@@ -204,6 +207,8 @@ func _check_ready() -> void:
 	var screens: Array = _host.call("screens")
 	_check(screens.size() == 5, "建出 5 块屏幕贴片（实际 %d 块）" % screens.size())
 	if screens.size() == 5:
+		_check(absf((screens[0] as MeshInstance3D).position.y - 1.16) < 0.01,
+			"屏幕图片已校准到实体显示屏位置 y=1.16")
 		var all_off := true
 		for s in screens:
 			if (s as MeshInstance3D).visible:
