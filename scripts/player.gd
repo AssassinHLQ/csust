@@ -532,7 +532,9 @@ func _input(event: InputEvent) -> void:
 	# --- 键盘 ---
 	if event is InputEventKey and (event as InputEventKey).pressed \
 		and not (event as InputEventKey).echo:
-		var key := (event as InputEventKey).keycode
+		var key_event := event as InputEventKey
+		# 有些键盘布局只填 physical_keycode；开发者快捷键也要能收到这类事件。
+		var key := key_event.keycode if key_event.keycode != KEY_NONE else key_event.physical_keycode
 		# ── 开发者快捷键（用户 2026-11-08）──
 		# ⚠️ 必须放在下面 `KEY_R` 换弹之前：开发者模式下这几键要优先被吃掉。
 		#
