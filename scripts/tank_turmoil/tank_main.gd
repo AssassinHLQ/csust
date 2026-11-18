@@ -961,7 +961,7 @@ func ai_movement_scale(index: int) -> float:
 func ai_laser_skill(index: int) -> float:
 	match str(tanks[index].name):
 		"柚子": return 0.72
-		"凯伊": return 0.82
+		"凯伊": return 1.0
 	return ai_skill(index)
 
 func update_ai(index: int, delta: float) -> void:
@@ -1076,7 +1076,8 @@ func update_ai(index: int, delta: float) -> void:
 		ai.ai_timer = 0.4 / skill
 		ai.target_index = target_index
 		if str(ai.weapon) == "laser" and (is_yuzu or str(ai.name) == "凯伊"):
-			var laser_error := 0.075 if is_yuzu else 0.13
+			# Kei keeps the slower turn rate, but her final laser aim is exact.
+			var laser_error := 0.075 if is_yuzu else 0.0
 			ai.aim_bias = rng.randf_range(-laser_error, laser_error)
 		else:
 			ai.aim_bias = rng.randf_range(-0.22, 0.22) * (1.0 - skill)
