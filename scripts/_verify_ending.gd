@@ -62,7 +62,7 @@ func _run() -> void:
 	_check(root.disable_3d, "黑底片尾停止校园3D绘制")
 	_check(Ending.SLIDES.size() == 19, "片尾十九张图片")
 	for i in Ending.SLIDES.size():
-		var progress := float(i) * Ending.SLIDE_SECONDS
+		var progress := Ending.slide_start_time(i)
 		var deadline := Time.get_ticks_msec() + 15000
 		while ending._slide_index != i and Time.get_ticks_msec() < deadline:
 			ending._update_slide(progress)
@@ -70,17 +70,20 @@ func _run() -> void:
 		_check(ending._slide_index == i, "图片按顺序加载 %d" % (i + 1))
 		if ending._slide_index == i:
 			var atlas := ending._slide.texture as AtlasTexture
-			_check(is_equal_approx(atlas.region.position.x, atlas.atlas.get_width() * 0.05)
-				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * 0.9),
-				"图片左右各裁 5%% %d" % (i + 1))
+			var crop := Ending.slide_crop(i)
+			_check(is_equal_approx(atlas.region.position.x, atlas.atlas.get_width() * crop.x)
+				and is_equal_approx(atlas.region.position.y, atlas.atlas.get_height() * crop.y)
+				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * (1.0 - crop.x - crop.z))
+				and is_equal_approx(atlas.region.size.y, atlas.atlas.get_height() * (1.0 - crop.y - crop.w)),
+				"图片按配置裁剪 %d" % (i + 1))
 			var before := ending._slide.position
-			ending._update_slide(progress + Ending.SLIDE_SECONDS * 0.5)
+			ending._update_slide(progress + Ending.slide_duration(i) * 0.5)
 			var size := atlas.atlas.get_size()
-			if size.x >= size.y:
+			if Ending.slide_axis(i, atlas.region.size) == Ending.SlideAxis.HORIZONTAL:
 				_check(ending._slide.position.x < before.x, "横图视野向右扫动 %d" % (i + 1))
 			else:
 				_check(ending._slide.position.y < before.y, "竖图视野向下扫动 %d" % (i + 1))
-	ending._update_slide(Ending.SLIDE_SECONDS * Ending.SLIDES.size())
+	ending._update_slide(Ending.slide_total_duration())
 	_check(ending._slide_index == 0, "十九张图片播放完后循环")
 	_check(ending._slide.size.x >= root.get_visible_rect().size.x, "图片铺满窗口宽度")
 	MusicLib.play("mondrian")

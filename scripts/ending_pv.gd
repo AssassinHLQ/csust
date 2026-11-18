@@ -13,6 +13,7 @@ const VICTORY_SECONDS := 4.0
 const FADE_SECONDS := 4.5
 const END_HOLD := 4.8
 const PAGE := Vector2(1280, 720)
+enum SlideAxis { AUTO, HORIZONTAL, VERTICAL }
 const SLIDES := [
 	"res://assets/ending_pv/01_gamedev.jpg",
 	"res://assets/ending_pv/02_aris.png",
@@ -34,8 +35,41 @@ const SLIDES := [
 	"res://assets/ending_pv/18_blue_archive_official_c.webp",
 	"res://assets/ending_pv/19_blue_archive_official_d.jpg",
 ]
-const SIDE_CROP := 0.05
 const SLIDE_SECONDS := 9.5
+const SLIDE_CROPS := [
+	Vector4(0.05, 0.0, 0.05, 0.0), # 01
+	Vector4(0.05, 0.0, 0.05, 0.0), # 02
+	Vector4(0.05, 0.0, 0.05, 0.0), # 03
+	Vector4(0.05, 0.0, 0.05, 0.0), # 04
+	Vector4(0.05, 0.0, 0.05, 0.0), # 05
+	Vector4(0.05, 0.0, 0.05, 0.0), # 06
+	Vector4(0.05, 0.0, 0.05, 0.0), # 07
+	Vector4(0.10, 0.0, 0.04, 0.0), # 08 / 4d5...jpg
+	Vector4(0.05, 0.0, 0.05, 0.0), # 09 / 533816...jpg
+	Vector4(0.0, 0.0, 0.0, 0.0), # 10 / d275...jpg
+	Vector4(0.0, 0.0, 0.0, 0.10), # 11 / c568...jpg
+	Vector4(0.0, 0.04, 0.0, 0.0), # 12 / c454...png
+	Vector4(0.0, 0.0, 0.0, 0.05), # 13 / 4537...png
+	Vector4(0.0, 0.0, 0.0, 0.0), # 14
+	Vector4(0.0, 0.0, 0.0, 0.0), # 15 / e90a...png
+	Vector4(0.0, 0.0, 0.0, 0.0), # 16 / ea395... official
+	Vector4(0.0, 0.0, 0.0, 0.0), # 17 / 92d50... official
+	Vector4(0.0, 0.0, 0.0, 0.0), # 18 / dcd68... official
+	Vector4(0.0, 0.0, 0.0, 0.0), # 19 / existing official
+]
+const SLIDE_AXES := [
+	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO,
+	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.HORIZONTAL, SlideAxis.HORIZONTAL,
+	SlideAxis.HORIZONTAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL,
+	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.VERTICAL, SlideAxis.AUTO, SlideAxis.AUTO,
+	SlideAxis.AUTO,
+]
+const SLIDE_DURATIONS := [
+	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS,
+	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS,
+	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS,
+	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, 12.0,
+]
 
 enum Phase { IDLE, VICTORY, FADE, CREDITS, COMPLETE, RETURN }
 var phase := Phase.IDLE
@@ -63,6 +97,38 @@ var _end_card: VBoxContainer
 var _skip: Button
 var _music: AudioStreamPlayer
 var _hidden_layers: Array[CanvasLayer] = []
+
+
+static func slide_crop(index: int) -> Vector4:
+	if index < 0 or index >= SLIDE_CROPS.size():
+		return Vector4.ZERO
+	return SLIDE_CROPS[index]
+
+
+static func slide_duration(index: int) -> float:
+	if index < 0 or index >= SLIDE_DURATIONS.size():
+		return SLIDE_SECONDS
+	return float(SLIDE_DURATIONS[index])
+
+
+static func slide_start_time(index: int) -> float:
+	var result := 0.0
+	for i in range(clampi(index, 0, SLIDES.size())):
+		result += slide_duration(i)
+	return result
+
+
+static func slide_total_duration() -> float:
+	var result := 0.0
+	for i in SLIDES.size():
+		result += slide_duration(i)
+	return result
+
+
+static func slide_axis(index: int, image_size: Vector2) -> int:
+	if index >= 0 and index < SLIDE_AXES.size() and SLIDE_AXES[index] != SlideAxis.AUTO:
+		return SLIDE_AXES[index]
+	return SlideAxis.HORIZONTAL if image_size.x >= image_size.y else SlideAxis.VERTICAL
 
 
 func start(world: Node, resume_track: String = "mondrian") -> void:
@@ -228,8 +294,17 @@ func _request_slide(index: int) -> void:
 
 
 func _update_slide(seconds: float) -> void:
-	var scaled := maxf(seconds, 0.0) / SLIDE_SECONDS
-	var index := int(scaled) % SLIDES.size()
+	var total_duration := slide_total_duration()
+	var cursor := fmod(maxf(seconds, 0.0), total_duration)
+	var index := 0
+	var slide_progress := 0.0
+	for i in SLIDES.size():
+		var duration := slide_duration(i)
+		if cursor < duration:
+			index = i
+			slide_progress = cursor / duration
+			break
+		cursor -= duration
 	if index != _slide_index:
 		_request_slide(index)
 		if not _slide_cache.has(index):
@@ -242,7 +317,12 @@ func _update_slide(seconds: float) -> void:
 		var atlas := AtlasTexture.new()
 		atlas.atlas = texture
 		var size := texture.get_size()
-		atlas.region = Rect2(size.x * SIDE_CROP, 0.0, size.x * (1.0 - SIDE_CROP * 2.0), size.y)
+		var crop := slide_crop(index)
+		atlas.region = Rect2(
+			size.x * crop.x,
+			size.y * crop.y,
+			size.x * (1.0 - crop.x - crop.z),
+			size.y * (1.0 - crop.y - crop.w))
 		_slide.texture = atlas
 		_slide_index = index
 		_slide.show()
@@ -251,17 +331,17 @@ func _update_slide(seconds: float) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var scale_factor := maxf(viewport_size.x / image_size.x, viewport_size.y / image_size.y) * 1.12
 	_slide.size = image_size * scale_factor
-	var progress := fposmod(scaled, 1.0)
-	if image_size.x >= image_size.y:
+	var axis := slide_axis(index, image_size)
+	if axis == SlideAxis.HORIZONTAL:
 		# 横图横向扫过，竖直方向保持居中。
 		_slide.position = Vector2(
-			-(maxf(_slide.size.x - viewport_size.x, 0.0)) * progress,
+			-(maxf(_slide.size.x - viewport_size.x, 0.0)) * slide_progress,
 			(viewport_size.y - _slide.size.y) * 0.5)
 	else:
 		# 竖图纵向扫过，水平方向保持居中。
 		_slide.position = Vector2(
 			(viewport_size.x - _slide.size.x) * 0.5,
-			-(maxf(_slide.size.y - viewport_size.y, 0.0)) * progress)
+			-(maxf(_slide.size.y - viewport_size.y, 0.0)) * slide_progress)
 
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
