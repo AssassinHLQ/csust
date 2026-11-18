@@ -11,7 +11,7 @@ extends Node2D
 ##      本脚本 `_ready()` 里把自己那个 `AudioStreamPlayer` 停掉；设置页的
 ##      「音乐」滑条和「背景曲目」入口整块删掉。
 ##   ③ **模式**：五人个人战，爱丽丝 / 才羽绿 / 柚子 / 才羽桃井 / 凯伊各自作战，
-##      桃井和凯伊难度较低，四台 AI 按帧共享避弹预算。
+##      桃井和凯伊保留角色技能系数，四台 AI 按帧共享避弹预算。
 ##   ④ **地图**：默认 19 × 9，菜单可调 13~21 × 7~9。
 ##   ⑤ **开场视频**：不搬 `startup.ogv`（3.2 MB），直接跳过。
 ##   ⑥ **存档**：改到 `user://tank_turmoil.cfg`，不跟主工程进度混在一起。
@@ -183,6 +183,8 @@ const BOSS_SPEED_PATH := 124.0
 const BOSS_FIRE_TOLERANCE := 0.022
 ## 优香的一小段「机关枪」连射节拍（原版 `t.cooldown = 0.08`）。
 const BOSS_MINIGUN_COOLDOWN := 0.08
+const MOMOI_CHEAT_TRIGGER_LOSSES := 5
+const MOMOI_CHEAT_MOVEMENT_SCALE := 3.0
 
 ## ── 当前生效值（由 `_set_ai_tier()` 每次开场重算）──
 var ai_danger_interval := BOSS_DANGER_INTERVAL
@@ -490,7 +492,7 @@ func start_game(new_mode: int) -> void:
 	new_round()
 
 ## 五人自由混战：危险预测分两组错峰，每帧最多执行一次完整预测。
-## 五人局使用 8 个方向、20 步；桃井与凯伊另由 ai_skill() 降低反应和命中率。
+## 五人局使用 8 个方向、20 步；桃井和凯伊由 ai_skill() 调整反应和瞄准，线速度统一。
 ## 不在实时更新中穷举反弹射击角度，避免四台 AI 同时搜索造成长帧。
 const FIVE_PLAYER_EVADE_SQUADS := 2
 const FIVE_PLAYER_FUTURE_STEPS := 20
@@ -945,10 +947,16 @@ func move_tank(index: int, drive: float, turn: float, delta: float, max_speed :=
 	tanks[index] = t
 
 func ai_skill(index: int) -> float:
+	if str(tanks[index].name) == "才羽桃井" and momoi_cheat_active: return 1.0
 	match str(tanks[index].name):
 		"才羽桃井": return 0.62
 		"凯伊": return 0.70
 	return 1.0
+
+func ai_movement_scale(index: int) -> float:
+	var ai: Dictionary = tanks[index]
+	if str(ai.name) == "才羽桃井" and momoi_cheat_active: return MOMOI_CHEAT_MOVEMENT_SCALE
+	return 2.0 if bool(ai.get("kei_rage", false)) else 1.0
 
 func ai_laser_skill(index: int) -> float:
 	match str(tanks[index].name):
@@ -966,7 +974,7 @@ func update_ai(index: int, delta: float) -> void:
 	var has_midori_laser := is_midori and str(ai.weapon) == "laser"
 	var has_precision_laser := has_midori_laser or is_momoi_powered
 	var kei_rage := bool(ai.get("kei_rage", false))
-	var movement_scale := 2.0 if kei_rage else 1.0
+	var movement_scale := ai_movement_scale(index)
 	var skill := ai_skill(index)
 	var target_index := _stable_ai_target(index, ai.pos)
 	if target_index < 0: return
@@ -1104,7 +1112,7 @@ func update_ai(index: int, delta: float) -> void:
 	tanks[index] = ai
 	if (wants_pickup or not has_sight) and is_nan(float(ai.attack_angle)):
 		# Omnidirectional path following prevents rectangular tanks wedging at corners.
-		move_tank_direct(index, (target - ai.pos).normalized(), delta, ai_speed_path * lerpf(0.65, 1.0, skill) * movement_scale)
+		move_tank_direct(index, (target - ai.pos).normalized(), delta, ai_speed_path * movement_scale)
 	else:
 		# 巡航速度取 chase / evade 的中间值（优香 120 / 142 ⇒ 136；原版普通 AI 是 120）
 		# move_tank reverses steering while backing up; compensate when aiming.
@@ -1115,7 +1123,7 @@ func update_ai(index: int, delta: float) -> void:
 				turn_scale = 0.48
 			elif str(ai.name) == "凯伊":
 				turn_scale = 0.80
-		move_tank(index, drive, steering * skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * lerpf(0.65, 1.0, skill) * movement_scale)
+		move_tank(index, drive, steering * skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * movement_scale)
 	ai = tanks[index]
 	var player_angle: float = (ai.pos as Vector2).angle_to_point(opponent.pos as Vector2) + float(ai.get("aim_bias", 0.0))
 	var firing_angle: float = player_angle if has_sight else float(ai.attack_angle)
@@ -1885,10 +1893,10 @@ func tank_was_hit(index: int) -> void:
 		for fighter in tanks:
 			if str(fighter.name) == "才羽桃井" and not bool(fighter.alive):
 				momoi_losses += 1
-				if momoi_losses >= 10:
+				if momoi_losses >= MOMOI_CHEAT_TRIGGER_LOSSES:
 					momoi_losses = 0
 					momoi_cheat_next_round = true
-				print("[坦克] 桃井累计败局达到 10，下一局激活强化")
+				print("[坦克] 桃井累计败局达到 %d，下一局激活强化" % MOMOI_CHEAT_TRIGGER_LOSSES)
 				break
 	next_round_timer = 0.45
 
