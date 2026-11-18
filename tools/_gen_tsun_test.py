@@ -29,7 +29,7 @@ for i, (seed, temp, speed) in enumerate(takes, 1):
     wav = tts({
         "text": "你配电脑吗？", "text_lang": "zh",
         "ref_audio_path": "D:/gptsovits_models/QinXiang/ref_tsun.wav",
-        "prompt_text": "べ、別に、先生のために努力したわけじゃないからぁ！",
+        "prompt_text": "その…遊ぶのはいいんだけど、本当にこれでいいんだよね？",
         "prompt_lang": "ja", "text_split_method": "cut5",
         "batch_size": 1, "media_type": "wav", "streaming_mode": False,
         "parallel_infer": False, "seed": seed, "temperature": temp,

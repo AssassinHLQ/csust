@@ -50,7 +50,7 @@ for name, text in LINES:
     wav = tts({
         "text": text, "text_lang": "zh",
         "ref_audio_path": "D:/gptsovits_models/QinXiang/ref_tsun.wav",
-        "prompt_text": "べ、別に、先生のために努力したわけじゃないからぁ！",
+        "prompt_text": "その…遊ぶのはいいんだけど、本当にこれでいいんだよね？",
         "prompt_lang": "ja", "text_split_method": "cut5",
         "batch_size": 1, "media_type": "wav", "streaming_mode": False,
         "parallel_infer": False, "seed": 101, "temperature": 1.10,
