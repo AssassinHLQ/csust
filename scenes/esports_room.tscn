@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://j8trgu0iogwv" path="res://scripts/esports_light.gd" id="3_light"]
 [ext_resource type="Script" uid="uid://mt1ypoul64ud" path="res://scripts/esports_lod.gd" id="4_lod"]
 [ext_resource type="PackedScene" path="res://scenes/esports_collision_baked.tscn" id="5_bakedcol"]
+[ext_resource type="Script" path="res://scripts/esports_storage_room.gd" id="6_storage"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_outer_n"]
 size = Vector3(10.843701, 0.3, 0.22)
@@ -54,6 +55,9 @@ script = ExtResource("4_lod")
 [node name="BakedCollision" parent="." unique_id=1404628984 instance=ExtResource("5_bakedcol")]
 
 [node name="Room" parent="." unique_id=180173575 instance=ExtResource("1_room")]
+
+[node name="HardwareStorageRoom" type="Node3D" parent="." unique_id=2201037784]
+script = ExtResource("6_storage")
 
 [node name="BaseSteps" type="StaticBody3D" parent="." unique_id=1208554137]
 collision_layer = 1
