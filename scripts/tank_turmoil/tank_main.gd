@@ -184,7 +184,8 @@ const BOSS_FIRE_TOLERANCE := 0.022
 ## 优香的一小段「机关枪」连射节拍（原版 `t.cooldown = 0.08`）。
 const BOSS_MINIGUN_COOLDOWN := 0.08
 const MOMOI_CHEAT_TRIGGER_LOSSES := 5
-const MOMOI_CHEAT_MOVEMENT_SCALE := 3.0
+const MOMOI_CHEAT_MOVEMENT_SCALE := 4.0
+const MOMOI_CHEAT_LASER_WIDTH_SCALE := 3.0
 
 ## ── 当前生效值（由 `_set_ai_tier()` 每次开场重算）──
 var ai_danger_interval := BOSS_DANGER_INTERVAL
@@ -1756,6 +1757,7 @@ func update_weapon_bursts(delta: float) -> void:
 
 func fire_laser(owner: int) -> void:
 	var shooter := tanks[owner]
+	var beam_width_scale := MOMOI_CHEAT_LASER_WIDTH_SCALE if momoi_cheat_active and str(shooter.name) == "才羽桃井" else 1.0
 	var position: Vector2 = shooter.pos + Vector2.from_angle(float(shooter.angle)) * (TANK_LENGTH / 2.0 + 2.0)
 	var velocity := Vector2.from_angle(float(shooter.angle)) * 2.0
 	var points := PackedVector2Array([position])
@@ -1776,10 +1778,10 @@ func fire_laser(owner: int) -> void:
 			if bullet_hits_tank_at(position, tanks[tank_index].pos, float(tanks[tank_index].angle), 1.25):
 				points.append(position)
 				tank_was_hit(tank_index)
-				laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14})
+				laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14, "width_scale": beam_width_scale})
 				return
 	points.append(position)
-	laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14})
+	laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14, "width_scale": beam_width_scale})
 
 func update_bullets(delta: float) -> void:
 	for i in range(bullets.size() - 1, -1, -1):
@@ -2279,8 +2281,9 @@ func _draw() -> void:
 	for p in pickups: draw_pickup(p)
 	for beam in laser_beams:
 		var beam_alpha: float = clampf(float(beam.life) / float(beam.max_life), 0.0, 1.0)
-		draw_polyline(beam.points, Color(1.0, 0.08, 0.04, beam_alpha * 0.35), 7.0, true)
-		draw_polyline(beam.points, Color(1.0, 0.92, 0.65, beam_alpha), 2.0, true)
+		var beam_width_scale: float = float(beam.get("width_scale", 1.0))
+		draw_polyline(beam.points, Color(1.0, 0.08, 0.04, beam_alpha * 0.35), 7.0 * beam_width_scale, true)
+		draw_polyline(beam.points, Color(1.0, 0.92, 0.65, beam_alpha), 2.0 * beam_width_scale, true)
 	for b in bullets:
 		draw_circle(b.pos, BULLET_R, Color("f1f4ff") if dark_mode else Color("111827"))
 	for tank_index in tanks.size(): draw_tank(tanks[tank_index])
