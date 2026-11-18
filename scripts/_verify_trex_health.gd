@@ -1,14 +1,14 @@
 extends SceneTree
-## 自检：霸王龙优香**血量两条**（用户 2026-11-09：「霸王龙增强血量，两倍」）。
+## 自检：霸王龙优香**血量三倍**（Boss 基类统一倍率）。
 ##
 ## 背景：`next_level.tscn` 里三只 `TrexBoss*` 都**没有覆盖** `max_health`，
 ## 所以它们一直吃 `boss.gd` 的默认值 3000。这次在 `trex_yuka_boss.gd::_init()`
-## 里抬到 6000。
+## 里原本是 6000，Boss 基类再统一乘 3。
 ##
 ## 这条自检盯四件事，缺一件都不算过：
-##   ① 三只霸王龙实例的 `max_health` 都正好是 6000
-##   ② 它们 `_ready()` 之后的 `health` 也填满了 6000（不是只有字段改了）
-##   ③ 飞猪优香**没被连坐**（它继承同一个基类，但血量不该跟着涨）
+##   ① 三只霸王龙实例的 `max_health` 都正好是 18000
+##   ② 它们 `_ready()` 之后的 `health` 也填满了 18000（不是只有字段改了）
+##   ③ 如果场景里有其他 Boss 子类，它们也沿用同一套三倍倍率
 ##   ④ 打掉一半血之后 `health_ratio()` 正好 0.5（说明百分比条按新血量算）
 ##
 ## 用法：
@@ -17,7 +17,7 @@ extends SceneTree
 
 const LEVEL := "res://scenes/next_level.tscn"
 const TREX_NAMES := ["TrexBossA", "TrexBossB", "TrexBossC"]
-const EXPECTED := 6000.0
+const EXPECTED := 18000.0
 
 var _pass := 0
 var _fail := 0
@@ -37,7 +37,7 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
-	print("========== 霸王龙血量 ×2 ==========")
+	print("========== 霸王龙血量 ×3 ==========")
 	var ps := load(LEVEL) as PackedScene
 	if ps == null:
 		push_error("[Verify] 加载不了 %s" % LEVEL)
@@ -72,8 +72,8 @@ func _run() -> void:
 		print("  SKIP  本场景没有 PigBoss，跳过「不连坐」检查")
 	else:
 		var pmh := float(pig.get("max_health"))
-		_check(not is_equal_approx(pmh, EXPECTED),
-			"飞猪 max_health = %.0f（**不应**是 %.0f）" % [pmh, EXPECTED])
+		_check(is_equal_approx(pmh, 2700.0),
+			"飞猪 max_health = %.0f（应为 2700）" % pmh)
 
 	# ---- ④ 打掉一半 → 比例 0.5 ----
 	if trexes.size() > 0:
@@ -88,7 +88,7 @@ func _run() -> void:
 		#    —— 那是探针环境的必然结果，不是血量逻辑的问题。
 		t.call("take_damage", EXPECTED * 0.5 + 1.0)
 		_check(float(t.get("health")) <= 0.0,
-			"再打 %.0f 后血量归零（死亡线按 6000 算）" % (EXPECTED * 0.5 + 1.0))
+			"再打 %.0f 后血量归零（死亡线按 18000 算）" % (EXPECTED * 0.5 + 1.0))
 
 	print("\n========== 结果 ==========")
 	print("  通过 %d，失败 %d" % [_pass, _fail])

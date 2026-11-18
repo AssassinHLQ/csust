@@ -63,8 +63,13 @@ const TARGET_REFRESH := 2.0
 @export_range(1.0, 90.0, 1.0) var aim_half_angle_degrees := 25.0
 ## 枪口：同伴节点上方多高、正前方多远。
 ## 模型是运行时加载的、也没有枪口骨可用（和玩家不同），所以只能用固定偏移。
-@export var muzzle_height := 1.15
-@export var muzzle_forward := 0.35
+## 枪口位置（**纯公式**，不跟骨骼）：`同伴位置 + 上 muzzle_height + 朝前 muzzle_forward`。
+##
+## 用户 2026-11-15 附图：队友开枪时光束从**头顶**窜出去。
+## 实测这批 chibi 模型只有 **1.25 m** 高，而原来是 1.15 m ≈ 92% 身高，正好在脸上；
+## 现在降到 0.88 m（约 70%，胸口）并往前让到 0.42 m，光束从身前胸口出来。
+@export var muzzle_height := 0.88
+@export var muzzle_forward := 0.42
 @export var tracer_color := Color(0.55, 0.85, 1.0)
 @export var tracer_width := 0.012
 ## 技能（见文件头）。NONE = 只会普通射击。
@@ -327,8 +332,8 @@ func _skill_range() -> float:
 	return 0.0
 
 
-## 技能选目标：比普通射击宽 —— 不要求「目标在正前方 ±25° 内」，
-## 只要在技能射程内、有视线就打（技能本来就该是队友主动放的大招）。
+## 技能选目标：只锁定 Boss；普通靶子 / 机关只用普攻处理。
+## 技能不要求「目标在正前方 ±25° 内」，只要在技能射程内、有视线就打。
 func _pick_skill_target(max_dist: float) -> Node3D:
 	if skill == Skill.NONE:
 		return null
@@ -337,6 +342,8 @@ func _pick_skill_target(max_dist: float) -> Node3D:
 	var eye := muzzle_position()
 	for t in _targets:
 		if not is_instance_valid(t) or _is_dead(t):
+			continue
+		if not t.is_in_group("bosses"):
 			continue
 		var offset := t.global_position - eye
 		if Vector2(offset.x, offset.z).length_squared() > max_dist * max_dist:
@@ -353,7 +360,8 @@ func _pick_skill_target(max_dist: float) -> Node3D:
 
 
 func _cast_skill(target: Node3D) -> void:
-	if _companion == null or skill == Skill.NONE:
+	if _companion == null or skill == Skill.NONE or target == null \
+		or not is_instance_valid(target) or not target.is_in_group("bosses"):
 		return
 	_ensure_fx_root()
 	# 技能里榴弹 / 霰弹 / 轨道炮都要遍历 `_targets`；枪被关掉时 `_process` 不跑，
@@ -780,7 +788,7 @@ func debug_force_skill(target: Node3D = null) -> String:
 	var t := target
 	if t == null or not is_instance_valid(t):
 		t = _pick_skill_target(_skill_range())
-	if t == null:
+	if t == null or not t.is_in_group("bosses"):
 		return ""
 	_cast_skill(t)
 	_skill_t = skill_interval

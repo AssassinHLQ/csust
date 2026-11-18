@@ -77,6 +77,7 @@ func _run() -> void:
 	_check(gun._pick_target() == null and gun.ray_calls == count, "candidate behind shooter does not query campus triangles")
 	target.position = Vector3(0, 0, -20)
 	_check(gun._pick_target() == target, "near visible target remains eligible")
+	_check(gun._pick_skill_target(70) == null, "普通目标只走普攻，不会被技能锁定")
 	print("[companion-targeting] RESULT %d passed / %d failed" % [_passed, _failed])
 	target.free()
 	gun.free()

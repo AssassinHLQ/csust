@@ -191,7 +191,7 @@ func _run() -> void:
 	_check("BOSS 有动画", bool(bst["has_anim"]), "anim=%s" % str(bst["anim"]))
 	_check("BOSS 贴图换成 horror_skin", int(bst["skin_mats"]) >= 10,
 		"skin_mats=%d" % int(bst["skin_mats"]))
-	_check("BOSS 血量 14000", is_equal_approx(float(bst["max_health"]), 14000.0),
+	_check("BOSS 血量 42000", is_equal_approx(float(bst["max_health"]), 42000.0),
 		"%s" % str(bst["max_health"]))
 	# 主角团：终局开场到场 4 人（不含优香/小雪/诺亚），并且枪被加强了
 	var party_names: Array[String] = []

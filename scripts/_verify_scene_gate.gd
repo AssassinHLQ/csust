@@ -61,6 +61,14 @@ func _use_gate(gate: Node3D, player: Node3D) -> void:
 	ev.physical_keycode = KEY_F
 	ev.pressed = true
 	gate.call("_input", ev)
+	# 进入第二场景会先弹密码门；探针代替玩家输入正确密码继续。
+	await process_frame
+	var password_gate := gate.get_node_or_null("ScenePasswordGate")
+	if password_gate != null:
+		var password_input := password_gate.get("_password_input") as LineEdit
+		if password_input != null:
+			password_input.text = "alszwsjsd"
+			password_gate.call("_submit")
 
 
 func _run() -> void:

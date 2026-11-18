@@ -1725,8 +1725,8 @@ func _test_dark_boss() -> void:
 	if db == null:
 		_pk.enabled = true
 		return
-	_check(absf(db.max_health - 2200.0) < 0.1,
-		"血量 %.0f（900 → ×3 的 2700 → 用户嫌肉，削到 2200）" % db.max_health)
+	_check(absf(db.max_health - 6600.0) < 0.1,
+		"血量 %.0f（基础 2200 → Boss 统一 ×3）" % db.max_health)
 	_check(db.display_name == "霍德", "名字就叫「%s」，没有后缀" % db.display_name)
 	var hud := _p.get_parent().get_node_or_null("HUD")
 	if hud != null and hud.has_method("boss_row_shown"):
@@ -2206,7 +2206,7 @@ func _test_ram_loot() -> void:
 				"拾取后镜头强制锁定倭瓜优香 1 秒（视线点积 %.2f）"
 				% _p.camera_forward().dot(to_boss))
 			# 两个技能：① 压扁天降（40 + 16 击退）② 原来那套原地重砸
-			_check(absf(float(squash.get("max_health")) - 2200.0) < 0.1,
+			_check(absf(float(squash.get("max_health")) - 6600.0) < 0.1,
 				"血量 %.0f" % float(squash.get("max_health")))
 			_check(not bool(squash.get("respawn_on_death")),
 				"`respawn_on_death = false` —— 倭瓜优香不会复活")

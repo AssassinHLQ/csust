@@ -93,6 +93,7 @@ const SKINS := [
 		"dialogue_name": Color(1, 1, 1, 1),
 		# ── 程序化专用 ──
 		"panel_bg": Color(1, 1, 1, 1),
+		"halflight": BA_HALFLIGHT,
 		"panel_edge": BA_EDGE,
 		"panel_radius": BA_PANEL_RADIUS,
 		"btn_bg": BA_SKY,

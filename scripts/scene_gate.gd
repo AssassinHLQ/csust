@@ -14,6 +14,7 @@ extends Node3D
 ## 贴南墙的门 rotation.y = PI（scene_gate.tscn 的门板也是朝 +Z 的）。
 
 const SceneFlow := preload("res://scripts/scene_flow.gd")
+const ScenePasswordGate := preload("res://scripts/scene_password_gate.gd")
 
 @export_file("*.tscn") var target_scene := "res://scenes/next_level.tscn"
 ## 到了目标场景后落在哪个门前（那个门节点的 `gate_id`）；空 = 目标场景自己的出生点
@@ -42,6 +43,7 @@ const SceneFlow := preload("res://scripts/scene_flow.gd")
 var _in_range := false
 ## 这条门的 HUD 提示有没有弹过（只弹一次，见 `hint` 那段）
 var _hinted := false
+var _password_gate: ScenePasswordGate
 
 @onready var _trigger: Area3D = $Trigger
 @onready var _title: Label3D = $Title
@@ -66,12 +68,26 @@ func _input(event: InputEvent) -> void:
 	if not enabled or not _in_range or SceneFlow.switching:
 		return
 	var k := event as InputEventKey
-	if k != null and k.pressed and not k.echo and k.keycode == KEY_F:
+	var key := k.keycode if k != null and k.keycode != KEY_NONE else (k.physical_keycode if k != null else KEY_NONE)
+	if k != null and k.pressed and not k.echo and key == KEY_F:
 		enter()
 
 
 ## 触发切换。公开出来方便探针直接调，不用模拟键盘。
 func enter() -> void:
+	if not enabled or SceneFlow.switching:
+		return
+	if target_scene == "res://scenes/next_level.tscn":
+		if _password_gate == null or not is_instance_valid(_password_gate):
+			_password_gate = ScenePasswordGate.new()
+			_password_gate.name = "ScenePasswordGate"
+			add_child(_password_gate)
+		_password_gate.open(Callable(self, "_enter_after_password"))
+		return
+	_enter_after_password()
+
+
+func _enter_after_password() -> void:
 	if not enabled or SceneFlow.switching:
 		return
 	print("[SceneGate] 进入「%s」：%s" % [title, target_scene])
