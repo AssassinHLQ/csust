@@ -83,10 +83,13 @@ func _init() -> void:
 		% [float(c.get("SIT_TIME", 0.0)), float(c.get("SIT_STAGGER", 0.0))])
 	var camera_eye: Vector3 = c.get("CUTSCENE_EYE", Vector3.ZERO)
 	var camera_look: Vector3 = c.get("CUTSCENE_LOOK", Vector3.ZERO)
-	_check(camera_eye.y > 2.3 and camera_eye.x > 52.3
+	_check(absf(camera_eye.x - 52.0) < 0.05
+		and camera_eye.y >= 3.0 and camera_eye.y <= 3.4
+		and camera_eye.z >= float(seat_z[1]) and camera_eye.z <= float(seat_z[3])
 		and camera_look.x < 54.0 and camera_look.y < 1.55
-		and camera_look.z < 13.0,
-		"过场镜头上移、右移并略向左转，重新取整排座位")
+		and camera_look.z >= float(seat_z[0])
+		and camera_look.z <= float(seat_z[4]),
+		"过场镜头避开窗帘并瞄准五个座位的中段")
 
 	# ── ② 素材（还没 import 时过场脚本会退回读原始 PNG，所以这里不断言 .import）──
 	_check(FileAccess.file_exists(LOGO_PATH), "游戏开发部标的文件在：%s" % LOGO_PATH)
