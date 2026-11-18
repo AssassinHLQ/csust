@@ -7,12 +7,12 @@ extends Node3D
 ## 这样电竞房父节点的镜像缩放不会把货架和文字翻坏。
 
 const FLOOR_Y := 0.52
-const ROOM_CENTER_LOCAL := Vector3(3.15, 0.0, 0.0)
-const ROOM_WIDTH := 3.25
-const ROOM_DEPTH := 14.0
+const ROOM_CENTER_LOCAL := Vector3(2.87, 0.0, -0.55)
+const ROOM_WIDTH := 2.75
+const ROOM_DEPTH := 6.10
 const ROOM_HEIGHT := 3.55
 const WALL_T := 0.12
-const DOOR_Z := 5.15
+const DOOR_Z := 0.0
 const DOOR_W := 1.20
 const DOOR_H := 2.20
 
@@ -45,7 +45,11 @@ func _build() -> void:
 	# 这栋房子在 game.tscn 里整体镜像缩放；把本节点摆回世界轴，
 	# 下面的尺寸就可以直接按米写，后续调家具不会再被父节点放大/翻转。
 	var anchor := host.to_global(ROOM_CENTER_LOCAL)
+	# 只继承父节点的可见性，不继承电竞房的负 Y/Z 缩放和镜像。
+	set_as_top_level(true)
 	global_position = Vector3(anchor.x, FLOOR_Y, anchor.z)
+	global_rotation = Vector3.ZERO
+	scale = Vector3.ONE
 
 	_build_materials()
 	_collision = StaticBody3D.new()
@@ -117,14 +121,14 @@ func _build_room_shell() -> void:
 	# 轻微抬高的工业地垫，和电竞房主地面区分开。
 	_add_box("StorageFloorMat", Vector3(ROOM_WIDTH - 0.18, 0.035, ROOM_DEPTH - 0.18),
 		Vector3(0.0, 0.015, 0.0), _mat_floor, false)
-	for z in [-6.0, -3.0, 0.0, 3.0, 6.0]:
+	for z in [-2.4, -1.2, 0.0, 1.2, 2.4]:
 		_add_box("FloorStripe_%s" % str(z), Vector3(ROOM_WIDTH - 0.22, 0.012, 0.025),
 			Vector3(0.0, 0.037, z), _mat_metal, false)
 
 
 func _build_racks() -> void:
 	# 东墙一整排主机架：每格可以摆一台大机箱，间距足够看清标签。
-	var rack_z := [-5.55, -3.35, -1.15, 1.05, 3.25]
+	var rack_z := [-2.15, -0.70, 0.75, 2.20]
 	for i in rack_z.size():
 		var z: float = rack_z[i]
 		var base := "HostRack_%02d" % i
@@ -138,7 +142,7 @@ func _build_racks() -> void:
 		_add_host_case(Vector3(0.76, 1.68, z + 0.20), "9995WX", _mat_case)
 
 	# 货架旁边的防倾倒立柱和橙色警示条。
-	for z in [-6.05, 4.75]:
+	for z in [-2.65, 2.65]:
 		_add_box("RackEndPost_%s" % str(z), Vector3(0.08, 2.80, 0.08),
 			Vector3(0.46, 1.40, z), _mat_metal, true)
 		_add_box("RackWarning_%s" % str(z), Vector3(0.025, 0.55, 0.75),
@@ -163,21 +167,21 @@ func _add_host_case(at: Vector3, label: String, material: StandardMaterial3D) ->
 
 func _build_workbench() -> void:
 	# 检修桌靠南端，和货架保持一条通道；显示器朝向入口。
-	var desk := Vector3(-0.45, 1.02, -5.20)
+	var desk := Vector3(-0.45, 1.02, -2.12)
 	_add_box("WorkbenchTop", Vector3(1.25, 0.10, 2.10), desk, _mat_wood, true)
-	for z in [-6.02, -4.38]:
+	for z in [-2.94, -1.30]:
 		_add_box("WorkbenchLeg_%s" % str(z), Vector3(0.10, 1.0, 0.10),
 			Vector3(-0.92, 0.51, z), _mat_metal, true)
 		_add_box("WorkbenchLegR_%s" % str(z), Vector3(0.10, 1.0, 0.10),
 			Vector3(0.02, 0.51, z), _mat_metal, true)
 	_add_box("WorkbenchShelf", Vector3(0.92, 0.07, 1.42),
-		Vector3(-0.45, 0.48, -5.20), _mat_rack, true)
+		Vector3(-0.45, 0.48, -2.12), _mat_rack, true)
 
 	# 主机检修显示器：亮屏上写硬件房状态，方便一眼看出用途。
 	_add_box("BenchMonitor", Vector3(0.08, 0.58, 0.95),
-		Vector3(-0.47, 1.54, -5.20), _mat_screen, false)
+		Vector3(-0.47, 1.54, -2.12), _mat_screen, false)
 	_add_box("BenchMonitorStand", Vector3(0.10, 0.34, 0.10),
-		Vector3(-0.47, 1.22, -5.20), _mat_metal, true)
+		Vector3(-0.47, 1.22, -2.12), _mat_metal, true)
 	var label := Label3D.new()
 	label.name = "BenchMonitorText"
 	label.text = "5090 / 9995WX\nSERVICE BENCH"
@@ -186,19 +190,19 @@ func _build_workbench() -> void:
 	label.outline_size = 6
 	label.modulate = Color(0.70, 0.95, 1.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(-0.53, 1.55, -5.20)
+	label.position = Vector3(-0.53, 1.55, -2.12)
 	add_child(label)
 
 	# 地面上放两只待检修箱，避免房间显得像空壳。
-	_add_box("ServiceCrateA", Vector3(0.62, 0.45, 0.72), Vector3(-0.36, 0.25, -3.95), _mat_case, true)
-	_add_box("ServiceCrateB", Vector3(0.52, 0.36, 0.62), Vector3(0.45, 0.20, -4.00), _mat_case_blue, true)
+	_add_box("ServiceCrateA", Vector3(0.62, 0.45, 0.72), Vector3(-0.36, 0.25, -0.95), _mat_case, true)
+	_add_box("ServiceCrateB", Vector3(0.52, 0.36, 0.62), Vector3(0.45, 0.20, -0.98), _mat_case_blue, true)
 
 
 func _build_fan() -> void:
 	# 工业风扇靠入口北墙，转轴沿 X，进门能直接看到风扇正面。
 	var fan := Node3D.new()
 	fan.name = "IndustrialFan"
-	fan.position = Vector3(0.55, 1.85, 5.95)
+	fan.position = Vector3(0.55, 1.85, 2.35)
 	fan.rotation_degrees.y = 90.0
 	add_child(fan)
 
@@ -235,8 +239,8 @@ func _build_fan() -> void:
 		blade.position = Vector3(0.0, 0.30, 0.0)
 		fan.add_child(blade)
 
-	_add_box("FanStand", Vector3(0.10, 1.10, 0.10), Vector3(0.55, 0.58, 5.95), _mat_metal, true)
-	_add_box("FanFoot", Vector3(0.60, 0.08, 0.36), Vector3(0.55, 0.06, 5.95), _mat_metal, true)
+	_add_box("FanStand", Vector3(0.10, 1.10, 0.10), Vector3(0.55, 0.58, 2.35), _mat_metal, true)
+	_add_box("FanFoot", Vector3(0.60, 0.08, 0.36), Vector3(0.55, 0.06, 2.35), _mat_metal, true)
 
 
 func _build_lights() -> void:
@@ -279,7 +283,7 @@ func _build_signs() -> void:
 	note.outline_size = 5
 	note.modulate = Color(0.64, 0.88, 1.0)
 	note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	note.position = Vector3(0.75, 2.72, -6.35)
+	note.position = Vector3(0.75, 2.72, -2.45)
 	add_child(note)
 
 
