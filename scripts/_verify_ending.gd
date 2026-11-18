@@ -60,7 +60,7 @@ func _run() -> void:
 	_check(ending.phase == Ending.Phase.CREDITS and ending._black.color.a == 1.0, "全黑后开始滚动")
 	_check(ending._music.playing, "滚动时钢琴曲在播放")
 	_check(root.disable_3d, "黑底片尾停止校园3D绘制")
-	_check(Ending.SLIDES.size() == 7, "片尾七张图片")
+	_check(Ending.SLIDES.size() == 19, "片尾十九张图片")
 	for i in Ending.SLIDES.size():
 		var progress := float(i) * Ending.SLIDE_SECONDS
 		var deadline := Time.get_ticks_msec() + 15000
@@ -73,11 +73,15 @@ func _run() -> void:
 			_check(is_equal_approx(atlas.region.position.x, atlas.atlas.get_width() * 0.05)
 				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * 0.9),
 				"图片左右各裁 5%% %d" % (i + 1))
-			var top := ending._slide.position.y
+			var before := ending._slide.position
 			ending._update_slide(progress + Ending.SLIDE_SECONDS * 0.5)
-			_check(ending._slide.position.y < top, "图片视野向下扫动 %d" % (i + 1))
+			var size := atlas.atlas.get_size()
+			if size.x >= size.y:
+				_check(ending._slide.position.x < before.x, "横图视野向右扫动 %d" % (i + 1))
+			else:
+				_check(ending._slide.position.y < before.y, "竖图视野向下扫动 %d" % (i + 1))
 	ending._update_slide(Ending.SLIDE_SECONDS * Ending.SLIDES.size())
-	_check(ending._slide_index == 0, "七张图片播放完后循环")
+	_check(ending._slide_index == 0, "十九张图片播放完后循环")
 	_check(ending._slide.size.x >= root.get_visible_rect().size.x, "图片铺满窗口宽度")
 	MusicLib.play("mondrian")
 	_check(MusicLib.current().is_empty(), "延迟天空还原不能抢回校园 BGM")

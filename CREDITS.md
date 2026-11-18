@@ -8,7 +8,7 @@
 
 本项目自有代码使用 MIT（见 `LICENSE`）；坦克小游戏原工程自有代码附 CC0；第三方美术、模型、声音、字体与音乐分别适用其原始条款。
 
-片尾 PV 图片（七张，`assets/ending_pv`）由用户提供，作者为原作者待核实，原始出处与许可待核实；第三张文件名含《碧蓝档案》预告片信息，具体权利仍待核实。播放时图片左右各裁切 5%。
+片尾 PV 图片共十九张，`assets/ending_pv` 内原有七张、Bilibili 补充图八张、用户标注的蔚蓝档案官方图四张。片尾按横竖图分别横向或纵向滑动，原始许可按用户提供信息记录并保留待核实状态。
 
 ## 特别致谢
 
@@ -119,6 +119,14 @@
 
 | 素材 / 位置 | 作者 | 平台 | 来源 | 许可与原文 | 备注 |
 |---|---|---|---|---|---|
+| 片尾 PV 图片（原有七张）<br>`assets/ending_pv` | 原作者待核实 | 用户提供 | 用户提供的桌面图片；原始出处待核实 | 原始许可待核实 | 片尾按图片横竖方向滑动；第三张文件名含碧蓝档案预告片信息。 |
+| 片尾 PV 补充图（Bilibili 1169901954195783682）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/1169901954195783682?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的片尾补充图片。 |
+| 片尾 PV 补充图（Bilibili 1231877932869222409）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/1231877932869222409?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的片尾补充图片。 |
+| 片尾 PV 补充图（Bilibili 818141203480444931）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/818141203480444931?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的片尾补充图片。 |
+| 片尾 PV 补充图（Bilibili 1271152264868790278）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/1271152264868790278?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的片尾补充图片。 |
+| 片尾 PV 补充图（Bilibili 1270410098810814499）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/1270410098810814499?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的三张片尾补充图片。 |
+| 片尾 PV 补充图（Bilibili 1168709572506943526）<br>`assets/ending_pv` | 原作者待核实 | 哔哩哔哩 | https://www.bilibili.com/opus/1168709572506943526?from=search&spm_id_from=333.337.0.0 | 原始许可待核实；仅按用户提供来源记录 | 用户提供的片尾补充图片。 |
+| 片尾 PV 图片（蔚蓝档案官方图四张）<br>`assets/ending_pv` | NEXON Games / Yostar | 蔚蓝档案官方图片；用户提供 | 用户标注的蔚蓝档案官方图片，具体页面待补 | 原作专有版权；仅按用户提供来源记录 | 四张图片由用户标注为蔚蓝档案官方图片。 |
 | 工具墙图标（7-Zip / GitHub / hashcat / Ollama / 知天下）<br>`assets/icons` | Simple Icons（CC0 矢量）+ 各商标持有人；hashcat / 知天下 图标由使用者提供 | Simple Icons 官网 / GitHub；用户提供 | https://simpleicons.org/ | 矢量图 CC0 1.0；图标本身是各厂商商标，仅作演示与识别用 | CC0 只覆盖著作权、不授予商标权；知天下图标对外发布前需向主办方确认 |
 | 剧情文本（开场 / 设定）<br>`story` | 本项目作者 | 本项目（本地制作） | 本地来源，尚无外部链接 | MIT；原文 `LICENSE` | story/开场.txt、story/设定.md；角色名来自 Blue Archive，属同人创作 |
 | 项目图标<br>`icon.png` | 使用者自行设计 | 本项目（本地制作） | 使用者提供 | 由使用者设计，具体授权由使用者决定 | 使用者确认图标为自己设计 |

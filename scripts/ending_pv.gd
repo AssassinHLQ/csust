@@ -21,6 +21,18 @@ const SLIDES := [
 	"res://assets/ending_pv/05_millenium_58.jpg",
 	"res://assets/ending_pv/06_pv4.jpg",
 	"res://assets/ending_pv/07_decagrammaton.jpg",
+	"res://assets/ending_pv/08_bilibili_1169901954195783682.jpg",
+	"res://assets/ending_pv/09_bilibili_1231877932869222409.jpg",
+	"res://assets/ending_pv/10_bilibili_818141203480444931.jpg",
+	"res://assets/ending_pv/11_bilibili_1271152264868790278.jpg",
+	"res://assets/ending_pv/12_bilibili_1270410098810814499_a.png",
+	"res://assets/ending_pv/13_bilibili_1270410098810814499_b.png",
+	"res://assets/ending_pv/14_bilibili_1270410098810814499_c.png",
+	"res://assets/ending_pv/15_bilibili_1168709572506943526.png",
+	"res://assets/ending_pv/16_blue_archive_official_a.webp",
+	"res://assets/ending_pv/17_blue_archive_official_b.webp",
+	"res://assets/ending_pv/18_blue_archive_official_c.webp",
+	"res://assets/ending_pv/19_blue_archive_official_d.jpg",
 ]
 const SIDE_CROP := 0.05
 const SLIDE_SECONDS := 9.0
@@ -204,6 +216,13 @@ func _build() -> void:
 func _request_slide(index: int) -> void:
 	if index < 0 or index >= SLIDES.size() or _slide_requested.has(index):
 		return
+	# 片尾图片来自用户桌面，直接读取常规图片格式，不依赖编辑器是否已经
+	# 完成 .import 扫描。这样新增的 JPG、PNG、WebP 在首次运行也能出现。
+	var image := Image.new()
+	if image.load(ProjectSettings.globalize_path(SLIDES[index])) == OK:
+		_slide_cache[index] = ImageTexture.create_from_image(image)
+		_slide_requested[index] = true
+		return
 	if ResourceLoader.load_threaded_request(SLIDES[index], "Texture2D") == OK:
 		_slide_requested[index] = true
 
@@ -232,8 +251,17 @@ func _update_slide(seconds: float) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var scale_factor := maxf(viewport_size.x / image_size.x, viewport_size.y / image_size.y) * 1.12
 	_slide.size = image_size * scale_factor
-	_slide.position = Vector2((viewport_size.x - _slide.size.x) * 0.5,
-		-(maxf(_slide.size.y - viewport_size.y, 0.0)) * fposmod(scaled, 1.0))
+	var progress := fposmod(scaled, 1.0)
+	if image_size.x >= image_size.y:
+		# 横图横向扫过，竖直方向保持居中。
+		_slide.position = Vector2(
+			-(maxf(_slide.size.x - viewport_size.x, 0.0)) * progress,
+			(viewport_size.y - _slide.size.y) * 0.5)
+	else:
+		# 竖图纵向扫过，水平方向保持居中。
+		_slide.position = Vector2(
+			(viewport_size.x - _slide.size.x) * 0.5,
+			-(maxf(_slide.size.y - viewport_size.y, 0.0)) * progress)
 
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
