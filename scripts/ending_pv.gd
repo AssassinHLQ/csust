@@ -11,7 +11,7 @@ const AUDIO := "res://assets/music/ending_theme.ogg"
 const VICTORY_TEXT := "拯救长沙理工大学"
 const VICTORY_SECONDS := 4.0
 const FADE_SECONDS := 4.5
-const END_HOLD := 6.0
+const END_HOLD := 4.8
 const PAGE := Vector2(1280, 720)
 const SLIDES := [
 	"res://assets/ending_pv/01_gamedev.jpg",
@@ -35,7 +35,7 @@ const SLIDES := [
 	"res://assets/ending_pv/19_blue_archive_official_d.jpg",
 ]
 const SIDE_CROP := 0.05
-const SLIDE_SECONDS := 9.0
+const SLIDE_SECONDS := 9.5
 
 enum Phase { IDLE, VICTORY, FADE, CREDITS, COMPLETE, RETURN }
 var phase := Phase.IDLE
