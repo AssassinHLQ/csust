@@ -19,7 +19,7 @@
 | 高斯渲染 / 排序算法参考 | 2Retr0；GitHub | GDGS 上游 README 的 Acknowledgements 指向 <https://github.com/2Retr0/GodotGaussianSplatting>。校园 GGS 移植另参考 GodotGSplat，原始 MIT 许可保留在 `addons/ggs_campus/NOTICE.md` |
 | splat-transform 点云处理、碰撞生成工具与算法参考 | PlayCanvas Ltd. / PlayCanvas 团队；GitHub | <https://github.com/playcanvas/splat-transform>；工具独立署名，GDGS 上游记录为其 GDScript 移植；保留上游 MIT 及代码署名 |
 | Blue Archive 界面规格参考 | ywhdzrb；GitHub | <https://github.com/ywhdzrb/BlueArchiveUI>，来源说明保留于 `scripts/ui_skin.gd`；不把界面参考项目的许可扩展到角色与原作美术 |
-| 坦克动荡小游戏 | AssassinHLQ；原作恢复自百度网盘，内部素材授权参考用户同名 GitHub 项目 | 用户先前制作的独立小游戏，恢复后接入本作；自有代码原工程附 CC0 1.0，原文保留在 `assets/tank_turmoil/LICENSE`。内部第三方素材分别适用原许可。用户同名仓库的准确链接待补，当前公开列表未找到 |
+| 坦克动荡小游戏 | AssassinHLQ；原作恢复自百度网盘，内部素材记录见用户 GitHub 仓库 | 用户先前制作的独立小游戏，恢复后接入本作；自有代码原工程附 CC0 1.0，原文保留在 `assets/tank_turmoil/LICENSE`。内部第三方素材分别适用原许可。仓库为 https://github.com/AssassinHLQ/tank-turmoil |
 | 坦克小游戏算法参考 | JustDoIt0910 / Zhao Ran；GitHub | <https://github.com/JustDoIt0910/TankTrouble>；保留 Copyright (c) 2023 Zhao Ran 与完整 MIT 原文：`assets/tank_turmoil/THIRD_PARTY_NOTICES.txt`。该作者是算法参考作者，不是整个小游戏的作者 |
 
 GDGS 的人数按实际角色核对：2026-11-14 上游 contributors API 为四位，本项目分支为 AssassinHLQ。算法上游作者另列，不混作该仓库的直接提交者。核对接口见 `CREDITS.md`。

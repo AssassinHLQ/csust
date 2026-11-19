@@ -17,7 +17,7 @@
 | UI Pack: Pixel Adventure 2.0（九宫格面板 / 按钮切片）<br>`assets/ui` | Kenney | Kenney.nl | https://kenney.nl/assets/ui-pack-pixel-adventure | CC0 1.0（公有领域，可商用、无需署名）；原文 `assets/ui/LICENSE_Kenney_UI-Pack_CC0.md` | 优先致谢第一位。提供像素界面素材；面板中心填白等适配由本项目完成。 |
 | Sprout Lands UI Pack（设置界面皮肤）<br>`assets/ui_sprout` | Cup Nooble | itch.io | https://cupnooble.itch.io/sprout-lands-ui-pack | 免费但限非商业，禁止再分发或转售（即使修改过）；原文 `assets/ui_sprout/LICENSE_SproutLands.txt` | 优先致谢第二位。作者 Cup Nooble，Sprout Lands UI Pack；原始条款保留在 LICENSE_SproutLands.txt。 |
 
-特别致谢 **知天下 AI 团队／知天下 AI**，提供校园与画室609扫描、高斯泼溅生成支持（`splatdata`）。具体官网与团队成员署名待补，源数据许可仍按已有记录保留。Kenney 第一、Cup Nooble 第二的顺序保持不变。
+特别致谢 **知天下 AI 团队／知天下 AI**，提供校园与画室609扫描、高斯泼溅生成支持（`splatdata`）。源数据许可仍按已有记录保留。Kenney 第一、Cup Nooble 第二的顺序保持不变。
 
 ## 代码与插件
 
@@ -31,7 +31,7 @@
 | GDGS 高斯渲染与排序算法参考<br>`addons/gdgs/runtime/render` | 2Retr0（上游实现）；GDGS 开发者（移植） | GitHub | https://github.com/2Retr0/GodotGaussianSplatting；https://github.com/ReconWorldLab/godot-gaussian-splatting | MIT；各源码文件的原始署名保留 | 按 GDGS 上游 README Acknowledgements 记录算法与着色器来源。 |
 | GDGS 碰撞管线 / splat-transform 算法参考<br>`addons/gdgs/collision` | PlayCanvas Ltd. / PlayCanvas 团队；GDGS 开发者（GDScript 移植） | GitHub | https://github.com/playcanvas/splat-transform；https://github.com/ReconWorldLab/godot-gaussian-splatting | MIT；上游原始许可与代码署名保留 | 包含体素化、封闭与网格生成算法参考；算法署名与本项目生成的碰撞数据来源分别记录。 |
 | Blue Archive UI 布局与配色参考<br>`scripts/ui_skin.gd` | ywhdzrb（BlueArchiveUI） | GitHub | https://github.com/ywhdzrb/BlueArchiveUI | 按原项目 MIT 许可保留来源；本项目代码见 LICENSE | 来源记录见 ui_skin.gd 的代码注释；参考界面规格，不表示第三方角色、美术一并适用 MIT。 |
-| 坦克动荡小游戏与内置素材<br>`assets/tank_turmoil` | AssassinHLQ（小游戏作者）；内部第三方素材作者见原项目记录 | 本项目原作；百度网盘（旧工程恢复）；GitHub（同名项目及内部素材授权参考） | 本地恢复工程 D:/BaiduNetdiskDownload/tank-turmoil；用户的同名 GitHub 仓库（准确链接待补，当前公开仓库列表未找到） | 原工程自有代码附 CC0 1.0；内部素材各自适用原作者授权，不能将整包素材视为 CC0；原文 `assets/tank_turmoil/LICENSE` | 用户之前制作的小游戏，原本地工程删除后从百度网盘恢复，再接入本作。内部素材对应授权按用户同名 GitHub 项目记录，尚未逐项复核。算法参考另外署名，不能将整个小游戏归为算法参考作者制作。 |
+| 坦克动荡小游戏与内置素材<br>`assets/tank_turmoil` | AssassinHLQ（小游戏作者）；内部第三方素材作者见原项目记录 | 本项目原作；百度网盘（旧工程恢复）；GitHub（用户仓库） | 本地恢复工程 D:/BaiduNetdiskDownload/tank-turmoil；https://github.com/AssassinHLQ/tank-turmoil | 原工程自有代码附 CC0 1.0；内部素材各自适用原作者授权，不能将整包素材视为 CC0；原文 `assets/tank_turmoil/LICENSE` | 用户之前制作的小游戏，原本地工程删除后从百度网盘恢复，再接入本作。内部素材按原工程记录分别保留。算法参考另外署名，不能将整个小游戏归为算法参考作者制作。 |
 | 坦克动荡算法参考<br>`scripts/tank_turmoil` | JustDoIt0910 / Zhao Ran（TankTrouble）；AssassinHLQ（小游戏实现与接入） | GitHub | https://github.com/JustDoIt0910/TankTrouble | MIT（算法参考项目）；原工程 CC0 及内部素材许可分别记录；原文 `assets/tank_turmoil/THIRD_PARTY_NOTICES.txt` | 保留 Copyright (c) 2023 Zhao Ran 及完整 MIT 许可原文。 |
 
 ## 角色与 Boss 模型
@@ -39,7 +39,7 @@
 | 素材 / 位置 | 作者 | 平台 | 来源 | 许可与原文 | 备注 |
 |---|---|---|---|---|---|
 | RTX 5090 显卡模型（最后平台房顶那件资产）<br>`models/rtx5090` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | https://www.aigei.com/（用户本地下载的 RTX5090.obj，4.5 MB / 29,480 面） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
-| AMD Ryzen 9 9950X3D 处理器模型（609 屋顶的 149 颗，Rhino 源）<br>`models/cpu_9950x3d` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户提供的爱给网（aigei.com）`AMD Ryzen9 9950 X3D.SLDPRT`（SolidWorks，Godot/Blender 读不了，仅作外观参考）+ 同包 P1.PNG | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
+| AMD Ryzen 9 9950X3D 处理器模型（609 屋顶的 149 颗，Rhino 源）<br>`models/cpu_9950x3d` | 原作者未查明；爱给网整理；AssassinHLQ（Rhino 编辑、转网格与导入） | 爱给网（下载整理平台）；本地处理 | 用户提供的爱给网（aigei.com）`AMD Ryzen9 9950 X3D.SLDPRT`；在 Rhino 中打开并由使用者编辑后转为网格，再导入本项目；另有同包 P1.PNG | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
 | 游戏开发部部室（商店东侧新地块）<br>`models/gamedev_room` | 起航扬帆了（模型）；AssassinHLQ（围合与导入处理） | 模之屋 | 模之屋创作者「起航扬帆了」；用户下载包《游戏开发部部室_by_起航扬帆了_ebd4291471b4ef51514e232113d2c349》 | 原模型授权资料未留存，许可待核实 | 作者与平台由用户确认；旧版误写 Sketchfab，现更正。围合、去重、材质处理与 Godot 导入由本项目完成。 |
 | 游戏开发部部室碰撞网格<br>`assets/collision` | 起航扬帆了（源模型）；AssassinHLQ（碰撞处理） | 模之屋；本地处理 | 由 models/gamedev_room 的 GLB 烘焙，脚本 scripts/_bake_gamedev_trimesh.gd | 源模型许可待核实；碰撞为其派生数据 | 由 models/gamedev_room 烘焙，原模型作者与来源平台一并保留。 |
 | 普拉娜（电脑里第二个虚拟助手，终端敲 `plana` 出现）<br>`assets/plana_frames` | 哔哩哔哩 UP 瞿黧（《依旧送送送，普拉娜绿幕素材，想用的可以自己拿》，BV1jsN26uEF3）；角色版权属于 NEXON Games / Yostar（Blue Archive） | 哔哩哔哩 | 用户本地的 `依旧送送送，普拉娜绿幕素材，想用的可以自己拿_视频.mp4`（1080×1180 / 30 fps / 29.53 s，绿幕底色 #46E200） | 视频二创素材；具体授权以原作者说明为准，现有记录未附完整许可 | 原视频经抠像转换为 PNG 帧序列；原作角色版权属于 NEXON Games / Yostar。 |
@@ -47,11 +47,10 @@
 | 阿洛娜 / 普拉娜 的中文配音（电脑右半屏的台词）<br>`assets/companion_voice` | SLNeil（音色模型）；AssassinHLQ（台词与 GPT-SoVITS 合成）；NEXON Games / Yostar（原作角色） | 哔哩哔哩（SLNeil）；GitHub（GPT-SoVITS） | https://space.bilibili.com/523537077；GPT-SoVITS：https://github.com/RVC-Boss/GPT-SoVITS | 音色模型与角色声音按其原始条款；未核实额外再分发许可 | 用户确认：语音用 GPT-SoVITS 合成，音色模型均来自 SLNeil。保留角色、模型作者与合成工具三者的区别。 |
 | 阿洛娜 第 2 版素材（木偶半身，《阿罗娜木偶》）<br>`assets/arona_frames_b` | 哔哩哔哩 UP 忧郁的优_（《阿罗娜木偶，可直接用，也可艾特》）；角色版权属于 NEXON Games / Yostar（Blue Archive） | 哔哩哔哩 | 用户 2026-11-13 下载的 `阿罗娜木偶，可直接用，也可艾特_视频.mp4`（1290×1078 / 30 fps / 15.0 s，绿幕底色 #05D504） | 视频二创素材；具体授权以原作者说明为准，现有记录未附完整许可 | 原视频经抠像转换为 PNG 帧序列；原作角色版权属于 NEXON Games / Yostar。 |
 | 普拉娜 第 2 版素材（近景头肩，《普拉娜自己取》）<br>`assets/plana_frames_b` | 哔哩哔哩 UP 星冻qwq（《普拉娜自己取》）；角色版权属于 NEXON Games / Yostar（Blue Archive） | 哔哩哔哩 | 用户 2026-11-13 下载的 `普拉娜自己取_视频.mp4`（1280×720 / 30 fps / 20.0 s，绿幕底色 #00DC22） | 视频二创素材；具体授权以原作者说明为准，现有记录未附完整许可 | 原视频经抠像转换为 PNG 帧序列；原作角色版权属于 NEXON Games / Yostar。 |
-| 阿洛娜 3D 模型（已停用，改用上面的绿幕帧序列）<br>`models/arona` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户本地下载的 `[BlueArchive] - Arona.blend`（1.3 MB，205 骨骼绑定）+ 6 张贴图（Body / Eye / Eyebrow / Face / Hair / Halo） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。阿洛娜 3D 模型已停用，保留在本地。 |
 | 壁挂 8×5090 机箱外壳（游戏开发部活动室）<br>`models/pc_case` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-11-02 下载的 `游戏电脑机箱主机，白色 i7 RTX3090 内存条风扇散热_爱给网_aigei_com.zip` 中的 `CUSTOM GAMING PC.blend`（94 MB / 1,035,668 面） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
 | RTX 5090 低模副本（壁挂机箱里的 8 张）<br>`models/rtx5090_card` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-10-20 下载的 `models/rtx5090/RTX5090simplified.obj`（945 KB，同目录高模不入库） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
 | AM261_029 超宽显示器（壁挂机箱旁）<br>`models/monitor` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-11-03 下载的 `29 显示器 屏幕_爱给网_aigei_com/AM261_029.fbx`（30,077 面，含第三方屏摄图） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
-| BANK 招牌（最后平台小屋屋顶）<br>`models/bank` | 使用者自制（Rhino 导出 OBJ） | 本项目（本地制作） | 用户 2026-10-20 提供的桌面文件 BANK.obj | 归使用者所有，可随仓库分发 | 1765 面；文件自带一圈 `Default` 包围盒，`bank_sign.gd` 按材质名剔掉；原 `mtllib` 没给出来，仓库补了一份最小 `BANK.mtl` |
+| BANK 招牌（银行屋顶）<br>`models/bank` | 使用者自制（Rhino 导出 OBJ） | 本项目（本地制作） | 用户 2026-10-20 提供的桌面文件 BANK.obj | 归使用者所有，可随仓库分发 | 1765 面；文件自带一圈 `Default` 包围盒，`bank_sign.gd` 按材质名剔掉；原 `mtllib` 没给出来，仓库补了一份最小 `BANK.mtl` |
 | DDR4 内存条（跑酷第 9~10 段「内存条市场」，121 根）<br>`models/ram` | suuugar_mommy（Sketchfab） | Sketchfab | https://sketchfab.com/3d-models/random-access-memory-ram-ddr4-6f37195ac2b84b21a901471485351b37 | **CC BY-NC 4.0** —— 必须署名、**不可商用**；GLB 的 `asset.extras` 自带这条声明，用 `tools/glb_meta.py` 可复核 | ⚠️ NC 条款：要放进商业版本，这个文件必须换成程序化盒子模型。2026-11-03 补登记 —— 之前只在 README §1.16.4 提过，`credits.gd` / `CREDITS.md` 里一直没有，而 `models` 那条整体条目（讲的是 Arisu）把 `models/ram` 前缀盖住了，自检没报 |
 | SpaceX Falcon 9（跑酷去程 / 回程的载具，两枚）<br>`models/rocket_falcon9` | Forest Katsch（Sketchfab，`ForestKatsch`） | Sketchfab | https://sketchfab.com/3d-models/spacex-falcon-9-block-45-12285ccc02de4d5c91b00632f0722c92 | CC BY-NC 4.0（署名、非商业、注明改动） | ⚠️ 带 **NC（非商用）** 条款：一旦要商业发布，这套必须换掉或取得另行授权。下载当时的许可凭证存工作区 `_模型授权存档/12285ccc02de4d5c91b00632f0722c92_授权凭证.txt`（不在仓库内 —— 和 DDR4 内存条同口径，`license_file` 留空）。下载包只有 `source/f9-block-5.blend`（8.7 MB）+ 11 张 PNG，没有 glTF；本工程的 GLB 由 `_tools/_blender_export_f9_v4.py` 转出：剔掉 47 个特效占位（火焰/排气/体积）、把作者的自定义节点组材质**重建为标准 Principled BSDF**（glTF 导出器只认这个，否则贴图全丢）、贴图 4096 降到 1024（12.4 MB → 0.86 MB，显存约 1.3 GB → 36 MB）、缩放到真实 70 m 高、原点挪到箭体底面中心。最终 116,575 面 / 3 材质 / 4.81 MB。**改动已按 CC BY 4.0 惯例声明**（NC 条款同样要求标明改动）。缺文件时 `rocket_ride.gd` 用程序化占位火箭顶上。 |
 | 柴关电脑城的新屋壳（Sketchfab「Shop」）<br>`models/shop_building` | Nikitos & 3130（Sketchfab，`vrcityphoto`） | Sketchfab | https://sketchfab.com/3d-models/42510bda855c4e60bf5cf7ecb9a2a57c | CC BY 4.0（署名、保留来源并注明改动） | 极简白色店铺：白墙 + 玻璃隔断 + 吊顶灯带 + 两组玻璃展柜。原生 6.357 × 2.884 × 5.201 m / 1,158 面 / **无贴图**（纯材质色）。按用户 2026-11-07 选的「长度对齐」缩放 2.0764 → 13.20 × 10.80 × 5.99 m，正面 z 对齐老壳的 shop_depth/2，多出来的进深往 −Z 长，所以柜台/芹香位置不用动。**只保留招牌**：原来的屋顶/三面墙/门柱/幕墙/货架全部不再程序化生成，换成本 GLB + 5 块不可见碰撞盒（后墙 / 东西墙 / 正面门洞左右两段）。GLB 原点离网格很远（中心 (212.2, −242.0, 1.1)），`shop.gd::_build_shell_from_glb()` 会现量包围盒再居中。烘焙进 `scenes/shop_baked.tscn` 时保持 instance 引用（`_bake_buildings.gd::_own()` 对 `scene_file_path` 非空的节点只设 owner、不下钻）。 |
@@ -157,7 +156,7 @@
 - 天空盒、硬件、电竞房：用户确认来自爱给网；原始作者与资源页未查明。天空盒的旧 AllSky 归属缺少当前文件对应证据，保留为未核实历史线索。原作者未查明，侵权必删。
 - 模之屋作者、语音模型 SLNeil、蒙德里安制作方式及坦克小游戏恢复经过按使用者本次确认更新。语音作者统一拼写 SLNeil，与已有哔哩哔哩 UID 523537077 对应。
 - 两组第 3 版视频作者按 `scripts/arch_terminal.gd` 的源素材注释补齐。部分视频具体链接、音乐作曲者和天空盒原作者仍待补，未编造。
-- 坦克小游戏的用户同名 GitHub 仓库当前公开列表未找到，准确链接待补；内部素材授权暂按用户提供的来源说明保留待核记录。`JustDoIt0910/TankTrouble` 仅是已留有 MIT 原文的算法参考项目。
+- 坦克小游戏仓库为用户的 GitHub 项目 https://github.com/AssassinHLQ/tank-turmoil；内部素材授权按用户提供的来源说明保留待核记录。`JustDoIt0910/TankTrouble` 仅是已留有 MIT 原文的算法参考项目。
 
 - 音乐收集整理者：用户提供哔哩哔哩 UID 76847448；通过 `https://api.bilibili.com/x/web-interface/card?mid=76847448` 核对昵称为“雷月夜”。音乐合集的具体视频链接待补，未将该账号写成原曲作曲者或权利人。
 - 交易软件、Linux、Arch Linux、ArchWiki 与蔚蓝档案 Wiki 按用户补充列为界面、概念及资料参考。蔚蓝档案 Wiki 的具体中文站点未注明，保留现有源码中的 Blue Archive Wiki 资料链接及其查证范围。
