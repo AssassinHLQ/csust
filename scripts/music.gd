@@ -97,6 +97,10 @@ const TRACKS := {
 	#    循环接缝跳变 0.000870 = 曲子内部相邻样点平均跳变（0.017391）的 **×0.050**。
 	#    （和 `hut` 同一个道理：只切尾部会留 138 ms 空白，听着像「喘一口气」。）
 	"mondrian": {"file": "mondrian_theme.ogg", "db": -13.0},
+	# 第一场景蒙德里安小楼的 BGM（与第二场景门厅分开）。
+	# 素材：用户提供的 Blue Archive OST Vol.1 P10「Shooting Stars（剧情）」。
+	# 首尾数字静音已裁掉，循环由导入配置控制。
+	"mondrian_house": {"file": "mondrian_house_theme.ogg", "db": -13.0},
 	# 最终 BOSS「优香-恐怖」的主题（用户 2026-11-13 点名要的那首）。
 	# 素材：「碧蓝档案OST Vol.1（320K）」P158「Encroached Sky（主线最终篇～主题BGM）」。
 	# ⚠️ 源是 320K mp3，用 ffmpeg 转 ogg（libvorbis q5，44.1 kHz 立体声）：

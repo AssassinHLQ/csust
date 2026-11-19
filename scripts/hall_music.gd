@@ -1,9 +1,8 @@
 extends Node3D
 ## next 关卡「蒙德里安门厅」的 BGM（用户 2026-11-12）。
 ##
-## 素材：「碧蓝档案OST Vol.1（320K）」P5「Midsummer Cat」—— 和 `game.tscn` 里
-## 那栋蒙德里安大楼是**同一首**，所以直接复用同一个 `mondrian_theme.ogg`，
-## 曲目表里也是同一条 `mondrian`（见 `scripts/music.gd`）。
+## 素材：「碧蓝档案OST Vol.1（320K）」P5「Midsummer Cat」。
+## 第二场景门厅独立使用 `mondrian`，第一场景小楼使用另一条曲目。
 ##
 ## 用户原话：「next 关卡的蒙德里安建筑是这个音乐，直接就可以循环」——
 ## 音频那边不用再处理（上一轮已经把「Midsummer Cat」的头尾静音切掉、

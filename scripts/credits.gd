@@ -976,6 +976,18 @@ const ENTRIES := [
 	},
 	{
 		"group": "音效",
+		"path": "assets/music/mondrian_house_theme.ogg",
+		"title": "Blue Archive OST「Shooting Stars（剧情）」",
+		"author": "NEXON Games / Yostar（Blue Archive OST 权利记录；具体作曲署名待补）",
+		"platform": "哔哩哔哩（下载合集；原始发行属 Blue Archive）",
+		"license": "原作音乐专有版权；具体录音与作者条款适用",
+		"distributed": false,
+		"source": "本地曲目与 scripts/music.gd 的映射；碧蓝档案 OST 音乐合集；音乐合集收集整理：雷月夜（哔哩哔哩 UID 76847448），https://space.bilibili.com/76847448",
+		"license_file": "",
+		"note": "用户提供的 Vol.1 P10 音频；仅去除首尾数字静音并设置循环，不据此取得原曲版权。音乐整理来源由用户补充；收集整理者与作曲者、原曲权利人分别署名。",
+	},
+	{
+		"group": "音效",
 		"path": "assets/music/doom_theme.ogg",
 		"title": "Blue Archive OST「Encroached Sky」",
 		"author": "NEXON Games / Yostar（Blue Archive OST 权利记录；具体作曲署名待补）",

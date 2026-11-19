@@ -19,9 +19,11 @@ func _run() -> void:
 	var r609_st := load("res://assets/music/art609_theme.ogg") as AudioStreamOggVorbis
 	var hut_st := load("res://assets/music/hut_theme.ogg") as AudioStreamOggVorbis
 	var mh_st := load("res://assets/music/mondrian_theme.ogg") as AudioStreamOggVorbis
+	var mh_house_st := load("res://assets/music/mondrian_house_theme.ogg") as AudioStreamOggVorbis
 	for pair in [["shop_theme.ogg", shop_st], ["gamedev_theme.ogg", gd_st],
 			["esports_theme.ogg", es_st], ["art609_theme.ogg", r609_st],
-			["hut_theme.ogg", hut_st], ["mondrian_theme.ogg", mh_st]]:
+			["hut_theme.ogg", hut_st], ["mondrian_theme.ogg", mh_st],
+			["mondrian_house_theme.ogg", mh_house_st]]:
 		var name: String = pair[0]
 		var st: AudioStreamOggVorbis = pair[1]
 		if st == null:
@@ -458,9 +460,9 @@ func _run() -> void:
 		player.velocity = Vector3.ZERO
 		for _f in 40:
 			await process_frame
-		print("[大楼里 %s] current=「%s」（应为 mondrian）"
+		print("[大楼里 %s] current=「%s」（应为 mondrian_house）"
 			% [str(player.global_position), Music.current()])
-		mh_in = Music.current() == "mondrian" and Music.is_playing()
+		mh_in = Music.current() == "mondrian_house" and Music.is_playing()
 		# 门框附近（触发区靠门侧边界外 0.4 m，约等于站在门槛上）→ 不该响
 		player.global_position = Vector3(mc.x,
 			mh.global_position.y + 0.15, mc.z - mb.size.z * 0.5 - 0.4)
@@ -526,9 +528,12 @@ func _run() -> void:
 	print("  循环开关（蒙德里安）    %s（长度 %.4f s，应 139.1724）"
 		% [("✔" if mh_st.loop and absf(mh_st.get_length() - 139.1724) < 0.01 else "✘"),
 			mh_st.get_length()])
-	print("  蒙德里安：屋里放         %s" % ("✔" if mh_in else "✘"))
-	print("  蒙德里安：门槛上不响     %s" % ("✔" if mh_porch else "✘"))
-	print("  蒙德里安：屋外不响       %s" % ("✔" if mh_out else "✘"))
+	print("  循环开关（第一场景小楼）  %s（长度 %.4f s，应 114.6601）"
+		% [("✔" if mh_house_st.loop and absf(mh_house_st.get_length() - 114.6601) < 0.01 else "✘"),
+			mh_house_st.get_length()])
+	print("  第一场景小楼：屋里放     %s" % ("✔" if mh_in else "✘"))
+	print("  第一场景小楼：门槛上不响 %s" % ("✔" if mh_porch else "✘"))
+	print("  第一场景小楼：屋外不响   %s" % ("✔" if mh_out else "✘"))
 	print("  门厅：一楼也响           %s" % ("✔" if hall_in else "✘"))
 	print("  门厅：二楼也响           %s" % ("✔" if hall_2f else "✘"))
 	var all_ok := no_fade \
@@ -546,6 +551,7 @@ func _run() -> void:
 		and hut_st.loop and absf(hut_st.get_length() - 115.8507) < 0.01 \
 		and hut_in and hut_out and hut_door_silent and hut_desk_plays and hut_outside_silent \
 		and mh_st.loop and absf(mh_st.get_length() - 139.1724) < 0.01 \
+		and mh_house_st.loop and absf(mh_house_st.get_length() - 114.6601) < 0.01 \
 		and mh_in and mh_porch and mh_out \
 		and hall_in and hall_2f
 	print("\n  总判定：%s" % ("全部通过 ✔" if all_ok else "**有失败 ✘**"))

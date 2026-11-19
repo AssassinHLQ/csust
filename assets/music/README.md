@@ -30,7 +30,8 @@ ffmpeg -nostdin -i "<原始 Encroached Sky.mp3>" -t 112.500000000 -c:a libvorbis
 | `esports_theme.ogg` | 电竞房 | 同上 | 哔哩哔哩音乐合集 Vol.1 P8「Colorful Mess」 |
 | `art609_theme.ogg` | 画室 609 | 同上 | 哔哩哔哩音乐合集 Vol.1 P37「Lemonade Diary」 |
 | `hut_theme.ogg` | 临时服务器据点 | 同上 | 哔哩哔哩音乐合集 Vol.1 P44「Daily Routine 247」 |
-| `mondrian_theme.ogg` | 蒙德里安大楼与门厅 | 同上 | 哔哩哔哩音乐合集 Vol.1 P5「Midsummer Cat」 |
+| `mondrian_theme.ogg` | 第二场景蒙德里安门厅 | 同上 | 哔哩哔哩音乐合集 Vol.1 P5「Midsummer Cat」 |
+| `mondrian_house_theme.ogg` | 第一场景蒙德里安小楼 | 同上 | 哔哩哔哩音乐合集 Vol.1 P10「Shooting Stars（剧情）」 |
 | `pv_theme.mp3` | 开场 | 同上 | 哔哩哔哩音乐合集 Vol.1 P2「Constant Moderato」 |
 | `doom_theme.ogg` | 终局 Boss | 同上 | 哔哩哔哩合集「Encroached Sky」；不是 DOOM 配乐 |
 | `ending_theme.ogg` | 最终胜利后的滚动署名 | NEXON Games / Yostar；作曲与钢琴编曲署名待补 | 哔哩哔哩／雷月夜整理，Vol.1 P98「Constant Moderato Piano Ver.」 |
@@ -44,9 +45,8 @@ ffmpeg -nostdin -i "<原始 Encroached Sky.mp3>" -t 112.500000000 -c:a libvorbis
 <https://space.bilibili.com/76847448>。来源由使用者补充，账号昵称已核对；具体合集视频链接待补。
 本条覆盖上表蔚蓝档案曲目的合集整理来源；各曲作曲者与原始权利仍分别记录，不归给整理者。
 
-⚠️ `mondrian_theme.ogg` **两处共用**：`game.tscn` 里的蒙德里安大楼（`MondrianHouse`）
-和 `next_level.tscn` 里的门厅（`Hall`）放的是同一首、同一个曲目名 `mondrian`，
-只是各自的触发区不同（前者一场、后者三层通高）。
+`game.tscn` 里的蒙德里安小楼（`MondrianHouse`）使用 `mondrian_house_theme.ogg`，
+`next_level.tscn` 里的门厅（`Hall`）继续使用 `mondrian_theme.ogg`，两处曲目和逻辑名已经分开。
 
 **只有本地放好这些文件，对应的房间才有音乐**。没有它时不会报错：
 `scripts/music.gd` 会 `push_warning` 一次然后静默跳过，游戏照常跑

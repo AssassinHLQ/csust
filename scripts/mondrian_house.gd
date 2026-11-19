@@ -864,9 +864,9 @@ func _report() -> void:
 
 # ══════════════════════ BGM 触发区 ══════════════════════
 #
-# 用户 2026-11-12：「Midsummer Cat 这个蒙德里安大楼的音乐，
-#                    去掉尾部没声音就可以循环」。
-# 曲目表见 `scripts/music.gd`（逻辑名 `mondrian`）。
+# 用户要求第一场景蒙德里安小楼改用 P10「Shooting Stars（剧情）」；
+# 第二场景门厅继续使用 `mondrian` 的 Midsummer Cat。
+# 曲目表见 `scripts/music.gd`（逻辑名 `mondrian_house`）。
 #
 # ── 为什么放在 `mondrian_house.gd` 而不是另开脚本 ──
 # 烘焙版 `mondrian_house_baked.tscn` 的根节点本来就挂着本脚本
@@ -879,7 +879,7 @@ func _report() -> void:
 # ⚠️ 用户 2026-11-12 在小屋那边要求过「要进门才行，别站边上就响」，
 #    所以这里同样**往内缩**，不外扩。
 # 高度覆盖两层（0 ~ `MUSIC_TOP`），楼梯上楼、二楼照样有音乐。
-const MUSIC_TRACK := "mondrian"
+const MUSIC_TRACK := "mondrian_house"
 ## 触发区比内壁再内缩多少米（每边）。0 = 贴到内壁，墙角也有音乐；
 ## 内壁以内才算室内，站墙外不会触发，所以不需要内缩。
 const MUSIC_INSET := 0.0
