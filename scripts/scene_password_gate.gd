@@ -14,6 +14,7 @@ var _accept_callback: Callable
 var _previous_mouse_mode := Input.MOUSE_MODE_CAPTURED
 var _previous_paused := false
 var _skin: Dictionary
+var _submit_scheduled := false
 
 
 func _ready() -> void:
@@ -133,6 +134,7 @@ func open(on_accept: Callable) -> void:
 	if _root == null or _root.visible:
 		return
 	_accept_callback = on_accept
+	_submit_scheduled = false
 	_previous_mouse_mode = Input.mouse_mode
 	_previous_paused = get_tree().paused
 	_password_input.clear()
@@ -161,16 +163,20 @@ func _on_text_submitted(_value: String) -> void:
 
 
 func _submit() -> void:
-	if _root == null or not _root.visible:
+	if _root == null or not _root.visible or _submit_scheduled:
 		return
 	if _password_input.text.strip_edges().to_lower() != PASSWORD:
 		_error.text = "密码错误，请重新输入"
 		_password_input.select_all()
 		return
 	var callback := _accept_callback
+	_submit_scheduled = true
 	_hide()
 	if callback.is_valid():
-		callback.call()
+		# 先让密码层完整收起并提交一帧画面，再开始同步换场景。
+		# 这样不会把 UI 收起、鼠标恢复和目标场景实例化挤在同一个输入事件里；
+		# 也能避免回车同时触发 _input 与 LineEdit.text_submitted 时重复进入。
+		callback.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
