@@ -112,6 +112,8 @@ func _boot() -> void:
 
 func _ready() -> void:
 	super._ready()
+	if _dead:
+		return
 	# 出生点 = 拴绳的圆心（`_boot()` 会晚一点才跑，这里先记下来）
 	_home = global_position
 	# 摆腿要在 AnimationPlayer **之后**写骨骼，否则会被动画覆盖回去

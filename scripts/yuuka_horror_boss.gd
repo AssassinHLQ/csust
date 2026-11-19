@@ -331,6 +331,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	if _dead:
+		return
 	# 见文件头 ②：不等 BootGate，立刻建模型 + 碰撞
 	_boot()
 	_apply_skin()
@@ -1984,6 +1986,7 @@ func _end_invuln() -> void:
 ## 二阶段的真死：走 GLB 的 Vital_Dying_Ing → Vital_Death（不用基类的整体扑倒）
 func _real_death(by_damage: float) -> void:
 	_dead = true
+	_remember_scene_boss_defeat()
 	died.emit(by_damage)
 	for c in _collisions:
 		if is_instance_valid(c):

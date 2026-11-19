@@ -871,6 +871,7 @@ func _spawn_standby_bosses() -> void:
 func _apply_scene_entry() -> bool:
 	var entry := SceneFlow.consume_entry()
 	if entry.is_empty():
+		Boss.clear_scene_boss_defeats()
 		return false
 	var gate_id := String(entry.get("gate", ""))
 	var gate := SceneFlow.find_gate(self, gate_id)

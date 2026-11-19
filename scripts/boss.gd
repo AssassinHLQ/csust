@@ -25,6 +25,25 @@ extends StaticBody3D
 
 signal died(by_damage: float)
 signal health_changed(current: float, maximum: float)
+## 击败后不复活的固定场景 Boss，在切换/重进场景时仍保持击败状态。
+static var _defeated_scene_bosses: Dictionary = {}
+
+
+static func clear_scene_boss_defeats() -> void:
+	_defeated_scene_bosses.clear()
+
+
+static func defeated_scene_boss_count(scene_path: String, name_prefix := "") -> int:
+	var prefix := scene_path + "::"
+	var count := 0
+	for key in _defeated_scene_bosses:
+		var identity := String(key)
+		if not identity.begins_with(prefix):
+			continue
+		var node_name := identity.substr(prefix.length()).get_file()
+		if name_prefix.is_empty() or node_name.begins_with(name_prefix):
+			count += 1
+	return count
 
 ## 全部 Boss 的生命值倍率。场景 / 子类仍可写自己的基础值，统一在 ready 时放大。
 const HEALTH_MULTIPLIER := 3.0
@@ -134,6 +153,7 @@ var _collision_shape: BoxShape3D
 ## 多块碰撞体（BOX_PARTS 模式会是好几个）。`_collision` 就是第一个，保持兼容。
 var _collisions: Array[CollisionShape3D] = []
 var _booted := false
+var _scene_boss_key := ""
 
 ## ── 跟着骨骼走的碰撞盒（2026-11-11 用户报「碰撞错了，而且碰撞没有随着霸王龙放技能改变」）──
 ##
@@ -175,6 +195,12 @@ const RAINBOW_SHADER := preload("res://shaders/rainbow_flow.gdshader")
 
 
 func _ready() -> void:
+	_scene_boss_key = _make_scene_boss_key()
+	if not _scene_boss_key.is_empty() and _defeated_scene_bosses.has(_scene_boss_key):
+		_dead = true
+		health = 0.0
+		call_deferred("queue_free")
+		return
 	# 加进 `bosses` 组：同伴的枪（companion_gun.gd）靠这个组找 Boss 当目标。
 	# ⚠️ 特意**不用** `targets` 组 —— game.gd 对 `targets` 组和 Boss 是分别连接
 	#    `died` 的，Boss 若也进 targets 组会被连两次，一次击杀加两分。
@@ -186,6 +212,22 @@ func _ready() -> void:
 	BootGate.when_near(self, boot_distance, boot_max_wait, _boot)
 
 
+
+
+func _make_scene_boss_key() -> String:
+	if respawn_on_death or not is_inside_tree() or owner == null:
+		return ""
+	var scene := get_tree().current_scene
+	if scene == null or scene.scene_file_path.is_empty():
+		return ""
+	return "%s::%s" % [scene.scene_file_path, str(get_path())]
+
+
+func _remember_scene_boss_defeat() -> void:
+	if _scene_boss_key.is_empty():
+		_scene_boss_key = _make_scene_boss_key()
+	if not _scene_boss_key.is_empty():
+		_defeated_scene_bosses[_scene_boss_key] = true
 func _boot() -> void:
 	if _booted:
 		return
@@ -947,6 +989,7 @@ func _float_reward(yuan: int) -> void:
 
 func _die(by_damage: float) -> void:
 	_dead = true
+	_remember_scene_boss_defeat()
 	if drop_yuan > 0:
 		# ⚠️ 两种走法，由 `drop_to_bank` 决定（见那个字段的注释）：
 		#   · false（默认）：先进本轮资产（跑酷的结算台再转银行卡）——

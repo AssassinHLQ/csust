@@ -522,12 +522,16 @@ func _ready() -> void:
 			% [bosses.size(), ", ".join(bosses.map(func(b): return String(b.name)))])
 
 	# ── 终局钩子：全部霸王龙倒下 → 封锁 + 优香-恐怖（2026-11-13）──
-	_trex_total = bosses.size()
-	_trex_left = _trex_total
+	_trex_total = bosses.size() + Boss.defeated_scene_boss_count(
+		scene_file_path, "TrexBoss")
+	_trex_left = bosses.size()
 	for b in bosses:
 		if b != null and not b.died.is_connected(_on_boss_died):
 			b.died.connect(_on_boss_died)
 	print("[ConstructivistLevel] 终局监视：霸王龙 %d 只" % _trex_total)
+	if _trex_left == 0 and _trex_total > 0:
+		_final_started = true
+		_begin_final_phase.call_deferred()
 
 	_set_goal_open(false)
 	_update_scoreboard()
