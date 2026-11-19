@@ -6,26 +6,16 @@ extends Node3D
 ## 同时保留一张检修桌、显示器和工业风扇。脚本使用世界轴创建家具，
 ## 这样电竞房父节点的镜像缩放不会把货架和文字翻坏。
 
-const FLOOR_Y := 0.52
-const ROOM_CENTER_LOCAL := Vector3(2.87, 0.0, -0.55)
-const ROOM_WIDTH := 2.75
-const ROOM_DEPTH := 6.10
-const ROOM_HEIGHT := 3.55
-const WALL_T := 0.12
-const DOOR_Z := 0.0
-const DOOR_W := 1.20
-const DOOR_H := 2.20
+const ROOM_CENTER_LOCAL := Vector3(2.8705, 0.3, -0.5487)
 
 var _built := false
 var _collision: StaticBody3D
 
-var _mat_wall: StandardMaterial3D
 var _mat_metal: StandardMaterial3D
 var _mat_rack: StandardMaterial3D
 var _mat_case: StandardMaterial3D
 var _mat_case_blue: StandardMaterial3D
 var _mat_led: StandardMaterial3D
-var _mat_floor: StandardMaterial3D
 var _mat_screen: StandardMaterial3D
 var _mat_wood: StandardMaterial3D
 
@@ -42,12 +32,10 @@ func _build() -> void:
 		return
 	_built = true
 
-	# 这栋房子在 game.tscn 里整体镜像缩放；把本节点摆回世界轴，
-	# 下面的尺寸就可以直接按米写，后续调家具不会再被父节点放大/翻转。
+	# 继承模型实际地板位置，再以世界轴摆放家具，避免镜像缩放把家具翻转。
 	var anchor := host.to_global(ROOM_CENTER_LOCAL)
-	# 只继承父节点的可见性，不继承电竞房的负 Y/Z 缩放和镜像。
 	set_as_top_level(true)
-	global_position = Vector3(anchor.x, FLOOR_Y, anchor.z)
+	global_position = anchor
 	global_rotation = Vector3.ZERO
 	scale = Vector3.ONE
 
@@ -58,24 +46,21 @@ func _build() -> void:
 	_collision.collision_mask = 1
 	add_child(_collision)
 
-	_build_room_shell()
 	_build_racks()
 	_build_workbench()
 	_build_fan()
 	_build_lights()
 	_build_signs()
-	print("[EsportsStorage] 硬件存放房已建成：中心 %s，尺寸 %.2f × %.2f m"
-		% [str(global_position.snappedf(0.01)), ROOM_WIDTH, ROOM_DEPTH])
+	print("[EsportsStorage] 硬件陈列已对齐原房间地板：中心 %s"
+		% str(global_position.snappedf(0.01)))
 
 
 func _build_materials() -> void:
-	_mat_wall = _mat(Color(0.055, 0.065, 0.075), 0.65, 0.38)
 	_mat_metal = _mat(Color(0.10, 0.115, 0.13), 0.85, 0.25)
 	_mat_rack = _mat(Color(0.16, 0.18, 0.20), 0.75, 0.30)
 	_mat_case = _mat(Color(0.035, 0.045, 0.055), 0.55, 0.24)
 	_mat_case_blue = _mat(Color(0.055, 0.16, 0.24), 0.60, 0.24)
 	_mat_led = _mat_emissive(Color(0.10, 0.72, 1.0), 2.2)
-	_mat_floor = _mat(Color(0.10, 0.115, 0.13), 0.25, 0.70)
 	_mat_screen = _mat_emissive(Color(0.22, 0.72, 0.95), 2.8)
 	_mat_wood = _mat(Color(0.25, 0.15, 0.09), 0.10, 0.58)
 
@@ -96,38 +81,8 @@ func _mat_emissive(color: Color, energy: float) -> StandardMaterial3D:
 	return out
 
 
-func _build_room_shell() -> void:
-	# 右侧隔断墙留出一个靠门的入口，门洞上方补过梁。
-	var x := -ROOM_WIDTH * 0.5
-	var z0 := -ROOM_DEPTH * 0.5
-	var z1 := ROOM_DEPTH * 0.5
-	var d0 := DOOR_Z - DOOR_W * 0.5
-	var d1 := DOOR_Z + DOOR_W * 0.5
-	_add_box("PartitionSouth", Vector3(WALL_T, ROOM_HEIGHT, d0 - z0),
-		Vector3(x, ROOM_HEIGHT * 0.5, (z0 + d0) * 0.5), _mat_wall, true)
-	_add_box("PartitionNorth", Vector3(WALL_T, ROOM_HEIGHT, z1 - d1),
-		Vector3(x, ROOM_HEIGHT * 0.5, (d1 + z1) * 0.5), _mat_wall, true)
-	_add_box("PartitionLintel", Vector3(WALL_T, ROOM_HEIGHT - DOOR_H, DOOR_W),
-		Vector3(x, DOOR_H + (ROOM_HEIGHT - DOOR_H) * 0.5, DOOR_Z), _mat_wall, true)
-
-	# 门框与地面导轨，让红框区域从视觉上确实像一间独立的房间。
-	_add_box("DoorFrameL", Vector3(0.16, DOOR_H, 0.10),
-		Vector3(x + 0.01, DOOR_H * 0.5, DOOR_Z - DOOR_W * 0.5), _mat_metal, true)
-	_add_box("DoorFrameR", Vector3(0.16, DOOR_H, 0.10),
-		Vector3(x + 0.01, DOOR_H * 0.5, DOOR_Z + DOOR_W * 0.5), _mat_metal, true)
-	_add_box("DoorTrack", Vector3(0.18, 0.06, DOOR_W),
-		Vector3(x + 0.01, 0.04, DOOR_Z), _mat_metal, true)
-
-	# 轻微抬高的工业地垫，和电竞房主地面区分开。
-	_add_box("StorageFloorMat", Vector3(ROOM_WIDTH - 0.18, 0.035, ROOM_DEPTH - 0.18),
-		Vector3(0.0, 0.015, 0.0), _mat_floor, false)
-	for z in [-2.4, -1.2, 0.0, 1.2, 2.4]:
-		_add_box("FloorStripe_%s" % str(z), Vector3(ROOM_WIDTH - 0.22, 0.012, 0.025),
-			Vector3(0.0, 0.037, z), _mat_metal, false)
-
-
 func _build_racks() -> void:
-	# 东墙一整排主机架：每格可以摆一台大机箱，间距足够看清标签。
+	# 原模型的小房间已经有墙和地板，这里只陈列硬件与家具。
 	var rack_z := [-2.15, -0.70, 0.75, 2.20]
 	for i in rack_z.size():
 		var z: float = rack_z[i]
@@ -150,19 +105,59 @@ func _build_racks() -> void:
 
 
 func _add_host_case(at: Vector3, label: String, material: StandardMaterial3D) -> void:
-	_add_box("Case_%s" % label, Vector3(0.42, 0.46, 0.32), at, material, true)
-	_add_box("CaseLED_%s" % label, Vector3(0.018, 0.20, 0.08),
-		at + Vector3(-0.215, 0.0, 0.0), _mat_led, false)
+	var display_base := at - Vector3(0.0, 0.20, 0.0)
+	if label == "RTX 5090":
+		_add_gpu_model(display_base)
+	else:
+		_add_cpu_display(display_base, material)
 	var tag := Label3D.new()
 	tag.name = "Label_%s" % label
 	tag.text = label
 	tag.font_size = 26
-	tag.pixel_size = 0.0045
+	tag.pixel_size = 0.008
 	tag.outline_size = 5
 	tag.modulate = Color(0.78, 0.93, 1.0)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position = at + Vector3(-0.25, 0.0, 0.0)
 	add_child(tag)
+
+
+func _add_gpu_model(at: Vector3) -> void:
+	var mesh := load("res://models/rtx5090/RTX5090.obj") as Mesh
+	if mesh == null:
+		_add_box("RTX5090_FallbackPCB", Vector3(0.62, 0.07, 0.22), at, _mat_case_blue, false)
+		_add_box("RTX5090_FallbackCooler", Vector3(0.48, 0.08, 0.20),
+			at + Vector3(0.0, 0.075, 0.0), _mat_metal, false)
+		return
+
+	var holder := Node3D.new()
+	holder.name = "RTX5090_Model"
+	var bounds := mesh.get_aabb()
+	var rotation := Vector3.ZERO
+	if bounds.size.y >= bounds.size.x and bounds.size.y >= bounds.size.z:
+		rotation.z = deg_to_rad(-90.0)
+	elif bounds.size.z >= bounds.size.x and bounds.size.z >= bounds.size.y:
+		rotation.y = deg_to_rad(90.0)
+	holder.rotation = rotation
+	add_child(holder)
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	holder.add_child(model)
+	var rotated_bounds := Transform3D(holder.basis, Vector3.ZERO) * bounds
+	var longest := maxf(rotated_bounds.size.x, maxf(rotated_bounds.size.y, rotated_bounds.size.z))
+	var factor := 0.62 / maxf(longest, 0.001)
+	holder.scale = Vector3.ONE * factor
+	holder.position = at + Vector3(0.0, 0.05, 0.0) - rotated_bounds.get_center() * factor
+
+
+func _add_cpu_display(at: Vector3, material: StandardMaterial3D) -> void:
+	# No dedicated 9995WX asset exists in the project, so show a clearly labelled generic CPU package.
+	_add_box("CPU9995WX_Substrate", Vector3(0.27, 0.035, 0.27),
+		at + Vector3(0.0, 0.02, 0.0), material, false)
+	_add_box("CPU9995WX_Heatspreader", Vector3(0.19, 0.025, 0.19),
+		at + Vector3(0.0, 0.05, 0.0), _mat_metal, false)
+	_add_box("CPU9995WX_Label", Vector3(0.13, 0.004, 0.13),
+		at + Vector3(0.0, 0.065, 0.0), _mat_led, false)
 
 
 func _build_workbench() -> void:
@@ -264,17 +259,6 @@ func _build_lights() -> void:
 
 
 func _build_signs() -> void:
-	var sign := Label3D.new()
-	sign.name = "StorageRoomSign"
-	sign.text = "硬件仓 / HW STORAGE"
-	sign.font_size = 34
-	sign.pixel_size = 0.005
-	sign.outline_size = 8
-	sign.modulate = Color(0.98, 0.66, 0.25)
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.position = Vector3(-ROOM_WIDTH * 0.5 - 0.08, 2.65, DOOR_Z)
-	add_child(sign)
-
 	var note := Label3D.new()
 	note.name = "StorageRoomNote"
 	note.text = "RTX 5090  ·  9995WX  ·  TEST / REPAIR"
