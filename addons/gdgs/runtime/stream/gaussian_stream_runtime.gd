@@ -233,6 +233,12 @@ func update(camera_position: Vector3, view_projection: Projection, focal_pixels:
 		_residency_changed = false
 		_reselect(camera_position, view_projection, focal_pixels)
 
+	# Stable streams have no worker, queue, or render snapshot to service. Avoid
+	# taking the completion mutex and walking empty queues on every idle frame.
+	if not _residency_changed and not _ops_dirty \
+			and _load_queue.is_empty() and _inflight.is_empty():
+		return
+
 	# Evict/compact previously published slots before assigning newly completed
 	# IO. GPU snapshots replay moves before uploads: moving a slot uploaded in
 	# this same snapshot would copy uninitialized bytes and leave that upload at
