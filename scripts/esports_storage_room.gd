@@ -92,9 +92,9 @@ func _build_racks() -> void:
 		for y in [0.72, 1.46, 2.20]:
 			_add_box(base + "_shelf_%s" % str(y), Vector3(0.82, 0.055, 1.02),
 				Vector3(0.84, y, z), _mat_rack, true)
-		# 两台大机箱：上层 5090，下层 9995WX。
-		_add_host_case(Vector3(0.76, 0.95, z - 0.22), "RTX 5090", _mat_case_blue)
-		_add_host_case(Vector3(0.76, 1.68, z + 0.20), "9995WX", _mat_case)
+		# 两组显卡与处理器展示件。
+		_add_host_case(Vector3(0.76, 0.95, z - 0.22), "RTX 5090")
+		_add_host_case(Vector3(0.76, 1.68, z + 0.20), "Pro 9995WX")
 
 	# 货架旁边的防倾倒立柱和橙色警示条。
 	for z in [-2.65, 2.65]:
@@ -104,12 +104,12 @@ func _build_racks() -> void:
 			Vector3(0.42, 1.68, z), _mat_led, false)
 
 
-func _add_host_case(at: Vector3, label: String, material: StandardMaterial3D) -> void:
+func _add_host_case(at: Vector3, label: String) -> void:
 	var display_base := at - Vector3(0.0, 0.20, 0.0)
 	if label == "RTX 5090":
 		_add_gpu_model(display_base)
 	else:
-		_add_cpu_display(display_base, material)
+		_add_cpu_model(display_base)
 	var tag := Label3D.new()
 	tag.name = "Label_%s" % label
 	tag.text = label
@@ -150,14 +150,21 @@ func _add_gpu_model(at: Vector3) -> void:
 	holder.position = at + Vector3(0.0, 0.05, 0.0) - rotated_bounds.get_center() * factor
 
 
-func _add_cpu_display(at: Vector3, material: StandardMaterial3D) -> void:
-	# No dedicated 9995WX asset exists in the project, so show a clearly labelled generic CPU package.
-	_add_box("CPU9995WX_Substrate", Vector3(0.27, 0.035, 0.27),
-		at + Vector3(0.0, 0.02, 0.0), material, false)
-	_add_box("CPU9995WX_Heatspreader", Vector3(0.19, 0.025, 0.19),
-		at + Vector3(0.0, 0.05, 0.0), _mat_metal, false)
-	_add_box("CPU9995WX_Label", Vector3(0.13, 0.004, 0.13),
-		at + Vector3(0.0, 0.065, 0.0), _mat_led, false)
+func _add_cpu_model(at: Vector3) -> void:
+	var packed := load("res://models/cpu_9950x3d/ryzen_9995wx_pro.glb") as PackedScene
+	if packed == null:
+		push_warning("[EsportsStorage] Missing Pro 9995WX CPU model")
+		_add_box("CPU9995WX_Substrate", Vector3(0.27, 0.035, 0.27),
+			at + Vector3(0.0, 0.02, 0.0), _mat_case, false)
+		_add_box("CPU9995WX_Heatspreader", Vector3(0.19, 0.025, 0.19),
+			at + Vector3(0.0, 0.05, 0.0), _mat_metal, false)
+		return
+
+	var cpu := packed.instantiate() as Node3D
+	cpu.name = "Pro9995WX_Model"
+	cpu.scale = Vector3.ONE * 3.0
+	cpu.position = at
+	add_child(cpu)
 
 
 func _build_workbench() -> void:
@@ -179,7 +186,7 @@ func _build_workbench() -> void:
 		Vector3(-0.47, 1.22, -2.12), _mat_metal, true)
 	var label := Label3D.new()
 	label.name = "BenchMonitorText"
-	label.text = "5090 / 9995WX\nSERVICE BENCH"
+	label.text = "5090 / Pro 9995WX\nSERVICE BENCH"
 	label.font_size = 28
 	label.pixel_size = 0.004
 	label.outline_size = 6
@@ -261,7 +268,7 @@ func _build_lights() -> void:
 func _build_signs() -> void:
 	var note := Label3D.new()
 	note.name = "StorageRoomNote"
-	note.text = "RTX 5090  ·  9995WX  ·  TEST / REPAIR"
+	note.text = "RTX 5090  ·  Pro 9995WX  ·  TEST / REPAIR"
 	note.font_size = 22
 	note.pixel_size = 0.0038
 	note.outline_size = 5
