@@ -6,7 +6,7 @@ extends Node3D
 ## 同时保留一张检修桌、显示器和工业风扇。脚本使用世界轴创建家具，
 ## 这样电竞房父节点的镜像缩放不会把货架和文字翻坏。
 
-const ROOM_CENTER_LOCAL := Vector3(2.8705, 0.3, -0.5487)
+const ROOM_CENTER_LOCAL := Vector3(2.8705, 2.9333, -0.5487)
 
 var _built := false
 var _collision: StaticBody3D
