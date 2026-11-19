@@ -95,20 +95,30 @@ func _run() -> void:
 	distance = Vector2(trex.position.x-player.position.x, trex.position.z-player.position.z).length()
 	trex._tick_chase(0.1)
 	check(trex._walking and Vector2(trex.position.x-player.position.x, trex.position.z-player.position.z).length() < distance, "airborne player remains pursuit target on the ground")
+	var campus_floor := StaticBody3D.new()
+	campus_floor.name = "CampusFloor"
+	campus_floor.position = Vector3(0.0, -40.02, -316.7)
+	var campus_shape := BoxShape3D.new()
+	campus_shape.size = Vector3(575.6, 80.0, 483.4)
+	var campus_collision := CollisionShape3D.new()
+	campus_collision.name = "Collision"
+	campus_collision.shape = campus_shape
+	campus_collision.disabled = true
+	campus_floor.add_child(campus_collision)
+	world.add_child(campus_floor)
 	var gated := TestTrex.new()
 	world.add_child(gated)
 	gated.position = Vector3(0, .05, 0)
 	gated._home = gated.position
 	gated.chase_requires_campus_entry = true
-	gated.campus_entry_point = Vector3(0, 0, -10)
-	gated.campus_entry_radius = 2.0
+	gated._campus_footprint = campus_collision
 	gated.set_meta("trex_pack_member", true)
-	player.position = Vector3(0, .05, 5)
+	player.position = Vector3(10, .05, -74.9)
 	gated._tick_chase(0.1)
-	check(not gated._walking and gated.position.is_equal_approx(Vector3(0, .05, 0)), "campus trex waits before player enters campus")
-	player.position = Vector3(0, .05, -10)
+	check(not gated._walking and gated.position.is_equal_approx(Vector3(0, .05, 0)), "campus trex waits outside the campus footprint")
+	player.position = Vector3(10, .05, -75.1)
 	gated._tick_chase(0.1)
-	check(gated._campus_entry_reached and gated._walking, "campus trex starts chasing after entry")
+	check(gated._campus_entry_reached and gated._walking, "campus trex starts chasing after crossing the footprint edge")
 	var pack_left := TestTrex.new()
 	var pack_right := TestTrex.new()
 	world.add_child(pack_left)

@@ -39,6 +39,8 @@ func _run() -> void:
 	if first == null:
 		quit(1)
 		return
+	_check(first.get("_campus_footprint") != null,
+		"production Trex reads the campus floor footprint")
 	first.call("take_damage", 1.0e9, Vector3.ZERO, Vector3.ZERO)
 	_check(first.get("_dead") == true, "TrexBossA is defeated")
 	var remembered_key: String = first.get("_scene_boss_key")

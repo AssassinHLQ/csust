@@ -66,10 +66,6 @@ var _telegraph_mat: StandardMaterial3D
 @export var chase_leash := 45.0
 ## 校园场景可要求玩家先穿过入口，再启用追击和攻击。
 @export var chase_requires_campus_entry := false
-## 校园扫描桥末端的入口点，玩家到达这里后才算进入校园。
-@export var campus_entry_point := Vector3(-62.0, 0.0, -152.0)
-## 入口判定半径，覆盖桥末端接入校园的可走区域。
-@export var campus_entry_radius := 22.0
 ## 同类霸王龙之间的最小水平距离，防止三只追向同一点时重叠。
 @export var separation_distance := 18.0
 ## 分离方向对追击方向的叠加权重。
@@ -85,6 +81,7 @@ var _home := Vector3.ZERO
 var _walking := false
 var _walk_phase := 0.0
 var _campus_entry_reached := false
+var _campus_footprint: CollisionShape3D
 ## [{ "bone": int, "axis": Vector3, "phase": float, "amp": float }]
 var _leg_bones: Array[Dictionary] = []
 var _leg_skel: Skeleton3D
@@ -116,6 +113,7 @@ func _boot() -> void:
 func _ready() -> void:
 	super._ready()
 	set_meta("trex_pack_member", true)
+	_campus_footprint = get_parent().get_node_or_null("CampusFloor/Collision") as CollisionShape3D
 	# 飞行追击穿过场景碰撞；保留世界层，使玩家射线和武器仍能命中 Boss。
 	collision_mask = 0
 	if _dead:
@@ -303,13 +301,20 @@ func _campus_chase_allowed(player: Node3D) -> bool:
 		return true
 	if _campus_entry_reached:
 		return true
-	var pos := player.global_position
-	var flat_distance := Vector2(pos.x - campus_entry_point.x,
-		pos.z - campus_entry_point.z).length()
-	if flat_distance <= campus_entry_radius:
+	if _inside_campus_footprint(player.global_position):
 		_campus_entry_reached = true
 		print("[Trex %s] 玩家已进入校园，开启追击" % display_name)
 	return _campus_entry_reached
+
+
+func _inside_campus_footprint(world_position: Vector3) -> bool:
+	if not is_instance_valid(_campus_footprint) or not _campus_footprint.shape is BoxShape3D:
+		return false
+	var shape := _campus_footprint.shape as BoxShape3D
+	var local_position := _campus_footprint.global_transform.affine_inverse() * world_position
+	var half_size := shape.size * 0.5
+	return absf(local_position.x) <= half_size.x \
+		and absf(local_position.z) <= half_size.z
 
 
 func _pack_separation() -> Vector3:
