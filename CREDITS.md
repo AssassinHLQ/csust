@@ -1,6 +1,6 @@
 # 素材署名与致谢
 
-本清单与 `scripts/credits.gd` 同步，游戏内入口：Esc → 设置 → 致谢与素材署名。更新日期：2026-11-14。
+本清单与 `scripts/credits.gd` 同步，游戏内入口：Esc → 设置 → 致谢与素材署名。更新日期：2026-11-19。
 
 致谢顺序按使用者要求：**第一位 Kenney，第二位 Cup Nooble**。每条列出作者与平台；Toby Fox 按使用者要求省略平台。
 
@@ -48,6 +48,9 @@
 | 阿洛娜 第 2 版素材（木偶半身，《阿罗娜木偶》）<br>`assets/arona_frames_b` | 哔哩哔哩 UP 忧郁的优_（《阿罗娜木偶，可直接用，也可艾特》）；角色版权属于 NEXON Games / Yostar（Blue Archive） | 哔哩哔哩 | 用户 2026-11-13 下载的 `阿罗娜木偶，可直接用，也可艾特_视频.mp4`（1290×1078 / 30 fps / 15.0 s，绿幕底色 #05D504） | 视频二创素材；具体授权以原作者说明为准，现有记录未附完整许可 | 原视频经抠像转换为 PNG 帧序列；原作角色版权属于 NEXON Games / Yostar。 |
 | 普拉娜 第 2 版素材（近景头肩，《普拉娜自己取》）<br>`assets/plana_frames_b` | 哔哩哔哩 UP 星冻qwq（《普拉娜自己取》）；角色版权属于 NEXON Games / Yostar（Blue Archive） | 哔哩哔哩 | 用户 2026-11-13 下载的 `普拉娜自己取_视频.mp4`（1280×720 / 30 fps / 20.0 s，绿幕底色 #00DC22） | 视频二创素材；具体授权以原作者说明为准，现有记录未附完整许可 | 原视频经抠像转换为 PNG 帧序列；原作角色版权属于 NEXON Games / Yostar。 |
 | 壁挂 8×5090 机箱外壳（游戏开发部活动室）<br>`models/pc_case` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-11-02 下载的 `游戏电脑机箱主机，白色 i7 RTX3090 内存条风扇散热_爱给网_aigei_com.zip` 中的 `CUSTOM GAMING PC.blend`（94 MB / 1,035,668 面） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
+| 电竞房桌子与键盘模型（Keyboard computer desk）<br>`models/keyboard_computer_desk` | Chenchanchong（Sketchfab） | Sketchfab | [Sketchfab 作者页](https://sketchfab.com/Chenchanchong)；模型名：Keyboard computer desk；用户提供的 `D:/Downloads/keyboard-computer-desk.zip` | CC Attribution（用户提供的下载页截图未显示许可版本）；截图显示需署名、允许商业使用 | 本项目调整模型在电竞房内的缩放、位置和朝向，独立显示器另行布置。模型下载页直链未包含在截图中。 |
+| 电竞房桌子模型源文件与内嵌贴图<br>`models/keyboard_computer_desk/source` | Chenchanchong（Sketchfab） | Sketchfab | [Sketchfab 作者页](https://sketchfab.com/Chenchanchong)；Keyboard computer desk | CC Attribution（版本未显示）；需署名，允许商业使用 | 源 GLB 内嵌 9 张贴图；同目录另保留下载包提供的配套图像文件。 |
+| 电竞房桌子模型配套贴图<br>`models/keyboard_computer_desk/textures` | Chenchanchong（Sketchfab） | Sketchfab | [Sketchfab 作者页](https://sketchfab.com/Chenchanchong)；Keyboard computer desk | CC Attribution（版本未显示）；需署名，允许商业使用 | 下载包配套贴图；运行所需纹理已内嵌于 GLB。 |
 | RTX 5090 低模副本（壁挂机箱里的 8 张）<br>`models/rtx5090_card` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-10-20 下载的 `models/rtx5090/RTX5090simplified.obj`（945 KB，同目录高模不入库） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
 | AM261_029 超宽显示器（壁挂机箱旁）<br>`models/monitor` | 原作者未查明；爱给网整理；AssassinHLQ（导入与处理） | 爱给网（下载整理平台）；本地处理 | 用户 2026-11-03 下载的 `29 显示器 屏幕_爱给网_aigei_com/AM261_029.fbx`（30,077 面，含第三方屏摄图） | 原始模型许可待核实；处理与署名不代表已取得再分发授权 | 原作者未查明，侵权必删。模型减面、材质与导入适配由本项目完成。 |
 | BANK 招牌（银行屋顶）<br>`models/bank` | 使用者自制（Rhino 导出 OBJ） | 本项目（本地制作） | 用户 2026-10-20 提供的桌面文件 BANK.obj | 归使用者所有，可随仓库分发 | 1765 面；文件自带一圈 `Default` 包围盒，`bank_sign.gd` 按材质名剔掉；原 `mtllib` 没给出来，仓库补了一份最小 `BANK.mtl` |
@@ -93,6 +96,8 @@
 | Sprout Lands 像素字体（pixelFont-7-8x14-sproutLands）<br>`assets/ui_sprout/font.ttf` | Cup Nooble | itch.io | https://cupnooble.itch.io/sprout-lands-ui-pack | 随 Sprout Lands UI Pack，按原包条款记录；不是 OFL 字体；原文 `assets/ui_sprout/LICENSE_SproutLands.txt` | TTF 内嵌设计者为 Cup Nooble。主要用于数字与拉丁字形，不提供中文字形；中文字体另列。 |
 
 ## 音效
+
+| 电竞房小房间风扇环境音（中段无缝循环剪辑）<br>`assets/sfx/boxfan_pixabay_359880.ogg` | DRAGON-STUDIO | Pixabay | [Relaxing Boxfan](https://pixabay.com/zh/sound-effects/film-special-effects-relaxing-boxfan-359880/) | Pixabay Content License；保留原音效来源记录 | 用户提供音效；裁取中段并制作循环接缝。 |
 
 结尾 PV：**Constant Moderato Piano Ver.（伊甸条约篇～第3章BGM）**，`assets/music/ending_theme.ogg`。作者与权利记录：**NEXON Games / Yostar（Blue Archive OST 权利记录；具体作曲与钢琴编曲署名待补）**。平台：**哔哩哔哩（音乐合集）**；收集整理：**雷月夜**（UID 76847448）。来源为用户指定的本地 Vol.1 P98 音频 MP4，完整转码约185.301秒，不裁剪、不循环。Blue Archive OST 专有版权；具体录音与作者条款适用。
 

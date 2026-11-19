@@ -47,6 +47,7 @@ GDGS 的人数按实际角色核对：2026-11-14 上游 contributors API 为四�
 | 商店 Shop | Nikitos & 3130 / vrcityphoto；Sketchfab | CC BY 4.0；作者、模型链接与缩放 / 材质 / 烘焙改动保留在完整清单 |
 | Falcon 9 火箭 | Forest Katsch / ForestKatsch；Sketchfab | CC BY-NC 4.0；保留作者、来源及模型处理说明 |
 | DDR4 内存条 | suuugar_mommy；Sketchfab | CC BY-NC 4.0；原 GLB 元数据有来源与许可记录 |
+| 电竞房桌子与键盘模型 | Chenchanchong；Sketchfab | CC Attribution（用户提供的下载页截图未显示许可版本）；截图显示需署名、允许商业使用 |
 | 天空盒 | 原作者未查明；爱给网整理 | 用户确认下载整理平台为爱给网。旧记录中 AllSky Free / Richard Whitelock 与当前文件缺少对应证据，作为待核实线索保留，不再据此将整包标为 MIT。原作者未查明，侵权必删。程序生成的 `sky_doom.jpg` 另署本项目作者 |
 | 电竞房、硬件与保留的处理中间模型 | 原作者未查明；爱给网整理；本项目处理与导入 | 原始作者与具体资源页未找到；原作者未查明，侵权必删。完整清单逐目录登记 RTX 5090、CPU、显示器、机箱、970 EVO 与电竞房等 |
 | 蒙德里安建筑 | AssassinHLQ；DeepSeek Harness（使用 1017） | 用户确认系自行使用该工具制作；保留“1017”原始标识，不推测模型全名 |
@@ -66,6 +67,8 @@ GDGS 的人数按实际角色核对：2026-11-14 上游 contributors API 为四�
 | `assets/ui_font/Aa暗夜深渊.ttf` | Aa / 翰美互通（厦门）科技有限公司；字体管家内嵌官网，实际下载站待查 | TTF name 表标 ©2020 HanMeiHutong (XiaMen) Technology Co.Ltd.、设计者 Aa、`http://www.zitiguanjia.com`，字体家族名为“Aa暗夜深渊 (非商业使用)”。当前缺原始下载页面与完整发行条款，不从官网地址推断实际下载渠道 |
 
 ## 视频、语音与音乐
+
+- 电竞房小房间风扇环境音：DRAGON-STUDIO，Pixabay，用户提供的 [Relaxing Boxfan](https://pixabay.com/zh/sound-effects/film-special-effects-relaxing-boxfan-359880/)；项目内音频为中段循环剪辑，来源与许可记录见 `scripts/credits.gd`。
 
 - 绿幕视频逐位标作者与 **哔哩哔哩**：香草BA、忧郁的优_、沉迷爱丽丝（阿洛娜）；瞿黧、星冻qwq、优香体重100kg（普拉娜）。具体保留的视频名与链接见 `CREDITS.md`；未找到的具体链接明确待补。
 - 配音：**SLNeil — 哔哩哔哩**，<https://space.bilibili.com/523537077>。按使用者确认，音色模型均来自 SLNeil，语音由 **GPT-SoVITS** 合成，覆盖终端、商店、凯伊与开场剧情。项目台词、音色模型、合成工具与原作角色声音分别记录；工具来源为 GitHub 的 `RVC-Boss/GPT-SoVITS`。

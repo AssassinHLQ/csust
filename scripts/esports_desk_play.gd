@@ -173,6 +173,7 @@ func _settings_menu() -> Node:
 
 
 func _exit_tree() -> void:
+	_set_storage_fan_suppressed(false)
 	_stop_tank()
 	# 返回标题或切换场景时，根视口不能留在仅绘制小游戏的状态。
 	if _phase == Phase.PLAY:
@@ -624,6 +625,7 @@ func _begin_play() -> void:
 	_viewport_3d_was_disabled = get_viewport().disable_3d
 	get_viewport().disable_3d = true
 	_phase = Phase.PLAY
+	_set_storage_fan_suppressed(true)
 	_overlay.visible = true
 	_resize_tank_viewport.call_deferred()
 	if tank.has_method("release_all"):
@@ -649,10 +651,17 @@ func _ensure_tank() -> bool:
 func _end_play() -> void:
 	if _phase != Phase.PLAY:
 		return
+	_set_storage_fan_suppressed(false)
 	_overlay.visible = false
 	get_viewport().disable_3d = _viewport_3d_was_disabled
 	_stop_tank()
 	_begin_stand()
+
+
+func _set_storage_fan_suppressed(suppressed: bool) -> void:
+	var storage := get_tree().get_first_node_in_group("esports_storage_room_audio")
+	if storage != null and storage.has_method("set_minigame_suppressed"):
+		storage.call("set_minigame_suppressed", suppressed)
 
 
 ## 合上小游戏时销毁整局，包括 AI、计时器、声音和纹理，不能只藏覆盖层。
