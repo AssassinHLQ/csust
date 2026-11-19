@@ -281,7 +281,9 @@ preload_on_gate = false
 [node name="CampusCollision" parent="." unique_id=378990923 instance=ExtResource("14_campusmesh_upper")]
 
 [node name="TrexBossA" parent="." unique_id=2052977263 instance=ExtResource("16_trex")]
-transform = Transform3D(0.196, 0, -0.981, 0, 1, 0, 0.981, 0, 0.196, -118, 0.119907, -109)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -84, 5.090022, -162)
+boot_distance = 200.0
+boot_max_wait = 0.0
 attack_range = 26.0
 display_name = "暗影霸王龙优香"
 height = 9.0
@@ -289,7 +291,9 @@ respawn_on_death = false
 tint = Color(0.32, 0.26, 0.46, 1)
 
 [node name="TrexBossB" parent="." unique_id=489813376 instance=ExtResource("16_trex")]
-transform = Transform3D(0.293, 0, -0.956, 0, 1, 0, 0.956, 0, 0.293, -138, -1.18507, -121)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62, 5.090022, -174)
+boot_distance = 200.0
+boot_max_wait = 0.0
 attack_start_delay = 4.0
 attack_range = 24.0
 display_name = "炫彩霸王龙优香"
@@ -298,7 +302,9 @@ respawn_on_death = false
 rainbow_flow = true
 
 [node name="TrexBossC" parent="." unique_id=964474950 instance=ExtResource("16_trex")]
-transform = Transform3D(0.41, 0, -0.912, 0, 1, 0, 0.912, 0, 0.41, -133.5, -1.203228, -140)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 5.090022, -162)
+boot_distance = 200.0
+boot_max_wait = 0.0
 attack_start_delay = 6.0
 attack_range = 28.0
 display_name = "经典霸王龙优香"

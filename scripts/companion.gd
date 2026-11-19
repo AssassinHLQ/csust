@@ -44,6 +44,8 @@ const HIPS_CANDIDATES := ["Bip001 Pelvis", "Hips", "Pelvis", "bone_Hips", "pelvi
 @export_file("*.glb") var model_path := ""
 @export var display_name := "同伴"
 @export var idle_animation_override := ""
+## 按导入后的 MeshInstance3D 节点名隐藏单独不需要的模型部件。
+@export var hide_mesh_names: PackedStringArray = []
 ## 站位，玩家局部坐标：+X 右，**+Z 是玩家背后（也就是镜头那一侧）**。
 ##
 ## ⚠️ 站位有一条硬约束：**别落在「相机 ↔ 玩家」之间**。
@@ -128,6 +130,14 @@ func _build_model() -> void:
 	model = (load(model_path) as PackedScene).instantiate() as Node3D
 	model.position.y = model_y_offset
 	rig.add_child(model)
+	if not hide_mesh_names.is_empty():
+		var pending: Array[Node] = [model]
+		while not pending.is_empty():
+			var current := pending.pop_back()
+			if current is MeshInstance3D and String(current.name) in hide_mesh_names:
+				(current as MeshInstance3D).visible = false
+			for child in current.get_children():
+				pending.append(child)
 	# 本体朝 +Z（见文件头的朝向约定），Rig 保持不动 —— 这里**不要**再补 180°
 	rig.rotation.y = 0.0
 	# ── 脸皮分层（用户 2026-10-26：「角色眉毛部分多重表情叠加了」）──

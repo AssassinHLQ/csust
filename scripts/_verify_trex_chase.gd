@@ -1,6 +1,5 @@
 extends SceneTree
-## 验「霸王龙追人」：会朝玩家跑、会转身、会停下来打、会贴地、会被拴绳拉回，
-## 而且腿是**真的在摆**（不是滑步）。
+## 验「霸王龙追人」：高速飞行、可穿障碍、会转身与停下攻击，腿部仍有动作。
 ##
 ## 背景（2026-11-11 用户：「霸王龙要能跑动，追人那种」）：
 ## GLB 里没有走路动作，腿是程序化摆的（`trex_yuuka_boss.gd::_tick_legs()`）。
@@ -8,7 +7,7 @@ extends SceneTree
 ##   bash _tools/run_probe.sh res://scripts/_verify_trex_chase.gd -- --no-capture --splat=off
 
 const BOSS := "TrexBossA"
-## 追击是 12 m/s，跑 1 s 就该挪 12 m
+## 飞行追击速度 32 m/s。
 const RUN_FRAMES := 90
 
 var _pass := 0
@@ -87,6 +86,7 @@ func _run() -> void:
 	print("========== 1. 会朝玩家跑过来 ==========")
 	# 把玩家放到 Boss 前方 30 m（在通知范围 60 m 内、拴绳 45 m 内）
 	var home: Vector3 = boss.get("_home")
+	boss.global_position = home
 	player.global_position = home + Vector3(0, 0, 30)
 	for i in 10:
 		await process_frame
@@ -163,7 +163,32 @@ func _run() -> void:
 			"跑动时大腿骨在摆动（%.2f° > 0.15°）" % rad_to_deg(max_delta))
 
 	print("")
-	print("========== 5. 贴地（不会浮空 / 陷进地里）==========")
+	print("========== 5. 飞行穿过障碍并追踪高处玩家 ==========")
+	var flight_home: Vector3 = boss.global_position
+	var flight_player_pos := flight_home + Vector3.UP * 24.0
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	var wall_box := BoxShape3D.new()
+	wall_box.size = Vector3(12.0, 2.0, 12.0)
+	wall_shape.shape = wall_box
+	wall.add_child(wall_shape)
+	wall.position = flight_home + Vector3.UP * 8.0
+	level.add_child(wall)
+	player.global_position = flight_player_pos
+	player.velocity = Vector3.ZERO
+	var flight_start: Vector3 = boss.global_position
+	for i in 30:
+		await process_frame
+	var flight_rise: float = boss.global_position.y - flight_start.y
+	print("        上升 %.1f m / %.2f s｜碰撞 mask %d｜layer %d" % [
+		flight_rise, 30.0 / 60.0, boss.collision_mask, boss.collision_layer])
+	_check(flight_rise > 10.0, "全三维追击会快速飞向高处玩家")
+	_check(boss.collision_mask == 0 and boss.collision_layer == 1,
+		"穿障碍移动且仍可被玩家攻击命中")
+	wall.queue_free()
+
+	print("")
+	print("========== 6. 飞行不再贴地 ==========")
 	var y0: float = boss.global_position.y
 	var y_min := y0
 	var y_max := y0
@@ -171,12 +196,11 @@ func _run() -> void:
 		await process_frame
 		y_min = minf(y_min, boss.global_position.y)
 		y_max = maxf(y_max, boss.global_position.y)
-	print("        y 范围 %.2f ~ %.2f（出生点 y = %.2f）" % [y_min, y_max, home.y])
-	_check(absf(y_max - home.y) < 3.0 and absf(y_min - home.y) < 3.0,
-		"跑动时没有飞起来也没扎进地里（y 偏差 < 3 m）")
+	print("        y 范围 %.2f ~ %.2f（玩家 y = %.2f）" % [y_min, y_max, player.global_position.y])
+	_check(y_max > home.y + 15.0, "追击不再强制贴地，能保持空中高度")
 
 	print("")
-	print("========== 6. 校园持续追击：不受旧发现距离和拴绳限制 ==========")
+	print("========== 7. 校园持续追击：不受旧发现距离和拴绳限制 ==========")
 	var far_pos: Vector3 = home + Vector3(0, 0, 200)
 	player.global_position = far_pos
 	var far_distance := _flat_dist(boss, player)

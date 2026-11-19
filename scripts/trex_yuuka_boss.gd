@@ -44,34 +44,26 @@ var _attack_index := 0
 var _busy := false
 var _telegraph_mat: StandardMaterial3D
 
-## ── 追击（2026-11-11 用户：「霸王龙要能跑动，追人那种」）──
+## ── 追击（高速飞行，穿过场景障碍追踪玩家）──
 ##
 ## ⚠️ 这份 GLB 里**没有走路动作** —— 只有 bite / charge / idle / roar / stomp / tail_sweep。
 ## 所以腿是**程序化**摆的：绕「模型左右轴」给大腿 + 小腿加正弦摆动，左右反相。
 ## （`charge` 那段是前冲顶撞、腿是钉住的，循环起来不像跑步，试过出图否掉了。）
 ##
-## 走位本身很简单 —— 这只是一只 `StaticBody3D`，直接改 `global_position` 就能动。
-## 三个必须一起做的配套：
-##   · **拴绳**：跑太远要回家，不然它会一路追出校园
-##   · **贴地**：向下打一条射线，走坡不浮空也不陷进去
-##   · **停下来才打**：`_busy` 期间不挪窝，免得一边滑一边咬
-@export var chase_speed := 12.0
-## 每秒最多转多少度（25 m 长的大块头，转太快像陀螺）
-@export var chase_turn_speed := 80.0
+## 根节点按完整三维方向移动，不做地面采样，也不做障碍碰撞查询。
+## `collision_mask = 0` 让移动不受世界实体影响；保留 collision layer 1 供玩家攻击命中。
+## `_busy` 期间仍停下完成攻击动作。
+@export var chase_speed := 32.0
+## 每秒最多转多少度
+@export var chase_turn_speed := 240.0
 ## 走到离玩家这么近就停下开打
 @export var chase_stop_distance := 7.0
 ## 多远开始追（比拴绳小的话就是「进了校园才追」）
 @export var chase_notice_range := 60.0
 ## 校园加载后持续追击，不受发现距离及出生点拴绳限制。
 @export var persistent_chase := true
-## 拴绳：离出生点超过这个距离就往回走
+## 仅在关闭持续追击时启用返航半径
 @export var chase_leash := 45.0
-## 霸王龙体型大，校园扫描地面有断面和急坎；专用探针允许它跨过这些崎岖处。
-@export var chase_ground_probe_up := 8.0
-@export var chase_ground_probe_down := 12.0
-@export var chase_ground_max_step := 6.0
-@export var chase_ground_probe_radius := 2.0
-@export_range(0.1, 1.0, 0.05) var chase_ground_snap_strength := 0.85
 ## 大腿摆动的最大角度（度）
 @export var leg_swing_deg := 20.0
 ## 小腿反向弯的角度（度）
@@ -112,6 +104,8 @@ func _boot() -> void:
 
 func _ready() -> void:
 	super._ready()
+	# 飞行追击穿过场景碰撞；保留世界层，使玩家射线和武器仍能命中 Boss。
+	collision_mask = 0
 	if _dead:
 		return
 	# 出生点 = 拴绳的圆心（`_boot()` 会晚一点才跑，这里先记下来）
@@ -233,8 +227,8 @@ func _setup_legs() -> void:
 			# set_bone_pose_rotation 接收相对父骨的姿态；全局 rest 只用于换算摆腿轴。
 			"rest": _leg_skel.get_bone_rest(bi).basis.get_rotation_quaternion(),
 		})
-	print("[Trex %s] 跑动就位：%d 根腿骨（%.0f m/s，拴绳 %.0f m）" % [
-		display_name, _leg_bones.size(), chase_speed, chase_leash])
+	print("[Trex %s] 飞行追击就位：%d 根腿骨（%.0f m/s）" % [
+		display_name, _leg_bones.size(), chase_speed])
 
 
 func _process(delta: float) -> void:
@@ -256,7 +250,6 @@ func _tick_chase(delta: float) -> void:
 		_walking = false
 		return
 	var to_player := player.global_position - global_position
-	to_player.y = 0.0
 	var dist := to_player.length()
 	var home_flat := Vector3(global_position.x - _home.x, 0.0,
 		global_position.z - _home.z)
@@ -271,98 +264,28 @@ func _tick_chase(delta: float) -> void:
 
 	if target.length() > 0.01:
 		_face_towards(target, delta)
-		# 朝**当前朝向**走，而不是直接朝目标走 —— 这样它是「先转身再迈步」，
-		# 不会横着平移过去（大块头横向滑步特别假）
-		var previous := global_position
-		var step := facing() * chase_speed * delta
-		var guard := preload("res://scripts/boss_terrain_guard.gd")
-		var moved := false
-		global_position = previous + step
-		if _snap_to_ground() and guard.can_move(self, previous, global_position):
-			moved = true
-		else:
-			global_position = previous
-			# Seek a supported route around walls instead of pushing into them.
-			for angle in [35.0, -35.0, 70.0, -70.0, 110.0, -110.0]:
-				var direction := facing().rotated(Vector3.UP, deg_to_rad(float(angle)))
-				global_position = previous + direction * chase_speed * delta
-				if _snap_to_ground() and guard.can_move(self, previous, global_position):
-					_face_towards(direction, delta)
-					moved = true
-					break
-				global_position = previous
-		# 校园扫描碰撞含有窄台阶、悬空边缘和不连续的建筑体积。
-		# 持续追击时不能因为体积扫掠误判就永久卡住，贴地成功即可继续追人。
-		if not moved and persistent_chase:
-			global_position = previous + step
-			if not _snap_to_ground():
-				global_position = previous
-			else:
-				moved = true
-		_walking = moved
+		global_position += target.normalized() * chase_speed * delta
+		_walking = true
 	else:
 		_walking = false
-		# 站住的时候也慢慢转向玩家（对峙感）
 		if dist > 0.01:
-			_face_towards(to_player, delta * 0.7)
+			_face_towards(to_player, delta)
 
 
 ## 把朝向朝 `dir` 转，最多 `chase_turn_speed` 度/秒
 func _face_towards(dir: Vector3, delta: float) -> void:
 	if dir.length_squared() < 0.0001:
 		return
-	var want := atan2(dir.x, dir.z)
+	var flat_dir := Vector2(dir.x, dir.z)
+	if flat_dir.length_squared() < 0.0001:
+		flat_dir = Vector2(sin(rotation.y), cos(rotation.y))
+	var want := atan2(flat_dir.x, flat_dir.y)
 	var diff := wrapf(want - rotation.y, -PI, PI)
 	var step := deg_to_rad(chase_turn_speed) * delta
 	rotation.y += clampf(diff, -step, step)
-
-
-## 向下打一组射线贴地：走坡不浮空也不陷进去。
-## 霸王龙允许跨过扫描地面的急坎和碎片化断面，但仍要求命中朝上的地面，
-## 不会因为撞到墙面就把墙当成地板。只影响霸王龙自己的追击。
-func _snap_to_ground() -> bool:
-	var space := get_world_3d().direct_space_state
-	if space == null:
-		return false
-	var current_y := global_position.y
-	var best_y := -INF
-	var best_normal_y := -INF
-	# 中心 + 四个脚边采样。中心落在扫描缝隙时，脚边命中仍可继续追击。
-	var offsets := [
-		Vector3.ZERO,
-		Vector3.RIGHT * chase_ground_probe_radius,
-		Vector3.LEFT * chase_ground_probe_radius,
-		Vector3.FORWARD * chase_ground_probe_radius,
-		Vector3.BACK * chase_ground_probe_radius,
-	]
-	for offset: Vector3 in offsets:
-		var sample: Vector3 = global_position + offset
-		var from: Vector3 = sample + Vector3.UP * chase_ground_probe_up
-		var to: Vector3 = sample + Vector3.DOWN * chase_ground_probe_down
-		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
-		q.exclude = [get_rid()]
-		for group in ["bosses", "player"]:
-			for actor in get_tree().get_nodes_in_group(group):
-				if actor is PhysicsBody3D and actor != self:
-					q.exclude.append(actor.get_rid())
-		var hit := space.intersect_ray(q)
-		if hit.is_empty():
-			continue
-		var normal := hit["normal"] as Vector3
-		# 只接受有向上支撑分量的面；允许很陡的坡，但拒绝垂直墙和天花板。
-		if normal.y < 0.08:
-			continue
-		var gy: float = (hit["position"] as Vector3).y
-		if absf(gy - current_y) > chase_ground_max_step:
-			continue
-		if normal.y > best_normal_y or (is_equal_approx(normal.y, best_normal_y) and gy > best_y):
-			best_normal_y = normal.y
-			best_y = gy
-	if best_y == -INF:
-		return false
-	# 平滑贴地：地面有起伏时不要一格一格地跳；较高的强度保证能爬上急坎。
-	global_position.y = lerpf(current_y, best_y, chase_ground_snap_strength)
-	return true
+	if model != null:
+		var pitch := -atan2(dir.y, flat_dir.length())
+		model.rotation.x = move_toward(model.rotation.x, pitch, step)
 
 
 # --- 程序化摆腿 ---

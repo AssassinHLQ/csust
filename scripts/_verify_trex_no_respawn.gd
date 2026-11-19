@@ -35,6 +35,14 @@ func _run() -> void:
 	print("═══ 第二场景霸王龙 · 名字/配色/不复活 验收 ═══\n")
 
 	var level := (load(NEXT_SCENE) as PackedScene).instantiate() as Node3D
+	var entrance := Vector3(-62.0, 5.09, -152.0)
+	for e in EXPECT:
+		var initial_boss := level.get_node_or_null(String(e[0])) as Node3D
+		_check(initial_boss != null, "场景预置 %s" % e[0])
+		if initial_boss != null:
+			var distance_to_entrance := initial_boss.position.distance_to(entrance)
+			_check(distance_to_entrance < 30.0,
+				"%s 初始位于校园入口 30 m 范围内（%.1f m）" % [String(e[0]), distance_to_entrance])
 	root.add_child(level)
 	for _i in 200:
 		await process_frame
@@ -82,20 +90,14 @@ func _run() -> void:
 	# 暗影：整体偏暗
 	var shadow_lum := 0.2126 * tints[0].r + 0.7152 * tints[0].g + 0.0722 * tints[0].b
 	_check(shadow_lum < 0.45, "  暗影确实偏暗（亮度 %.2f < 0.45）" % shadow_lum)
-	# 炫彩：至少一个通道很高（高饱和）
-	var mx := maxf(maxf(tints[1].r, tints[1].g), tints[1].b)
-	var mn := minf(minf(tints[1].r, tints[1].g), tints[1].b)
-	_check(mx - mn > 0.35, "  炫彩是高饱和（max−min = %.2f > 0.35）" % (mx - mn))
+	# 炫彩由彩虹流光 shader 驱动，基础 tint 保持白色。
+	var rainbow := bool(nodes[1].get("rainbow_flow"))
+	_check(rainbow, "  炫彩启用彩虹流光 shader")
 	# 经典：纯白
 	_check(tints[2].r > 0.97 and tints[2].g > 0.97 and tints[2].b > 0.97,
 		"  经典是纯白 tint（%.2f,%.2f,%.2f）" % [tints[2].r, tints[2].g, tints[2].b])
-	# 三者互不相同
-	var distinct := true
-	for i in 3:
-		for j in range(i + 1, 3):
-			if tints[i].is_equal_approx(tints[j]):
-				distinct = false
-	_check(distinct, "  三只配色互不相同")
+	_check(not tints[0].is_equal_approx(tints[2]) and rainbow,
+		"  暗影、彩虹流光、经典三种显示效果互不相同")
 
 	# ④ 打死之后真的不复活
 	print("\n④ 打死 → 等过 respawn_time 也不复活")

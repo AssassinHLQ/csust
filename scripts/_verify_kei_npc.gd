@@ -65,6 +65,12 @@ func _run() -> void:
 		("-" if anim == null else str(anim.get("idle_anim")))])
 	if model == null:
 		fails += 1
+	else:
+		var brush := model.find_child("brush_01", true, false) as MeshInstance3D
+		var brush_hidden := brush != null and not brush.visible
+		print("[kei] 漂浮梳子网格 brush_01=%s" % ("已隐藏" if brush_hidden else "缺失或仍可见"))
+		if not brush_hidden:
+			fails += 1
 
 	# ── 2. 站桩 + 落地 + 没被挤走 ──
 	var standby := bool(kei.call("is_standby"))
