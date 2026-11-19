@@ -64,6 +64,16 @@ var _telegraph_mat: StandardMaterial3D
 @export var persistent_chase := true
 ## 仅在关闭持续追击时启用返航半径
 @export var chase_leash := 45.0
+## 校园场景可要求玩家先穿过入口，再启用追击和攻击。
+@export var chase_requires_campus_entry := false
+## 校园扫描桥末端的入口点，玩家到达这里后才算进入校园。
+@export var campus_entry_point := Vector3(-62.0, 0.0, -152.0)
+## 入口判定半径，覆盖桥末端接入校园的可走区域。
+@export var campus_entry_radius := 22.0
+## 同类霸王龙之间的最小水平距离，防止三只追向同一点时重叠。
+@export var separation_distance := 18.0
+## 分离方向对追击方向的叠加权重。
+@export var separation_strength := 2.0
 ## 大腿摆动的最大角度（度）
 @export var leg_swing_deg := 20.0
 ## 小腿反向弯的角度（度）
@@ -74,15 +84,16 @@ var _telegraph_mat: StandardMaterial3D
 var _home := Vector3.ZERO
 var _walking := false
 var _walk_phase := 0.0
+var _campus_entry_reached := false
 ## [{ "bone": int, "axis": Vector3, "phase": float, "amp": float }]
 var _leg_bones: Array[Dictionary] = []
 var _leg_skel: Skeleton3D
 var _model_y0 := 0.0
 
-## ── 血量（基类统一 ×3；本类基础值仍保留此前的 6000）──
+## ── 血量（霸王龙维持 6000；三倍血量只给最终 Boss 优香-恐怖）──
 ##
 ## 原来这三只走 `Boss.max_health` 的默认值 **3000**（`boss.gd:65`），
-## 此前已经按用户要求抬到 **6000**；现在 `Boss._ready()` 再统一乘三，最终为 **18000**。
+## 此前已经按用户要求抬到 **6000**；基类不再放大全部 Boss 的血量。
 ##
 ## 写在 `_init()` 而不是 `_ready()`：`_init` 在场景属性之前跑，所以
 ## `next_level.tscn` / `game.tscn` 里若某一只想单独微调，仍以场景为准
@@ -104,6 +115,7 @@ func _boot() -> void:
 
 func _ready() -> void:
 	super._ready()
+	set_meta("trex_pack_member", true)
 	# 飞行追击穿过场景碰撞；保留世界层，使玩家射线和武器仍能命中 Boss。
 	collision_mask = 0
 	if _dead:
@@ -232,6 +244,11 @@ func _setup_legs() -> void:
 
 
 func _process(delta: float) -> void:
+	var player := _find_player()
+	if not _campus_chase_allowed(player):
+		_walking = false
+		_tick_legs(delta)
+		return
 	# ⚠️ 必须调 super：`BossAttacker._process()` 里是攻击冷却与起手判定，
 	#    漏掉这一行整只 Boss 就再也不会攻击了（而且不报错，很难查）。
 	super._process(delta)
@@ -246,7 +263,7 @@ func _tick_chase(delta: float) -> void:
 		_walking = false
 		return
 	var player := _find_player()
-	if player == null:
+	if not _campus_chase_allowed(player):
 		_walking = false
 		return
 	var to_player := player.global_position - global_position
@@ -262,6 +279,13 @@ func _tick_chase(delta: float) -> void:
 	elif dist > chase_stop_distance and (persistent_chase or dist <= chase_notice_range):
 		target = to_player
 
+	var separation := _pack_separation()
+	if separation.length_squared() > 0.0001:
+		if target.length_squared() > 0.0001:
+			target += separation * separation_strength
+		else:
+			target = separation
+
 	if target.length() > 0.01:
 		_face_towards(target, delta)
 		global_position += target.normalized() * chase_speed * delta
@@ -270,6 +294,42 @@ func _tick_chase(delta: float) -> void:
 		_walking = false
 		if dist > 0.01:
 			_face_towards(to_player, delta)
+
+
+func _campus_chase_allowed(player: Node3D) -> bool:
+	if player == null:
+		return false
+	if not chase_requires_campus_entry:
+		return true
+	if _campus_entry_reached:
+		return true
+	var pos := player.global_position
+	var flat_distance := Vector2(pos.x - campus_entry_point.x,
+		pos.z - campus_entry_point.z).length()
+	if flat_distance <= campus_entry_radius:
+		_campus_entry_reached = true
+		print("[Trex %s] 玩家已进入校园，开启追击" % display_name)
+	return _campus_entry_reached
+
+
+func _pack_separation() -> Vector3:
+	var push := Vector3.ZERO
+	for node in get_tree().get_nodes_in_group("bosses"):
+		var other := node as Node3D
+		if other == null or other == self or not bool(other.get_meta("trex_pack_member", false)):
+			continue
+		if bool(other.get("_dead")):
+			continue
+		var away := Vector3(global_position.x - other.global_position.x, 0.0,
+			global_position.z - other.global_position.z)
+		var distance := away.length()
+		if distance < 0.001:
+			var angle := deg_to_rad(float(abs(name.hash() % 360)))
+			away = Vector3(cos(angle), 0.0, sin(angle))
+			distance = 0.001
+		if distance < separation_distance:
+			push += away.normalized() * ((separation_distance - distance) / separation_distance)
+	return push
 
 
 ## 把朝向朝 `dir` 转，最多 `chase_turn_speed` 度/秒
