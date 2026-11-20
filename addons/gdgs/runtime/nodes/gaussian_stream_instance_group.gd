@@ -38,6 +38,7 @@ func _reconfigure_runtime() -> void:
 		_runtime.configure(_stream_pack, budget_nodes)
 	_runtime.max_sse = max_sse
 	_runtime.max_loads_per_frame = max_loads_per_frame
+	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
 	if is_inside_tree():
 		_runtime.set_instances(get_stream_instance_transforms())
@@ -73,6 +74,7 @@ func _process(delta: float) -> void:
 	var projection := camera.get_camera_projection()
 	_runtime.max_sse = max_sse
 	_runtime.max_loads_per_frame = max_loads_per_frame
+	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
 	_runtime.update(camera.global_position,
 		projection * Projection(camera.global_transform.affine_inverse()),

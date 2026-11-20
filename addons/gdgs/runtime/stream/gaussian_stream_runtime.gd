@@ -43,6 +43,9 @@ var budget_nodes: int = 96
 ## Screen-space error threshold in pixels; above it the tree refines.
 var max_sse: float = 16.0
 var max_loads_per_frame: int = 4
+## Byte cap for disk-read scheduling and upload-snapshot assignment per tick.
+## Zero disables both caps; one oversized node is allowed to make progress.
+var max_upload_bytes_per_frame: int = 64 * 1024 * 1024
 var max_inflight: int = 4
 ## Seconds between small-translation/residency rechecks. Large moves, turns,
 ## projection and policy changes select immediately. A converged static view
@@ -70,6 +73,8 @@ var _capacity_slots := 0
 var _inflight: Dictionary = {}
 var _task_ids: Dictionary = {}
 var _completed: Array = []
+var _completed_batch: Array = []
+var _deferred_completed: Array = []
 var _io_mutex := Mutex.new()
 var _load_queue: Array[int] = []
 var _wanted: Array[int] = []
@@ -340,19 +345,27 @@ func _evict(nodes: Array[int]) -> void:
 
 func _start_loads() -> void:
 	var started := 0
+	var started_bytes := 0
+	var byte_budget := maxi(0, max_upload_bytes_per_frame)
 	while started < max_loads_per_frame and not _load_queue.is_empty():
 		if _inflight.size() >= max_inflight:
 			break
 		if _active_slots + _inflight.size() >= _capacity_slots:
 			break
-		var node: int = _load_queue.pop_front()
+		var node: int = _load_queue[0]
 		if _node_slot.has(node) or _inflight.has(node):
+			_load_queue.pop_front()
 			continue
+		var expected := maxi(0, int(pack.splat_count[node])) * maxi(0, int(pack.stride_bytes))
+		if byte_budget > 0 and started > 0 and started_bytes + expected > byte_budget:
+			break
+		_load_queue.pop_front()
 		_inflight[node] = true
 		var task_id := WorkerThreadPool.add_task(
 			Callable(self, "_io_read").bind(node), false, "gdgs-stream-load")
 		_task_ids[node] = task_id
 		started += 1
+		started_bytes += expected
 
 
 ## Worker thread. Only immutable pack fields and the completion queue are
@@ -372,25 +385,43 @@ func _io_read(node: int) -> void:
 
 func _drain_completed() -> void:
 	_io_mutex.lock()
-	var done := _completed.duplicate()
-	_completed.clear()
+	var done: Array = _completed
+	_completed = _completed_batch
+	_completed_batch = done
 	_io_mutex.unlock()
-	if done.is_empty():
+	if _completed_batch.is_empty():
 		return
-	for item in done:
+	var applied_bytes := 0
+	var byte_budget := maxi(0, max_upload_bytes_per_frame)
+	_deferred_completed.clear()
+	for item in _completed_batch:
 		var node: int = item["node"]
-		_inflight.erase(node)
-		_task_ids.erase(node)
 		var bytes: PackedByteArray = item["bytes"]
 		if bytes.size() != int(item["expected"]):
+			_inflight.erase(node)
+			_task_ids.erase(node)
 			io_failures += 1
 			_failed[node] = true
 			push_warning("[gdgs] stream: short read for node %d (%d of %d bytes)"
 				% [node, bytes.size(), int(item["expected"])])
 			continue
+		# Allow one oversized payload so a smaller budget cannot deadlock streaming.
+		if byte_budget > 0 and applied_bytes > 0 \
+				and applied_bytes + bytes.size() > byte_budget:
+			_deferred_completed.append(item)
+			continue
+		_inflight.erase(node)
+		_task_ids.erase(node)
 		if _node_slot.has(node) or _active_slots >= _capacity_slots:
 			continue
 		_assign_slot(node, bytes)
+		applied_bytes += bytes.size()
+	if not _deferred_completed.is_empty():
+		_io_mutex.lock()
+		_completed.append_array(_deferred_completed)
+		_io_mutex.unlock()
+	_completed_batch.clear()
+	_deferred_completed.clear()
 
 
 func _assign_slot(node: int, bytes: PackedByteArray) -> void:
@@ -542,6 +573,8 @@ func shutdown() -> void:
 	_task_ids.clear()
 	_io_mutex.lock()
 	_completed.clear()
+	_completed_batch.clear()
+	_deferred_completed.clear()
 	_io_mutex.unlock()
 	_inflight.clear()
 	_cpu_payload.clear()

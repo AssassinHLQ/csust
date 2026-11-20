@@ -10,6 +10,8 @@ const Fixture := preload("res://tools/gsplat_stream_tests/stream_pack_fixture.gd
 const Lod := preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd")
 const PackScript := preload("res://addons/gdgs/runtime/stream/gaussian_stream_pack.gd")
 const RuntimeScript := preload("res://addons/gdgs/runtime/stream/gaussian_stream_runtime.gd")
+const InstanceGroupScript := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_instance_group.gd")
+const CampusStreamScript := preload("res://scripts/campus_stream.gd")
 
 const DEPTH := 2
 const NODE_CAP := 16
@@ -94,6 +96,7 @@ func _initialize() -> void:
 	# centre/half-size word the projection shader decodes positions against.
 	_test_quantized_layout()
 	_test_selection_cache()
+	_test_upload_byte_budget()
 	_test_fallback_retirement()
 	_test_full_detail_residency()
 
@@ -425,6 +428,74 @@ func _test_selection_cache() -> void:
 		_failures.append("configure did not invalidate the previous selection")
 	runtime.shutdown()
 
+
+## Spread completed payloads over ticks and allow one oversized node to progress.
+func _test_upload_byte_budget() -> void:
+	var group := InstanceGroupScript.new()
+	group.max_upload_mb_per_frame = 24
+	if group.max_upload_mb_per_frame != 24:
+		_failures.append("instance group upload-budget export is unavailable")
+	group.free()
+
+	var campus := CampusStreamScript.new()
+	campus.stream_upload_budget_mb = 24
+	if campus.stream_upload_budget_mb != 24:
+		_failures.append("campus upload-budget export is unavailable")
+	campus.free()
+
+	var nodes: Array[int] = []
+	var min_payload_bytes := 0
+	for node in _pack.node_count:
+		var payload_bytes := int(_pack.splat_count[node]) * int(_pack.stride_bytes)
+		if payload_bytes <= 0:
+			continue
+		nodes.append(node)
+		min_payload_bytes = payload_bytes if min_payload_bytes == 0 else mini(min_payload_bytes, payload_bytes)
+		if nodes.size() == 3:
+			break
+	if nodes.size() < 3:
+		_failures.append("upload-budget fixture has fewer than three nonempty nodes")
+		return
+
+	var scheduling := RuntimeScript.new()
+	scheduling.configure(_pack, 4)
+	scheduling.max_loads_per_frame = 4
+	scheduling.max_inflight = 4
+	scheduling.max_upload_bytes_per_frame = min_payload_bytes
+	scheduling._load_queue.assign(nodes)
+	scheduling._start_loads()
+	if scheduling.inflight_count() != 1 or scheduling._load_queue.size() != 2:
+		_failures.append("upload byte budget did not defer excess disk reads")
+	scheduling.shutdown()
+
+	var runtime := RuntimeScript.new()
+	runtime.configure(_pack, 4)
+	runtime.max_upload_bytes_per_frame = min_payload_bytes
+	for node in nodes:
+		var expected := int(_pack.splat_count[node]) * int(_pack.stride_bytes)
+		var bytes := PackedByteArray()
+		bytes.resize(expected)
+		bytes.fill(node & 0xff)
+		runtime._inflight[node] = true
+		runtime._completed.append({"node": node, "bytes": bytes, "expected": expected})
+
+	var revision := runtime.latest_revision()
+	for tick in nodes.size():
+		runtime._drain_completed()
+		runtime._publish()
+		var snapshots: Array = runtime.consume(revision)
+		if snapshots.size() != 1:
+			_failures.append("upload-budget tick %d published %d snapshots" % [tick, snapshots.size()])
+		else:
+			var uploads: Array = snapshots[0].get("uploads", [])
+			if uploads.size() != 1:
+				_failures.append("upload byte budget applied %d uploads on tick %d" % [uploads.size(), tick])
+		revision = runtime.latest_revision()
+	if runtime.active_slots() != nodes.size() or runtime.inflight_count() != 0 \
+			or not runtime._completed.is_empty():
+		_failures.append("upload-budget queue did not drain: slots=%d inflight=%d queued=%d"
+			% [runtime.active_slots(), runtime.inflight_count(), runtime._completed.size()])
+	runtime.shutdown()
 
 ## Caching a stationary camera must still retire the coarse parent after the
 ## selected children finish streaming, then stop selecting once converged.

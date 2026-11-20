@@ -43,6 +43,8 @@ const Lod := preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd")
 ## Nodes whose disk read may be started per frame. Keeps a refinement burst from
 ## saturating the IO queue and stalling the frame.
 @export_range(1, 32, 1) var max_loads_per_frame: int = 4
+## Cap payload bytes scheduled for reading and uploaded per tick. Zero disables it.
+@export_range(0, 512, 1) var max_upload_mb_per_frame: int = 64
 ## Seconds between small-movement/residency checks. Large moves, turns and zoom
 ## select immediately; converged static views reuse their selection. Zero
 ## explicitly forces selection on every tick.
@@ -138,6 +140,7 @@ func _reconfigure_runtime() -> void:
 		_runtime.configure(_stream_pack, budget_nodes)
 	_runtime.max_sse = max_sse
 	_runtime.max_loads_per_frame = max_loads_per_frame
+	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
 	_runtime.keep_single_node_resident = keep_single_node_resident
 
@@ -167,6 +170,7 @@ func _process(delta: float) -> void:
 	var to_pack := global_transform.affine_inverse()
 	_runtime.max_sse = max_sse
 	_runtime.max_loads_per_frame = max_loads_per_frame
+	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
 	_runtime.keep_single_node_resident = keep_single_node_resident
 	_runtime.update(

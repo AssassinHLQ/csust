@@ -10,6 +10,7 @@ const StreamNode := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_nod
 @export var stream_lod_enabled := false
 @export_range(8, 256, 1) var stream_budget_nodes := 96
 @export_range(0.5, 64.0, 0.5) var stream_sse := 1.0
+@export_range(0, 512, 1) var stream_upload_budget_mb := 64
 var _using_stream := false
 var _pack: GaussianStreamPack
 var _stream: GaussianStreamNode
@@ -30,6 +31,8 @@ func _ready() -> void:
 			stream_lod_enabled = false
 		if arg.begins_with("--campus-stream-budget="):
 			stream_budget_nodes = clampi(int(arg.trim_prefix("--campus-stream-budget=")), 8, 256)
+		elif arg.begins_with("--campus-upload-mb="):
+			stream_upload_budget_mb = clampi(int(arg.trim_prefix("--campus-upload-mb=")), 0, 512)
 	if auto_start:
 		start()
 
@@ -63,6 +66,7 @@ func start() -> void:
 	_stream.budget_nodes = stream_budget_nodes
 	_stream.max_sse = stream_sse
 	_stream.max_loads_per_frame = 2
+	_stream.max_upload_mb_per_frame = stream_upload_budget_mb
 	_stream.select_interval = 0.08
 	_stream.keep_single_node_resident = not stream_lod_enabled
 	_stream.stream_pack = _pack
@@ -70,7 +74,7 @@ func start() -> void:
 	add_child(_stream)
 	_stream.global_transform = Transform3D.IDENTITY
 	splat_node = _stream
-	print("[CampusStream] godot-gsplat-stream: %d source points, %d nodes, %s SH%d, LOD=%s, budget=%d, SSE=%.1f; original world coordinates" % [_pack.source_splats, _pack.node_count, _pack.record_layout, _pack.sh_degree, stream_lod_enabled, stream_budget_nodes, stream_sse])
+	print("[CampusStream] godot-gsplat-stream: %d source points, %d nodes, %s SH%d, LOD=%s, budget=%d, upload=%d MiB/frame, SSE=%.1f; original world coordinates" % [_pack.source_splats, _pack.node_count, _pack.record_layout, _pack.sh_degree, stream_lod_enabled, stream_budget_nodes, stream_upload_budget_mb, stream_sse])
 
 func force_start() -> void:
 	if not _using_stream:
@@ -114,7 +118,7 @@ func debug_state() -> Dictionary:
 	var state: Dictionary = _stream.stats() if is_instance_valid(_stream) else {}
 	if is_instance_valid(_stream) and _stream.get_stream_runtime() != null:
 		state["wanted_nodes"] = _stream.get_stream_runtime().wanted_count()
-	state.merge({"renderer": "godot-gsplat-stream", "lod_enabled": stream_lod_enabled, "first_residency_seconds": _ready_seconds, "budget_nodes": stream_budget_nodes, "requested_sse": stream_sse, "effective_sse": preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd").last_threshold, "sh_degree": _pack.sh_degree if _pack != null else -1, "source_splats": _pack.source_splats if _pack != null else 0})
+	state.merge({"renderer": "godot-gsplat-stream", "lod_enabled": stream_lod_enabled, "first_residency_seconds": _ready_seconds, "budget_nodes": stream_budget_nodes, "upload_budget_mb": stream_upload_budget_mb, "requested_sse": stream_sse, "effective_sse": preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd").last_threshold, "sh_degree": _pack.sh_degree if _pack != null else -1, "source_splats": _pack.source_splats if _pack != null else 0})
 	if is_instance_valid(_stream):
 		state["world_transform_identity"] = _stream.global_transform.is_equal_approx(Transform3D.IDENTITY)
 	return state
