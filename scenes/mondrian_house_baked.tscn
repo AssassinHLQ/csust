@@ -848,10 +848,10 @@ material_override = SubResource("StandardMaterial3D_5hbkj")
 mesh = SubResource("PrismMesh_ed0wy")
 
 [node name="StairSignWood" parent="Decor" instance=ExtResource("4_cherry_sign")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.0, 2.88)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.0, 2.65)
 
 [node name="StairSign" type="Label3D" parent="Decor" unique_id=1704236429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.93)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6.95, 1.9, 2.60)
 pixel_size = 0.035
 alpha_cut = 1
 texture_filter = 2
