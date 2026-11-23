@@ -1,6 +1,7 @@
 extends Node3D
 ## 玩法场景总控：把 Player / Weapon / HUD / 高斯泼溅校园接起来，记账击杀。
 
+const APP_ICON: Texture2D = preload("res://icon.png")
 const SceneFlow := preload("res://scripts/scene_flow.gd")
 ## 开发者模式开关（全静态）。F3 归本脚本处理 —— 开帧率浮层 + 切这个开关。
 const DevMode := preload("res://scripts/dev_mode.gd")
@@ -633,6 +634,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_icon(APP_ICON.get_image())
 	var vp := get_viewport()
 	if not vp.size_changed.is_connected(_fit_render_scale):
 		vp.size_changed.connect(_fit_render_scale)
