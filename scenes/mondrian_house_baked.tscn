@@ -851,7 +851,7 @@ mesh = SubResource("PrismMesh_ed0wy")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.0, 2.65)
 
 [node name="StairSign" type="Label3D" parent="Decor" unique_id=1704236429]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6.95, 1.9, 2.60)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.70)
 pixel_size = 0.035
 alpha_cut = 1
 texture_filter = 2
@@ -859,7 +859,8 @@ modulate = Color(0.95, 0.93, 0.86, 1)
 text = "楼梯 →"
 font = ExtResource("2_flfyl")
 font_size = 12
-outline_size = 0
+outline_size = 2
+no_depth_test = true
 
 [node name="RampRed" type="MeshInstance3D" parent="Decor" unique_id=943306330]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.148, 0.4, -3.45)
