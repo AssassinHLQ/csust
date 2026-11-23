@@ -135,10 +135,20 @@ static func _fill_floor(
 		if z % 8 == 0 and COMMON.is_cancelled(control):
 			return COMMON.cancelled_result()
 		for x in grid.nx:
+			# A column without a measured surface has no known underground side.
+			# Filling it to the opposite grid boundary creates full-height walls.
+			var surface_y := -1
 			for y: int in y_scan_order:
 				var index := _index(x, y, z, grid.nx, grid.ny)
 				if dilated[index] != 0:
+					surface_y = y
 					break
+			if surface_y < 0:
+				continue
+			for y: int in y_scan_order:
+				if y == surface_y:
+					break
+				var index := _index(x, y, z, grid.nx, grid.ny)
 				found[index] = 1
 	COMMON.phase_progress(control, "Sealing the underside of the outdoor floor", &"scene", 0.5)
 	var dilated_found := _dilate(found, grid.nx, grid.ny, grid.nz, radius, 0, radius, control)

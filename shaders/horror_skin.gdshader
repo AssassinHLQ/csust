@@ -15,14 +15,14 @@ uniform bool use_texture = true;
 // 贴图乘色。偏冷的灰红，保留布料/皮肤的明暗层次
 uniform vec4 tint : source_color = vec4(0.62, 0.42, 0.44, 1.0);
 // 边缘光
-uniform vec3 rim_color : source_color = vec3(1.0, 0.13, 0.07);
+uniform vec3 rim_color : source_color = vec3(0.68, 0.035, 0.022);
 uniform float rim_power = 2.4;
-uniform float rim_amount = 1.35;
+uniform float rim_amount = 0.78;
 // 呼吸（0~1，由脚本每帧写）：二阶段更强
 uniform float pulse = 0.0;
 // 全身的一层微弱暗红，避免"完全不发光"时在暗景里彻底看不见
-uniform vec3 glow_color : source_color = vec3(0.42, 0.02, 0.02);
-uniform float glow_amount = 0.20;
+uniform vec3 glow_color : source_color = vec3(0.32, 0.012, 0.014);
+uniform float glow_amount = 0.12;
 // 受击闪白（脚本写）
 uniform vec3 flash_color : source_color = vec3(1.0, 0.45, 0.40);
 uniform float flash = 0.0;

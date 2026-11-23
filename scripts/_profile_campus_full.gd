@@ -100,14 +100,24 @@ func _run() -> void:
 			_check(int(count.sort) < int(count.sort_capacity), label + " sort capacity does not truncate points")
 			_check(int(count.culled) < int(count.culled_capacity), label + " visible capacity does not truncate points")
 			var expected_tile := int(variants[round_index])
-			if expected_tile == 0: expected_tile = 16
-			_check(int(count.tile) == expected_tile, label + " uses requested or automatic full-detail tile size")
+			if expected_tile == 0:
+				_check(int(count.tile) in [8, 16], label + " uses a supported automatic tile size")
+			else:
+				_check(int(count.tile) == expected_tile, label + " uses requested tile size")
 		results[label] = {"tile_override": variants[round_index], "frames": _statistics(frames), "gpu_ms": _stage_statistics(), "counts": _counts.duplicate(true)}
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(_out + "/view_%s.png" % label)
 	var campus_state: Dictionary = campus.call("debug_state")
-	_check(not bool(campus_state.get("lod_enabled", true)), "LOD remains off")
-	_check(int(campus_state.resident_splats) == int(campus_state.source_splats), "every source point stays resident")
+	var lod_enabled := bool(campus_state.get("lod_enabled", false))
+	if lod_enabled:
+		var wanted_splats := int(campus_state.get("wanted_splats", -1))
+		var splat_budget := int(campus_state.get("budget_splats", 0))
+		_check(wanted_splats >= 0, "LOD reports selected point count")
+		_check(splat_budget <= 0 or wanted_splats <= splat_budget,
+			"LOD selection respects point budget")
+		_check(int(campus_state.get("io_failures", -1)) == 0, "LOD stream has no IO failures")
+	else:
+		_check(int(campus_state.resident_splats) == int(campus_state.source_splats), "every source point stays resident")
 	_check(bool(campus_state.world_transform_identity), "original world coordinates remain unchanged")
 	_check(bool(OffWin.is_safe()[0]), "test window stays off screen without mouse capture")
 	var failed := _checks.filter(func(check: Dictionary) -> bool: return not check.ok)

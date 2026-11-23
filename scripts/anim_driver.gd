@@ -69,6 +69,10 @@ const FADE := 0.18               # 交叉淡入时间
 ## 原速播的话一次射击动作要 2.67 秒才收招，手感「卡卡的」。
 ## 加速到 2.5 倍后约 1.07 s 收招，跟打空一梭 2.25 s 的节奏对得上。
 const FIRE_SPEED := 2.5
+## 站桩开火时手臂抬枪的压平系数（0 = 不动，1 = 完全锁在第 0 帧）。
+## 用户 2026-11-13：「我不想让它抬枪」。素材 Normal_Attack_Ing 自带举枪动作，
+## 这里把手臂 + 武器骨的旋转/位移往第 0 帧（起手姿势）slerp，只留 5% 微动。
+const ATTACK_RAISE_FLATTEN := 0.95
 ## 换弹动作的播放倍速。**必须等于 `Normal_Reload` 的 clip 长度 ÷ `weapon.reload_time`**。
 ##
 ## 当前 `Normal_Reload` 长 **2.0 s**，`weapon.reload_time` = **0.55 s**
@@ -395,6 +399,10 @@ func _ready() -> void:
 	if int(spike_fix.get("keys", 0)) > 0:
 		print("[AnimDriver] 消掉孤点关键帧：%d 个 / %s" % [
 			int(spike_fix["keys"]), str(spike_fix["bones"])])
+	var raise_fix := _flatten_attack_raise()
+	if int(raise_fix.get("keys", 0)) > 0:
+		print("[AnimDriver] 压平攻击抬枪：%d 个 key / %s（blend %.2f）" % [
+			int(raise_fix["keys"]), str(raise_fix["bones"]), ATTACK_RAISE_FLATTEN])
 	# 脸皮 / 眼睛两层共面 → z-fighting（用户报「双眼皮打架」）。把上面那层沿法线推开 0.14 mm。
 	# 只推**不带形态键**的网格（嘴那 10 块必须留着形态键，见 `face_fix.gd` 文件头）。
 	face_fix = FaceFix.separate_face_layers(get_parent())
@@ -847,6 +855,43 @@ func _in_keywords(bone: String, kws: Array) -> bool:
 func _bone_of(path: String) -> String:
 	var i := path.rfind(":")
 	return path.substr(i + 1) if i >= 0 else ""
+
+
+## 压平 Normal_Attack_Ing 里手臂 + 武器骨的抬枪动作（用户 2026-11-13：「我不想让它抬枪」）。
+## 把每根骨的旋转 / 位移关键帧往第 0 帧 slerp / lerp，只留 (1−blend) 的微动。
+## 缩放轨道不动（武器可见性靠它）。必须在 _setup_upper_layer() 之前调。
+func _flatten_attack_raise() -> Dictionary:
+	var clip := "Normal_Attack_Ing"
+	if player == null or not player.has_animation(clip):
+		return {"keys": 0, "bones": []}
+	var a := player.get_animation(clip)
+	var kws: Array = ARM_KEYWORDS + WEAPON_KEYWORDS
+	var keys := 0
+	var touched := {}
+	for t in a.get_track_count():
+		var tt := a.track_get_type(t)
+		if tt != Animation.TYPE_ROTATION_3D and tt != Animation.TYPE_POSITION_3D:
+			continue
+		var bone := _bone_of(String(a.track_get_path(t)))
+		if bone.is_empty() or not _in_keywords(bone, kws):
+			continue
+		if _in_keywords(bone, SECONDARY_KEYWORDS):
+			continue
+		var n := a.track_get_key_count(t)
+		if n < 2:
+			continue
+		var base = a.track_get_key_value(t, 0)
+		for k in range(1, n):
+			var v = a.track_get_key_value(t, k)
+			if tt == Animation.TYPE_ROTATION_3D:
+				a.track_set_key_value(t, k, (base as Quaternion).slerp(v, 1.0 - ATTACK_RAISE_FLATTEN))
+			else:
+				a.track_set_key_value(t, k, (base as Vector3).lerp(v, 1.0 - ATTACK_RAISE_FLATTEN))
+			keys += 1
+		touched[bone] = true
+	var names: Array = touched.keys()
+	names.sort()
+	return {"keys": keys, "bones": names}
 
 
 func _is_lower_bone(bone: String) -> bool:

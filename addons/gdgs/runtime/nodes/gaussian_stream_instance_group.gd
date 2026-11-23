@@ -37,6 +37,7 @@ func _reconfigure_runtime() -> void:
 	if not _runtime.is_running() or _runtime.pack != _stream_pack or _runtime.budget_nodes != budget_nodes:
 		_runtime.configure(_stream_pack, budget_nodes)
 	_runtime.max_sse = max_sse
+	_runtime.budget_splats = maxi(0, budget_splats)
 	_runtime.max_loads_per_frame = max_loads_per_frame
 	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
@@ -73,6 +74,7 @@ func _process(delta: float) -> void:
 		return
 	var projection := camera.get_camera_projection()
 	_runtime.max_sse = max_sse
+	_runtime.budget_splats = maxi(0, budget_splats)
 	_runtime.max_loads_per_frame = max_loads_per_frame
 	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval

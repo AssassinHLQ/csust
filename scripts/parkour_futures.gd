@@ -94,8 +94,8 @@ const PROFIT_MULT := 1.0
 ## 到了平台只要留银行卡的余额就行了」。
 ##
 ## 所以拆成两行，各管各的：
-##   · `_debt_label`（保证金/负债/资产/银行卡/强平）—— **只在跑酷中显示**；
-##   · `_bank_label`（只有银行卡余额）        —— **常驻**（跑酷中也亮着）。
+##   · `_debt_label`（保证金/负债/资产/强平）—— **只在跑酷中显示**；
+##   · `_bank_label`（只有银行卡余额）        —— **独立一行常驻**（跑酷中也亮着）。
 ##
 ## ⚠️ 用户 2026-11-11 第二次修正原话：「跑酷中全显示,不要淡出bank」。
 ##    本喵第一版写成了「两行互斥」—— 跑酷中把 `Bank` 藏起来，那是错的。
@@ -603,17 +603,16 @@ func _build_hud() -> void:
 	_debt_label.modulate.a = 0.0
 	_hud_layer.add_child(_debt_label)
 
-	# 常驻那一行：**只有银行卡余额**（用户：「到了平台只要留银行卡的余额就行了」）
-	# 位置放在 `Debt` 同一行，两者同时亮的时候不会叠字（`Debt` 在跑酷中会把
-	# 「银行卡」那一段也写出来，所以这行只在跑酷**结束**时才有存在感）。
+	# 常驻那一行：**只有银行卡余额**（用户：「到了平台只要留银行卡的余额就行了」）。
+	# 单独放在 Debt 下方，避免两个 Label 在跑酷中同时显示时互相覆盖。
 	_bank_label = Label.new()
 	_bank_label.name = "Bank"
 	_bank_label.anchor_left = 1.0
 	_bank_label.anchor_right = 1.0
 	_bank_label.offset_left = -960.0
 	_bank_label.offset_right = -28.0
-	_bank_label.offset_top = 100.0
-	_bank_label.offset_bottom = 136.0
+	_bank_label.offset_top = 138.0
+	_bank_label.offset_bottom = 174.0
 	_bank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bank_label.add_theme_font_size_override("font_size", 22)
 	_bank_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55, 1))
@@ -628,8 +627,8 @@ func _build_hud() -> void:
 	_result_label.anchor_right = 1.0
 	_result_label.offset_left = -620.0
 	_result_label.offset_right = -28.0
-	_result_label.offset_top = 136.0
-	_result_label.offset_bottom = 168.0
+	_result_label.offset_top = 176.0
+	_result_label.offset_bottom = 208.0
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_result_label.add_theme_font_size_override("font_size", 19)
 	_result_label.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95, 1))
@@ -1171,9 +1170,9 @@ func _update_hud_text() -> void:
 	if _debt_label == null:
 		return
 	var extra := "" if gpu_count <= 0 else " + %d 件" % gpu_count
-	_debt_label.text = "保证金 ¥%.2f 万　负债 ¥%d 万　资产 ¥%s 元（%d 根%s）　银行卡 ¥%s 元　强平 %d 次%s" % [
+	_debt_label.text = "保证金 ¥%.2f 万　负债 ¥%d 万　资产 ¥%s 元（%d 根%s）　强平 %d 次%s" % [
 		margin, debt, _fmt_yuan(assets_yuan), ram_count, extra,
-		_fmt_yuan(bank_yuan), liquidations,
+		liquidations,
 		"　对冲✓" if hedged else ""]
 	# 常驻那行只写余额（见 `HUD_FADE` 那段）
 	if _bank_label != null:

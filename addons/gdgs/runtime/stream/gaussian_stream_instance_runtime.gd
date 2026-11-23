@@ -17,6 +17,12 @@ func directory_slots() -> int:
 	return maxi(_capacity_slots, mini(budget_nodes, instance_transforms.size() * pack.node_count))
 
 
+func projection_capacity_splats() -> int:
+	# A shared payload can be projected once per visible instance. Keep this
+	# conservative because visibility and fallback ancestry are camera-dependent.
+	return directory_slots() * (pack.max_node_splats if pack != null else 0)
+
+
 func set_instances(transforms: Array[Transform3D], visible_: bool = true) -> void:
 	if transforms == instance_transforms and instances_visible == visible_:
 		return
@@ -64,6 +70,9 @@ func _select_wanted(camera_position: Vector3, view_projection: Projection, focal
 		var distance := maxf(Lod.distance_to_aabb(camera_position, bounds), 0.05)
 		weights[i] = minf(bounds.size.length() / distance, 1000.0)
 	var quotas := distribute_budget(weights, budget_nodes)
+	var splat_quotas := PackedInt32Array()
+	if budget_splats > 0:
+		splat_quotas = distribute_budget(weights, budget_splats)
 	var unique: Dictionary = {}
 	visible_instances = 0
 	for i in views.size():
@@ -71,7 +80,9 @@ func _select_wanted(camera_position: Vector3, view_projection: Projection, focal
 			continue
 		visible_instances += 1
 		var view: Dictionary = views[i]
-		var wanted := Lod.select(pack, view["camera"], view["projection"], view["focal"], max_sse, quotas[i])
+		var splat_quota := maxi(1, splat_quotas[i]) if budget_splats > 0 else 0
+		var wanted := Lod.select(pack, view["camera"], view["projection"], view["focal"],
+			max_sse, quotas[i], splat_quota)
 		_instance_wanted[i] = wanted
 		for node in wanted:
 			unique[node] = true
@@ -85,6 +96,14 @@ func _select_wanted(camera_position: Vector3, view_projection: Projection, focal
 		result.append(int(node))
 	_ops_dirty = true
 	return result
+
+
+func _count_wanted_splats() -> int:
+	var total := 0
+	for instance_wanted in _instance_wanted:
+		for node in instance_wanted:
+			total += maxi(0, int(pack.splat_count[int(node)]))
+	return total
 
 
 ## Reserve one node per visible instance, then distribute remaining nodes by

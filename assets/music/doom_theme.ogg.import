@@ -12,7 +12,6 @@ dest_files=["res://.godot/imported/doom_theme.ogg-624b84704b465d583b0c7ce16cb636
 
 [params]
 
-; Trimmed to 116.26660 seconds; repeat the complete retained track.
 loop=true
 loop_offset=0
 bpm=0

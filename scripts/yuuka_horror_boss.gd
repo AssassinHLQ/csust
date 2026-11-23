@@ -62,6 +62,7 @@ signal phase_changed(phase: int)
 signal revive_started
 
 const SKIN_SHADER := preload("res://shaders/horror_skin.gdshader")
+const DOMAIN_SHADER := preload("res://shaders/boss_domain.gdshader")
 ## 恐怖版静态眼睛/嘴：**只换这一个 boss**。普通优香（同伴、剧情里那位）继续用原图，
 ## 所以原 `Yuuka_Yuuka_Original_EyeMouth.png` 一个字节都不动。
 ## 用资源路径认表面：模型里 7 张口型贴图叫 `Yuuka_Character_Mouth_*`，不会被误换。
@@ -221,21 +222,18 @@ const REVIVE_TIME := 20.0      # 无敌 20 s
 const REVIVE_HEAL_TIME := 3.0  # 前 3 s 回血到一半，回完立刻开打
 const REVIVE_TO := 0.5         # 回到一半血
 
-## 15 招：前 10 招是"攻击"，后 5 招用 GLB 里另外几段动作
+## 17 招：常规攻击与特殊动作组合，抽袋轮换时每招一轮必出一次。
 ## （`Exs_Cutin` / `Kneel_Attack_*` / `Move_Jump` / `Normal_Reload` / `Normal_Callsign`）
 const SKILL_NAMES := ["shock", "slam", "barrage", "sweep", "meteor",
 	"spikes", "nova", "phantom", "homing", "gravity",
-	"shield", "kneel", "leapslam", "beam", "summon", "rapid", "pigs",
-	"clones"]
+	"shield", "kneel", "leapslam", "beam", "summon", "rapid", "pigs"]
 
 ## ── 抽袋随机（用户 2026-11-14：「抽袋随机」）──
-## 18 招装进袋子，**抽完一轮才洗牌**：每招一轮必出一次，但顺序不再固定。
+## 17 招装进袋子，**抽完一轮才洗牌**：每招一轮必出一次，但顺序不再固定。
 ## 两条附加规则：
 ##   ① 最近 3 招不重复 —— 固定轮转不怕连招，随机必须防「连着吃两个新星」；
 ##   ② 玩家飞得高（> `AIR_PREFER_HEIGHT`）时优先抽对空招。
-## 为什么不用纯随机：纯随机可能一整场都不放分身/飞猪（玩家做的内容看不到），
-## 也可能同一招连放两次；抽袋两个毛病都没有，而且仍有确定性上界（18 抽必全覆盖），
-## 探针的「十八招都放出来过」照样能守。
+## 为什么不用纯随机：纯随机可能同一招连放两次；抽袋可以避免连招，且 17 抽必全覆盖。
 const ANTI_AIR_SKILLS := ["shock", "sweep", "beam", "spikes", "meteor", "gravity"]
 const AIR_PREFER_HEIGHT := 12.0
 const SKILL_NO_REPEAT := 3
@@ -245,6 +243,8 @@ var _skin_mats: Array[ShaderMaterial] = []
 var _horror_eye_tried := false
 var _horror_eye_tex_cache: Texture2D = null
 var _aura_light: OmniLight3D
+var _aura_particles: GPUParticles3D
+var _domain_mat: ShaderMaterial
 var _rings: Array[Dictionary] = []
 var _aura_built := false
 
@@ -311,10 +311,10 @@ func _init() -> void:
 	model_path = "res://models/companions/Yuuka.glb"
 	# 校园里的楼最高 53 m，它站在操场上要"抬头看"才有压迫感
 	height = 16.0
-	# 两条血：基础值 14000，Boss._ready() 统一 ×3 后实战上限 42000；
+	# 只有最终 Boss 优香-恐怖使用三倍血量：基础值 14000 × 3 = 42000；
 	# 第一阶段打空 → 无敌 20 s 回到一半 → 第二阶段再打空。
 	# （二阶段防御 ×0.5，等效要打 14000 伤害）
-	max_health = 14000.0
+	max_health = 42000.0
 	respawn_on_death = false
 	drop_yuan = 0
 	# 着色器会接管颜色（见 `_apply_skin()`），这两个只给基类建模型/参考用
@@ -428,18 +428,16 @@ func _build_aura() -> void:
 	_aura_light = OmniLight3D.new()
 	_aura_light.name = "AuraLight"
 	_aura_light.light_color = Color(1.0, 0.16, 0.10)
-	_aura_light.light_energy = 3.5
-	_aura_light.omni_range = height * 3.2
+	_aura_light.light_energy = 1.15
+	_aura_light.omni_range = height * 1.6
 	_aura_light.omni_attenuation = 1.3
 	_aura_light.position = Vector3(0.0, height * 0.55, 0.0)
 	add_child(_aura_light)
 
-	# 三圈细红环（⚠️ 半径按腰宽给；上一版 0.30~0.42 × 16 m = 5~7 m，
-	# 在远处看就是一根横在头顶的红色长条）
+	# 轨道保持克制，轮廓交给角色本体；强视觉焦点放在地面的动态封印阵。
 	var spec := [
-		{"y": 0.28, "r": 0.115, "spin": 0.55},
-		{"y": 0.50, "r": 0.135, "spin": -0.40},
-		{"y": 0.78, "r": 0.100, "spin": 0.70},
+		{"y": 0.24, "r": 0.46, "spin": 0.20, "tilt": 0.0},
+		{"y": 0.76, "r": 0.48, "spin": -0.16, "tilt": 0.0},
 	]
 	for s in spec:
 		var ring := MeshInstance3D.new()
@@ -450,28 +448,73 @@ func _build_aura() -> void:
 		tm.rings = 72
 		tm.ring_segments = 5
 		ring.mesh = tm
-		ring.material_override = _additive(Color(1.0, 0.14, 0.09, 0.85))
+		ring.material_override = _additive(Color(0.95, 0.055, 0.035, 0.20))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, float(s["y"]) * height, 0.0)
 		var r := float(s["r"]) * height
-		ring.scale = Vector3(r, maxf(height * 0.035, 0.35), r)
+		var tilt := float(s["tilt"])
+		if is_zero_approx(tilt):
+			ring.scale = Vector3(r, maxf(height * 0.018, 0.24), r)
+		else:
+			ring.rotation.x = tilt
+			ring.scale = Vector3(r, r, r)
 		add_child(ring)
 		_rings.append({"node": ring, "spin": float(s["spin"])})
 
-	# 脚下一圈细红环，标出「别站太近」
-	var ground := MeshInstance3D.new()
-	ground.name = "AuraGround"
-	var gt := TorusMesh.new()
-	gt.inner_radius = 0.99
-	gt.outer_radius = 1.0
-	gt.rings = 96
-	gt.ring_segments = 4
-	ground.mesh = gt
-	ground.material_override = _additive(Color(1.0, 0.20, 0.10, 0.55))
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ground.position = Vector3(0.0, 0.25, 0.0)
-	ground.scale = Vector3(14.0, 1.5, 14.0)
-	add_child(ground)
+	var domain := MeshInstance3D.new()
+	domain.name = "BossDomain"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.0, 2.0)
+	domain.mesh = plane
+	_domain_mat = ShaderMaterial.new()
+	_domain_mat.shader = DOMAIN_SHADER
+	_domain_mat.set_shader_parameter("phase_strength", 0.72)
+	domain.material_override = _domain_mat
+	domain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	domain.position = Vector3(0.0, 0.20, 0.0)
+	domain.scale = Vector3(11.0, 1.0, 11.0)
+	add_child(domain)
+
+	# 向上流动的侵蚀粒子，保持角色五官和身形可读。
+	_aura_particles = GPUParticles3D.new()
+	_aura_particles.name = "RisingEmbers"
+	_aura_particles.amount = 64
+	_aura_particles.lifetime = 1.8
+	_aura_particles.explosiveness = 0.0
+	_aura_particles.emitting = true
+	_aura_particles.visibility_aabb = AABB(Vector3(-18.0, -1.0, -18.0), Vector3(36.0, height + 8.0, 36.0))
+	var particle_mat := ParticleProcessMaterial.new()
+	particle_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	particle_mat.emission_box_extents = Vector3(10.0, 0.35, 10.0)
+	particle_mat.direction = Vector3.UP
+	particle_mat.spread = 22.0
+	particle_mat.initial_velocity_min = 2.0
+	particle_mat.initial_velocity_max = 5.0
+	particle_mat.gravity = Vector3(0.0, 1.2, 0.0)
+	particle_mat.damping_min = 0.2
+	particle_mat.damping_max = 1.1
+	particle_mat.scale_min = 0.055
+	particle_mat.scale_max = 0.20
+	var ember_gradient := Gradient.new()
+	ember_gradient.set_color(0, Color(1.0, 0.22, 0.10, 0.82))
+	ember_gradient.add_point(0.72, Color(0.75, 0.035, 0.025, 0.48))
+	ember_gradient.set_color(2, Color(0.22, 0.008, 0.018, 0.0))
+	var ember_ramp := GradientTexture1D.new()
+	ember_ramp.gradient = ember_gradient
+	particle_mat.color_ramp = ember_ramp
+	_aura_particles.process_material = particle_mat
+	var ember_quad := QuadMesh.new()
+	ember_quad.size = Vector2(0.08, 0.34)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ember_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ember_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ember_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	ember_mat.vertex_color_use_as_albedo = true
+	ember_quad.material = ember_mat
+	_aura_particles.draw_pass_1 = ember_quad
+	_aura_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_aura_particles)
 
 
 func _additive(col: Color) -> StandardMaterial3D:
@@ -482,6 +525,108 @@ func _additive(col: Color) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = col
 	return m
+
+
+func _make_beam_tube(parent: Node3D, length: float, radius: float,
+		color: Color, alpha: float, center_y: float) -> MeshInstance3D:
+	var layer := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * 0.76
+	mesh.bottom_radius = radius
+	mesh.height = length
+	mesh.radial_segments = 12
+	layer.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	material.albedo_color = Color(color.r * 1.8, color.g * 1.8, color.b * 1.8, alpha)
+	layer.material_override = material
+	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(layer)
+	layer.rotation.x = PI * 0.5
+	layer.position = Vector3(0.0, center_y, length * 0.5)
+	return layer
+
+
+func _make_beam_pillar(parent: Node3D, height_now: float, radius: float,
+		color: Color, alpha: float, distance: float) -> MeshInstance3D:
+	var layer := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * 0.7
+	mesh.bottom_radius = radius
+	mesh.height = height_now
+	mesh.radial_segments = 8
+	layer.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	material.albedo_color = Color(color.r * 1.8, color.g * 1.8, color.b * 1.8, alpha)
+	layer.material_override = material
+	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(layer)
+	layer.position = Vector3(0.0, height_now * 0.5, distance)
+	return layer
+
+
+func _spawn_rune_burst(at: Vector3, color: Color, radius: float,
+		spokes: int, vertical := false) -> void:
+	var fx := Node3D.new()
+	fx.name = "SkillRuneBurst"
+	fx.top_level = true
+	add_child(fx)
+	fx.global_position = at
+	fx.scale = Vector3.ONE * 0.42
+	var mats: Array[StandardMaterial3D] = []
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.94
+	ring_mesh.outer_radius = 1.0
+	ring_mesh.rings = 72
+	ring_mesh.ring_segments = 5
+	ring.mesh = ring_mesh
+	var ring_mat := _additive(Color(color.r, color.g, color.b, 0.82))
+	ring.material_override = ring_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.scale = Vector3(radius * 0.62, 1.0, radius * 0.62)
+	fx.add_child(ring)
+	mats.append(ring_mat)
+	var inner := MeshInstance3D.new()
+	var inner_mesh := TorusMesh.new()
+	inner_mesh.inner_radius = 0.965
+	inner_mesh.outer_radius = 1.0
+	inner_mesh.rings = 64
+	inner_mesh.ring_segments = 4
+	inner.mesh = inner_mesh
+	var inner_mat := _additive(Color(1.0, 0.78, 0.48, 0.74))
+	inner.material_override = inner_mat
+	inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inner.position.y = 0.08
+	inner.scale = Vector3(radius * 0.30, 1.0, radius * 0.30)
+	fx.add_child(inner)
+	mats.append(inner_mat)
+	for i in maxi(spokes, 4):
+		var ray := MeshInstance3D.new()
+		var ray_mesh := BoxMesh.new()
+		ray_mesh.size = Vector3(radius * 0.38, 0.055, 0.075)
+		ray.mesh = ray_mesh
+		var ray_mat := _additive(Color(color.r, color.g, color.b, 0.68))
+		ray.material_override = ray_mat
+		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var angle := TAU * float(i) / float(maxi(spokes, 4))
+		ray.position = Vector3(cos(angle), 0.04, sin(angle)) * radius * 0.36
+		ray.rotation.y = -angle
+		fx.add_child(ray)
+		mats.append(ray_mat)
+	if vertical:
+		fx.rotation.x = PI * 0.5
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(fx, "scale", Vector3.ONE, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for mat in mats:
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.72)
+	tw.chain().tween_callback(fx.queue_free)
 
 
 # ────────────────────────── 每帧 ──────────────────────────
@@ -561,13 +706,15 @@ func _spin_rings(delta: float) -> void:
 	if _invuln:
 		amp = 1.2
 	_pulse = (0.5 + 0.5 * sin(t * (2.6 if _phase >= 2 else 1.5))) * amp
+	if _domain_mat != null:
+		_domain_mat.set_shader_parameter("phase_strength", 0.72 + float(_phase - 1) * 0.46 + (0.30 if _invuln else 0.0))
 	for m in _skin_mats:
 		if is_instance_valid(m):
 			m.set_shader_parameter("pulse", _pulse)
 	if _aura_light != null and is_instance_valid(_aura_light):
-		var base := 3.5 + 1.2 * sin(t * 1.4)
-		_aura_light.light_energy = base + (2.5 if _phase >= 2 else 0.0) \
-			+ (4.0 if _invuln else 0.0)
+		var base := 0.9 + 0.2 * sin(t * 1.4)
+		_aura_light.light_energy = base + (1.3 if _phase >= 2 else 0.0) \
+			+ (1.6 if _invuln else 0.0)
 	_shield_t = maxf(_shield_t - delta, 0.0)
 
 
@@ -696,8 +843,6 @@ func _cast_skill() -> void:
 			await _skill_rapid(pc)
 		"pigs":
 			await _skill_pigs()
-		"clones":
-			await _skill_clones()
 		_:
 			await _skill_shockwave()
 	_busy = false
@@ -708,6 +853,8 @@ func _cast_skill() -> void:
 func _skill_shockwave() -> void:
 	_play_once("Exs")
 	Sfx.play("ex_fire", -6.0)
+	_spawn_rune_burst(global_position + Vector3.UP * 0.12, Color(1.0, 0.16, 0.055),
+		SHOCK_MIN_R * 0.9, 12)
 	# 蓄力：脚下一圈红环涨到 SHOCK_MIN_R 再炸开
 	var warn := MeshInstance3D.new()
 	var wt := TorusMesh.new()
@@ -731,6 +878,8 @@ func _skill_shockwave() -> void:
 		return
 	warn.queue_free()
 	_spawn_wave()
+	_spawn_rune_burst(global_position + Vector3.UP * (SHOCK_TOP * 0.48),
+		Color(1.0, 0.42, 0.12), SHOCK_MIN_R, 16, true)
 
 
 func _spawn_wave() -> void:
@@ -751,6 +900,25 @@ func _spawn_wave() -> void:
 	ring.position = Vector3(0.0, SHOCK_TOP * 0.5, 0.0)
 	ring.scale = Vector3(SHOCK_MIN_R, 1.0, SHOCK_MIN_R)
 	add_child(ring)
+	var inner_wall := MeshInstance3D.new()
+	inner_wall.name = "ShockwaveCore"
+	inner_wall.mesh = cmesh
+	inner_wall.material_override = _additive(Color(1.0, 0.52, 0.22, 0.62))
+	inner_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inner_wall.scale = Vector3(0.96, 1.0, 0.96)
+	ring.add_child(inner_wall)
+	var crest := MeshInstance3D.new()
+	crest.name = "ShockwaveCrest"
+	var crest_mesh := TorusMesh.new()
+	crest_mesh.inner_radius = 0.94
+	crest_mesh.outer_radius = 1.0
+	crest_mesh.rings = 96
+	crest_mesh.ring_segments = 6
+	crest.mesh = crest_mesh
+	crest.material_override = _additive(Color(1.0, 0.38, 0.12, 0.76))
+	crest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crest.position.y = SHOCK_TOP * 0.5
+	ring.add_child(crest)
 	_waves.append({"node": ring, "r": SHOCK_MIN_R, "hit": false})
 	Sfx.play("ui_close", -4.0)
 
@@ -803,7 +971,7 @@ func _skill_slam(pc: Vector3) -> void:
 	# 玩家节点的原点是**脚底**（`player.tscn` 胶囊中心在 +0.75），所以落点就是 pc.y
 	var center := Vector3(pred.x, pc.y, pred.z)
 
-	var disc := _make_disc(center, SLAM_RADIUS, Color(1.0, 0.16, 0.10, 0.42))
+	var disc := _make_disc(center, SLAM_RADIUS, Color(1.0, 0.16, 0.10, 0.42), 1)
 	_slam_marks.append(disc)
 	var tw := create_tween()
 	tw.tween_property(disc, "scale", Vector3(SLAM_RADIUS, 1.0, SLAM_RADIUS), SLAM_WINDUP) \
@@ -814,6 +982,8 @@ func _skill_slam(pc: Vector3) -> void:
 		return
 	_play_once("Normal_Attack_Ing", 0.08)
 	Sfx.play("ui_close", -1.0)
+	_spawn_rune_burst(center + Vector3.UP * 0.12, Color(1.0, 0.28, 0.08),
+		SLAM_RADIUS, 8)
 	_hit_area(center, SLAM_RADIUS, _dmg(SLAM_DAMAGE), SLAM_KNOCKBACK, "slam")
 	_flash_mark(disc, 1.4, 0.30)
 	_drop_mark(disc)
@@ -829,6 +999,8 @@ func _skill_barrage(pc: Vector3) -> void:
 	var p := _find_player()
 	var vel := (p as CharacterBody3D).velocity if p is CharacterBody3D else Vector3.ZERO
 	var aim := pc + Vector3(vel.x, 0.0, vel.z) * ORB_LEAD
+	_spawn_rune_burst(global_position + Vector3.UP * height * 0.48,
+		Color(1.0, 0.20, 0.075), 3.4, 6, true)
 	print("[YuukaHorror] 弹幕：%d 发，目标 %s" % [n, str(aim.snappedf(0.1))])
 	for i in n:
 		if _dead or not is_instance_valid(self):
@@ -848,6 +1020,8 @@ func _skill_sweep(pc: Vector3) -> void:
 	_play_once("Stand_Attack_Start")
 	Sfx.play("fire_beam", -4.0)
 	var yaw0 := atan2(pc.x - global_position.x, pc.z - global_position.z)
+	_spawn_rune_burst(global_position + Vector3.UP * (SWEEP_HEIGHT * 0.42),
+		Color(1.0, 0.11, 0.045), 4.5, 8, true)
 	# 刀刃挂在一个绕 Y 转的支点上：支点在 BOSS 原点，刀身在 +Z 方向伸出去
 	var pivot := Node3D.new()
 	pivot.name = "SweepPivot"
@@ -856,26 +1030,25 @@ func _skill_sweep(pc: Vector3) -> void:
 	add_child(pivot)
 	pivot.global_position = global_position
 	pivot.rotation.y = yaw0
-	var blade := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	# 刀身长度 = 伤害射程（60 m），别画得比打得到的更远
-	bm.size = Vector3(0.5, SWEEP_HEIGHT, SWEEP_MAX_R)
-	blade.mesh = bm
-	# ⚠️ 刀刃用**普通 alpha 混合**而不是加色：
-	#    加色 + 辉光在"镜头正好在刀刃里"时会把整屏烧成白橙色（实测截图）。
-	#    alpha 混合只是一层红色薄雾，贴脸也不会致盲。
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.0, 0.18, 0.10, 0.0)
-	blade.material_override = mat
-	blade.position = Vector3(0.0, SWEEP_HEIGHT * 0.5, SWEEP_MAX_R * 0.5)
-	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pivot.add_child(blade)
-	# 起手：刀刃先半透明亮起来，转不转一眼能看出来
+	var beam_core := _make_beam_tube(pivot, SWEEP_MAX_R, 0.12,
+		Color(1.0, 0.58, 0.22), 0.0, SWEEP_HEIGHT * 0.50)
+	var beam_edge := _make_beam_tube(pivot, SWEEP_MAX_R, 0.30,
+		Color(0.95, 0.035, 0.018), 0.0, SWEEP_HEIGHT * 0.50)
+	var pillars: Array[MeshInstance3D] = []
+	for distance in [8.0, 16.0, 24.0, 32.0, 40.0, 48.0, 56.0]:
+		pillars.append(_make_beam_pillar(pivot, SWEEP_HEIGHT, 0.12,
+			Color(1.0, 0.16, 0.055), 0.0, distance))
+	# A thin laser spine and separated vertical markers keep the full-height sweep readable
+	# without drawing a solid wall across the camera.
+	var beam_materials: Array[StandardMaterial3D] = [
+		beam_core.material_override as StandardMaterial3D,
+		beam_edge.material_override as StandardMaterial3D,
+	]
+	for pillar in pillars:
+		beam_materials.append(pillar.material_override as StandardMaterial3D)
 	var tw0 := create_tween()
-	tw0.tween_property(mat, "albedo_color:a", 0.22, SWEEP_WARN)
+	for material in beam_materials:
+		tw0.parallel().tween_property(material, "albedo_color:a", 0.08, SWEEP_WARN)
 	await tw0.finished
 	if _dead or not is_instance_valid(self):
 		if is_instance_valid(pivot):
@@ -885,7 +1058,10 @@ func _skill_sweep(pc: Vector3) -> void:
 	var span := SWEEP_SPAN * (P2_SPEED if _phase >= 2 else 1.0)
 	var dur := SWEEP_TIME / (P2_SPEED if _phase >= 2 else 1.0)
 	var tw := create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.42, 0.1)
+	tw.tween_property(beam_core.material_override, "albedo_color:a", 0.90, 0.08)
+	tw.parallel().tween_property(beam_edge.material_override, "albedo_color:a", 0.12, 0.08)
+	for pillar in pillars:
+		tw.parallel().tween_property(pillar.material_override, "albedo_color:a", 0.58, 0.08)
 	tw.tween_property(pivot, "rotation:y", yaw0 + span, dur) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var s := {"node": pivot, "t": dur, "hit": false}
@@ -894,7 +1070,8 @@ func _skill_sweep(pc: Vector3) -> void:
 	_sweeps.erase(s)
 	if is_instance_valid(pivot):
 		var tw2 := create_tween()
-		tw2.tween_property(mat, "albedo_color:a", 0.0, 0.25)
+		for material in beam_materials:
+			tw2.parallel().tween_property(material, "albedo_color:a", 0.0, 0.25)
 		tw2.tween_callback(pivot.queue_free)
 
 
@@ -952,7 +1129,7 @@ func _skill_meteor(pc: Vector3) -> void:
 
 
 func _spawn_meteor(at: Vector3) -> void:
-	var disc := _make_disc(at, METEOR_RADIUS, Color(1.0, 0.14, 0.06, 0.38))
+	var disc := _make_disc(at, METEOR_RADIUS, Color(1.0, 0.14, 0.06, 0.38), 2)
 	_slam_marks.append(disc)
 	var tw := create_tween()
 	tw.tween_property(disc, "scale", Vector3(METEOR_RADIUS, 1.0, METEOR_RADIUS), METEOR_WARN) \
@@ -976,12 +1153,37 @@ func _spawn_meteor(at: Vector3) -> void:
 	rock.top_level = true
 	add_child(rock)
 	rock.global_position = at + Vector3(0.0, 45.0, 0.0)
+	var ember_core := MeshInstance3D.new()
+	var ember_mesh := SphereMesh.new()
+	ember_mesh.radius = 1.65
+	ember_mesh.height = 3.3
+	ember_mesh.radial_segments = 12
+	ember_mesh.rings = 6
+	ember_core.mesh = ember_mesh
+	ember_core.material_override = _additive(Color(1.0, 0.68, 0.28, 0.78))
+	ember_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ember_core.position = Vector3(0.0, 0.15, -1.35)
+	rock.add_child(ember_core)
+	var meteor_tail := MeshInstance3D.new()
+	var tail_mesh := CylinderMesh.new()
+	tail_mesh.top_radius = 0.08
+	tail_mesh.bottom_radius = 1.25
+	tail_mesh.height = 8.0
+	tail_mesh.radial_segments = 10
+	meteor_tail.mesh = tail_mesh
+	meteor_tail.material_override = _additive(Color(1.0, 0.12, 0.025, 0.38))
+	meteor_tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	meteor_tail.position = Vector3(0.0, 3.3, 0.0)
+	rock.add_child(meteor_tail)
 	var tw2 := create_tween()
 	tw2.tween_property(rock, "global_position", at + Vector3(0.0, 1.0, 0.0),
 		METEOR_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw2.finished
 	if is_instance_valid(rock):
 		rock.queue_free()
+	_spawn_rune_burst(at + Vector3.UP * 0.12, Color(1.0, 0.32, 0.06),
+		METEOR_RADIUS, 10)
+	Vfx.burst(self, at + Vector3.UP * 0.8, Color(1.0, 0.42, 0.12), 34, 1.0, 12.0, 0.55, -5.0)
 	_hit_area(at, METEOR_RADIUS, _dmg(METEOR_DAMAGE), METEOR_KNOCK, "meteor")
 	Sfx.play("ui_close", -3.0)
 	_flash_mark(disc, 1.35, 0.28)
@@ -1016,7 +1218,7 @@ func _spawn_spike(at: Vector3) -> void:
 	var gy := _ground_below(at)
 	var top := maxf(gy + 9.0, at.y + 4.0)
 	var disc := _make_disc(Vector3(at.x, gy, at.z), SPIKE_HIT_R,
-		Color(1.0, 0.10, 0.12, 0.42))
+		Color(1.0, 0.10, 0.12, 0.42), 3)
 	_slam_marks.append(disc)
 	var tw := create_tween()
 	tw.tween_property(disc, "scale", Vector3(SPIKE_HIT_R, 1.0, SPIKE_HIT_R), SPIKE_WARN) 		.from(Vector3(SPIKE_HIT_R * 0.2, 1.0, SPIKE_HIT_R * 0.2))
@@ -1040,9 +1242,23 @@ func _spawn_spike(at: Vector3) -> void:
 	add_child(spike)
 	var mid := Vector3(at.x, (gy + top) * 0.5, at.z)
 	spike.global_position = mid - Vector3(0.0, (top - gy) * 0.5 + 4.0, 0.0)
+	var spike_core := MeshInstance3D.new()
+	var core_mesh := CylinderMesh.new()
+	core_mesh.top_radius = 0.018
+	core_mesh.bottom_radius = 0.42
+	core_mesh.height = top - gy - 0.6
+	core_mesh.radial_segments = 8
+	spike_core.mesh = core_mesh
+	spike_core.material_override = _additive(Color(1.0, 0.72, 0.42, 0.72))
+	spike_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spike_core.position = Vector3(0.0, -0.15, 0.0)
+	spike.add_child(spike_core)
 	var tw2 := create_tween()
 	tw2.tween_property(spike, "global_position", mid, 0.16) 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw2.finished
+	_spawn_rune_burst(Vector3(at.x, gy + 0.12, at.z), Color(1.0, 0.08, 0.12),
+		SPIKE_HIT_R * 1.7, 6)
+	Vfx.burst(self, Vector3(at.x, gy + 0.8, at.z), Color(1.0, 0.15, 0.08), 22, 0.65, 9.0, 0.42, -3.0)
 	_spike_hit(at, gy, top)
 	_flash_mark(disc, 1.2, 0.25)
 	_drop_mark(disc)
@@ -1116,6 +1332,8 @@ func _skill_nova() -> void:
 		return
 	warn.queue_free()
 	# 炸开
+	_spawn_rune_burst(global_position + Vector3.UP * 0.16, Color(1.0, 0.20, 0.06),
+		NOVA_RADIUS * 0.75, 16)
 	var ring := MeshInstance3D.new()
 	var tm2 := TorusMesh.new()
 	tm2.inner_radius = 0.94
@@ -1131,10 +1349,30 @@ func _skill_nova() -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(ring, "scale", Vector3(NOVA_RADIUS, 2.0, NOVA_RADIUS), 0.45)
 	tw2.tween_callback(ring.queue_free)
+	var shell := MeshInstance3D.new()
+	shell.name = "NovaShell"
+	var shell_mesh := SphereMesh.new()
+	shell_mesh.radius = 1.0
+	shell_mesh.height = 2.0
+	shell_mesh.radial_segments = 32
+	shell_mesh.rings = 18
+	shell.mesh = shell_mesh
+	shell.material_override = _additive(Color(1.0, 0.12, 0.055, 0.14))
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.top_level = true
+	add_child(shell)
+	shell.global_position = global_position + Vector3.UP * 6.0
+	shell.scale = Vector3.ONE * 0.1
+	var shell_tween := create_tween()
+	shell_tween.set_parallel(true)
+	shell_tween.tween_property(shell, "scale", Vector3.ONE * NOVA_RADIUS, 0.44) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	shell_tween.tween_property(shell.material_override, "albedo_color:a", 0.0, 0.5)
+	shell_tween.chain().tween_callback(shell.queue_free)
 	# 球心放在身体中段：脚下 0 m 的球罩不到天上，抬到 6 m 才能"对空"
 	var nova_at := global_position + Vector3.UP * 6.0
 	Vfx.big_burst(self, nova_at, Color(1.0, 0.35, 0.18), 2.2)
-	Vfx.flash(Color(1.0, 0.35, 0.2), 0.35, 0.35)
+	Vfx.flash(Color(1.0, 0.35, 0.2), 0.12, 0.18)
 	_hit_area(nova_at, NOVA_RADIUS, _dmg(NOVA_DAMAGE), NOVA_KNOCK, "nova")
 	Sfx.play("ex_fire", -1.0)
 
@@ -1162,6 +1400,7 @@ func _spawn_ghost(from: Vector3, target: Vector3, kind := "phantom") -> void:
 	g.top_level = true
 	add_child(g)
 	g.global_position = from
+	_spawn_rune_burst(from + Vector3.UP * 0.10, Color(0.88, 0.045, 0.12), 3.2, 8)
 	var body := MeshInstance3D.new()
 	var cm := CapsuleMesh.new()
 	cm.radius = 1.4
@@ -1254,6 +1493,8 @@ func _skill_homing(pc: Vector3) -> void:
 	_play_once("Stand_Attack_Start")
 	Sfx.play("fire_beam", -8.0)
 	var n := HOMING_COUNT + (1 if _phase >= 2 else 0)
+	_spawn_rune_burst(global_position + Vector3.UP * height * 0.56,
+		Color(1.0, 0.12, 0.32), 4.1, 7, true)
 	for i in n:
 		if _dead or not is_instance_valid(self):
 			return
@@ -1269,7 +1510,9 @@ func _skill_gravity(pc: Vector3) -> void:
 	_play_once("Normal_Attack_Ing")
 	Sfx.play("ui_open", -4.0)
 	var at := Vector3(pc.x, pc.y, pc.z)
-	var disc := _make_disc(at, WELL_RADIUS, Color(1.0, 0.06, 0.10, 0.30))
+	_spawn_rune_burst(at + Vector3.UP * 0.10, Color(0.70, 0.12, 1.0),
+		WELL_RADIUS * 0.76, 12)
+	var disc := _make_disc(at, WELL_RADIUS, Color(0.70, 0.08, 0.95, 0.34), 4)
 	_wells.append({"node": disc, "t": WELL_TIME, "center": at})
 	print("[YuukaHorror] 引力井：%s（半径 %.0f m，%.1f s）" % [
 		str(at.snappedf(0.1)), WELL_RADIUS, WELL_TIME])
@@ -1324,6 +1567,8 @@ func _raise_shield() -> void:
 	_shield_left = SHIELD_TIME
 	_shield_cd = SHIELD_COOLDOWN
 	_build_shield_fx()
+	_spawn_rune_burst(global_position + Vector3.UP * height * 0.42,
+		Color(1.0, 0.24, 0.09), 8.5, 10, true)
 	Vfx.ring(self, global_position + Vector3.UP * height * 0.42,
 		Color(1.0, 0.3, 0.2, 0.9), 13.0, 0.5, false)
 	Vfx.flash(Color(1.0, 0.5, 0.4), 0.18, 0.25)
@@ -1349,24 +1594,30 @@ func _build_shield_fx() -> void:
 	sm.radial_segments = 32
 	sm.rings = 16
 	ball.mesh = sm
-	ball.material_override = _additive(Color(1.0, 0.10, 0.12, 0.12))
+	ball.material_override = _additive(Color(0.72, 0.035, 0.055, 0.035))
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.position = Vector3(0.0, height * 0.42, 0.0)
 	add_child(ball)
 	_shield_fx.append(ball)
-	for spec in [[0.0, 0.0], [PI * 0.5, 0.0]]:
+	var shield_orbits := [
+		{"tilt": Vector3(0.0, 0.0, 0.0), "scale": Vector3(11.0, 2.0, 11.0)},
+		{"tilt": Vector3(PI * 0.5, 0.0, 0.0), "scale": Vector3(11.0, 2.0, 11.0)},
+		{"tilt": Vector3(0.72, 0.55, 0.38), "scale": Vector3(11.6, 1.35, 11.6)},
+	]
+	for i in shield_orbits.size():
 		var ring := MeshInstance3D.new()
+		ring.name = "ShieldOrbit%d" % i
 		var tm := TorusMesh.new()
 		tm.inner_radius = 0.985
 		tm.outer_radius = 1.0
 		tm.rings = 96
 		tm.ring_segments = 4
 		ring.mesh = tm
-		ring.material_override = _additive(Color(1.0, 0.22, 0.14, 0.45))
+		ring.material_override = _additive(Color(1.0, 0.12 + i * 0.06, 0.045, 0.24))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, height * 0.42, 0.0)
-		ring.rotation.x = float(spec[0])
-		ring.scale = Vector3(11.0, 2.0, 11.0)
+		ring.rotation = shield_orbits[i]["tilt"]
+		ring.scale = shield_orbits[i]["scale"]
 		add_child(ring)
 		_shield_fx.append(ring)
 
@@ -1385,13 +1636,16 @@ func _tick_shield(delta: float) -> void:
 	_shield_left -= delta
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var a := 0.10 + 0.05 * (0.5 + 0.5 * sin(t * 3.2))
-	for n in _shield_fx:
+	for i in _shield_fx.size():
+		var n := _shield_fx[i]
 		var mi := n as MeshInstance3D
 		if mi == null or not is_instance_valid(mi):
 			continue
 		var m := mi.material_override as StandardMaterial3D
 		if m != null:
-			m.albedo_color.a = a
+			m.albedo_color.a = a + (0.035 * sin(t * 2.1 + float(i) * 2.0) if i > 0 else 0.0)
+		if i > 0:
+			mi.rotate_y(delta * (0.28 if i % 2 == 0 else -0.36))
 	if _shield_left <= 0.0:
 		_break_shield(false, "时间到")
 
@@ -1447,6 +1701,8 @@ func _skill_kneel(pc: Vector3) -> void:
 	flat.y = 0.0
 	flat = flat.normalized() if flat.length() > 0.5 else facing()
 	var side := Vector3(flat.z, 0.0, -flat.x)
+	_spawn_rune_burst(global_position + Vector3.UP * height * 0.50,
+		Color(1.0, 0.50, 0.13), 4.0, 6, true)
 	for i in n:
 		if _dead or not is_instance_valid(self):
 			return
@@ -1462,7 +1718,7 @@ func _skill_leapslam(pc: Vector3) -> void:
 	_play_once("Move_Jump", 0.12)
 	Sfx.play("fire_beam", -6.0)
 	var center := Vector3(pc.x, pc.y, pc.z)
-	var disc := _make_disc(center, LEAP_RADIUS, Color(1.0, 0.16, 0.10, 0.45))
+	var disc := _make_disc(center, LEAP_RADIUS, Color(1.0, 0.25, 0.08, 0.45), 5)
 	_slam_marks.append(disc)
 	var tw := create_tween()
 	tw.tween_property(disc, "scale", Vector3(LEAP_RADIUS, 1.0, LEAP_RADIUS), LEAP_WARN) \
@@ -1480,6 +1736,8 @@ func _skill_leapslam(pc: Vector3) -> void:
 		_free_marks()
 		return
 	Vfx.big_burst(self, center, Color(1.0, 0.42, 0.22), 1.6)
+	_spawn_rune_burst(center + Vector3.UP * 0.12, Color(1.0, 0.28, 0.06),
+		LEAP_RADIUS * 1.3, 10)
 	Vfx.shake(1.6, 0.55)
 	_hit_area(center, LEAP_RADIUS, _dmg(LEAP_DAMAGE), LEAP_KNOCK, "leapslam")
 	Sfx.play("ui_close", -1.0)
@@ -1493,6 +1751,8 @@ func _skill_leapslam(pc: Vector3) -> void:
 func _skill_beam(pc: Vector3) -> void:
 	_play_once("Normal_Reload", 0.15)
 	Sfx.play("ui_open", -6.0)
+	_spawn_rune_burst(global_position + Vector3.UP * (BEAM_TOP * 0.40),
+		Color(1.0, 0.15, 0.045), 4.8, 8, true)
 	var dir := pc - global_position
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length() > 1.0 else facing()
@@ -1502,31 +1762,35 @@ func _skill_beam(pc: Vector3) -> void:
 	add_child(pivot)
 	pivot.global_position = global_position
 	pivot.rotation.y = atan2(dir.x, dir.z)
-	var blade := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.6, BEAM_TOP, BEAM_LEN)
-	blade.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.0, 0.18, 0.10, 0.0)
-	blade.material_override = mat
-	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blade.position = Vector3(0.0, BEAM_TOP * 0.5, BEAM_LEN * 0.5)
-	pivot.add_child(blade)
-	# 蓄力：细红线越来越亮
+	var beam_core := _make_beam_tube(pivot, BEAM_LEN, 0.10,
+		Color(1.0, 0.72, 0.32), 0.0, BEAM_TOP * 0.50)
+	var beam_edge := _make_beam_tube(pivot, BEAM_LEN, 0.28,
+		Color(0.92, 0.025, 0.012), 0.0, BEAM_TOP * 0.50)
+	var pillars: Array[MeshInstance3D] = []
+	for distance in [12.0, 24.0, 36.0, 48.0, 60.0, 72.0, 84.0]:
+		pillars.append(_make_beam_pillar(pivot, BEAM_TOP, 0.10,
+			Color(1.0, 0.22, 0.055), 0.0, distance))
+	var beam_materials: Array[StandardMaterial3D] = [
+		beam_core.material_override as StandardMaterial3D,
+		beam_edge.material_override as StandardMaterial3D,
+	]
+	for pillar in pillars:
+		beam_materials.append(pillar.material_override as StandardMaterial3D)
+	# Charging lines tighten into the center before the shot releases.
 	var tw := create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.28, BEAM_WARN)
+	for material in beam_materials:
+		tw.parallel().tween_property(material, "albedo_color:a", 0.08, BEAM_WARN)
 	await tw.finished
 	if _dead or not is_instance_valid(self):
 		if is_instance_valid(pivot):
 			pivot.queue_free()
 		return
-	# 开火：炮身加粗，判定一次
-	bm.size = Vector3(BEAM_HALF_WIDTH * 2.0, BEAM_TOP, BEAM_LEN)
+	# Fire the full beam once; keep its visual core narrow enough to read as a laser.
 	var tw2 := create_tween()
-	tw2.tween_property(mat, "albedo_color:a", 0.60, 0.07)
+	tw2.tween_property(beam_core.material_override, "albedo_color:a", 0.95, 0.07)
+	tw2.parallel().tween_property(beam_edge.material_override, "albedo_color:a", 0.14, 0.07)
+	for pillar in pillars:
+		tw2.parallel().tween_property(pillar.material_override, "albedo_color:a", 0.64, 0.07)
 	await get_tree().create_timer(0.3).timeout
 	_beam_hit(dir)
 	Vfx.flash(Color(1.0, 0.5, 0.35), 0.30, 0.28)
@@ -1535,7 +1799,8 @@ func _skill_beam(pc: Vector3) -> void:
 	await get_tree().create_timer(0.25).timeout
 	if is_instance_valid(pivot):
 		var tw3 := create_tween()
-		tw3.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+		for material in beam_materials:
+			tw3.parallel().tween_property(material, "albedo_color:a", 0.0, 0.35)
 		tw3.tween_callback(pivot.queue_free)
 
 
@@ -1572,6 +1837,8 @@ func _skill_summon(pc: Vector3) -> void:
 		var off := Vector3(cos(ang), 0.0, sin(ang)) * 5.0
 		var tgt := pc + Vector3(cos(ang * 2.0), 0.0, sin(ang * 2.0)) * 3.0
 		_spawn_ghost(global_position + off, tgt, "summon")
+		_spawn_rune_burst(global_position + off + Vector3.UP * 0.12,
+			Color(0.80, 0.06, 0.25), 3.0, 6)
 		await get_tree().create_timer(0.1).timeout
 
 
@@ -1585,6 +1852,8 @@ func _skill_summon(pc: Vector3) -> void:
 func _skill_rapid(pc: Vector3) -> void:
 	_play_once("Stand_Attack_Ing", 0.08)
 	Sfx.play("fire", -12.0)
+	_spawn_rune_burst(global_position + Vector3.UP * height * 0.52,
+		Color(1.0, 0.42, 0.06), 2.8, 5, true)
 	var n := RAPID_SHOTS + (10 if _phase >= 2 else 0)
 	for i in n:
 		if _dead or not is_instance_valid(self):
@@ -1643,6 +1912,8 @@ func _skill_pigs() -> void:
 		if pig.has_method("setup"):
 			pig.call("setup", who)
 		_pigs.append(pig)
+		_spawn_rune_burst(Vector3(at.x, at.y - height * 0.7 + 0.12, at.z),
+			Color(0.74, 0.22, 1.0), 4.4, 8)
 		Vfx.ring(self, Vector3(at.x, at.y - height * 0.7 + 0.1, at.z),
 			Color(0.85, 0.35, 1.0, 0.9), 8.0, 0.6)
 		Vfx.burst(self, at, Color(0.85, 0.3, 1.0), 30, 1.6, 14.0, 0.5, -2.0)
@@ -1675,14 +1946,20 @@ func _spawn_orb(target: Vector3, kind: String, side := Vector3.ZERO,
 		sm.rings = 8
 		return sm)
 
-	orb.scale = Vector3.ONE * size_scale
-	orb.material_override = Vfx.shared_material(&"horror/orb", func() -> StandardMaterial3D:
+	var orb_color := Color(1.0, 0.17, 0.055)
+	match kind:
+		"homing": orb_color = Color(0.92, 0.10, 0.34)
+		"kneel": orb_color = Color(1.0, 0.58, 0.16)
+		"rapid": orb_color = Color(1.0, 0.30, 0.055)
+	var mat_key := StringName("horror/orb/" + kind)
+	orb.scale = Vector3.ONE * size_scale * (0.76 if kind != "rapid" else 0.50)
+	orb.material_override = Vfx.shared_material(mat_key, func() -> StandardMaterial3D:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(1.0, 0.22, 0.12, 0.95)
+		mat.albedo_color = Color(orb_color.r, orb_color.g, orb_color.b, 0.96)
 		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.16, 0.08)
-		mat.emission_energy_multiplier = 2.4
+		mat.emission = orb_color
+		mat.emission_energy_multiplier = 3.2
 		return mat)
 
 	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1694,6 +1971,71 @@ func _spawn_orb(target: Vector3, kind: String, side := Vector3.ZERO,
 	orb.global_position = from
 	var dir := target - from
 	dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.FORWARD
+	orb.look_at(orb.global_position + dir, Vector3.UP)
+
+	var trail := MeshInstance3D.new()
+	trail.name = "OrbWake"
+	var trail_mesh := CylinderMesh.new()
+	trail_mesh.top_radius = 0.025
+	trail_mesh.bottom_radius = 0.30
+	trail_mesh.height = 3.4
+	trail_mesh.radial_segments = 8
+	trail.mesh = trail_mesh
+	var trail_mat := StandardMaterial3D.new()
+	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	trail_mat.albedo_color = Color(orb_color.r, orb_color.g, orb_color.b, 0.40)
+	trail_mat.emission_enabled = true
+	trail_mat.emission = orb_color * 0.7
+	trail.material_override = trail_mat
+	trail.rotation.x = PI * 0.5
+	trail.position = Vector3(0.0, 0.0, 1.6)
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.add_child(trail)
+	if kind != "rapid":
+		var halo := MeshInstance3D.new()
+		halo.name = "OrbHalo"
+		var halo_mesh := TorusMesh.new()
+		halo_mesh.inner_radius = 0.72
+		halo_mesh.outer_radius = 0.77
+		halo_mesh.rings = 24
+		halo_mesh.ring_segments = 5
+		halo.mesh = halo_mesh
+		var halo_mat := StandardMaterial3D.new()
+		halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo_mat.albedo_color = Color(orb_color.r, orb_color.g, orb_color.b, 0.68)
+		halo_mat.emission_enabled = true
+		halo_mat.emission = orb_color
+		halo_mat.emission_energy_multiplier = 1.5
+		halo.material_override = halo_mat
+		halo.rotation = Vector3(0.65, 0.0, 0.4)
+		halo.scale = Vector3.ONE * 1.15
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb.add_child(halo)
+		var cross_halo := MeshInstance3D.new()
+		cross_halo.name = "OrbCrossHalo"
+		var cross_mesh := TorusMesh.new()
+		cross_mesh.inner_radius = 0.92
+		cross_mesh.outer_radius = 0.97
+		cross_mesh.rings = 24
+		cross_mesh.ring_segments = 5
+		cross_halo.mesh = cross_mesh
+		var cross_mat := StandardMaterial3D.new()
+		cross_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cross_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cross_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		cross_mat.albedo_color = Color(1.0, 0.72, 0.42, 0.42)
+		cross_mat.emission_enabled = true
+		cross_mat.emission = Color(1.0, 0.58, 0.28)
+		cross_mat.emission_energy_multiplier = 1.1
+		cross_halo.material_override = cross_mat
+		cross_halo.rotation = Vector3(-0.75, 0.45, 1.15)
+		cross_halo.scale = Vector3.ONE * 0.96
+		cross_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb.add_child(cross_halo)
 	_orbs.append({
 		"node": orb, "dir": dir, "t": 0.0, "kind": kind,
 		"homing": kind == "homing",
@@ -1738,6 +2080,7 @@ func _tick_orbs(delta: float) -> void:
 		var prev := node.global_position
 		var next := prev + dir * speed * delta
 		node.global_position = next
+		node.look_at(next + dir, Vector3.UP)
 		if p != null and p.has_method("take_damage"):
 			var chest := p.global_position + Vector3.UP * 0.9
 			var closest := Geometry3D.get_closest_point_to_segment(chest, prev, next)
@@ -1777,7 +2120,7 @@ func _hit_area(center: Vector3, radius: float, dmg: float, knock: float,
 		print("[YuukaHorror] %s 命中（%.1f m / %.1f m）" % [kind, d, radius])
 
 
-func _make_disc(center: Vector3, radius: float, col: Color) -> MeshInstance3D:
+func _make_disc(center: Vector3, radius: float, col: Color, style := 0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	# PlaneMesh 默认躺在 XZ 平面，UV 正好是 0~1 的方块 → 着色器里裁成圆
 	var mesh := PlaneMesh.new()
@@ -1788,6 +2131,7 @@ func _make_disc(center: Vector3, radius: float, col: Color) -> MeshInstance3D:
 	mat.set_shader_parameter("color", col)
 	mat.set_shader_parameter("alpha", DISC_ALPHA)
 	mat.set_shader_parameter("pulse", 0.0)
+	mat.set_shader_parameter("style", style)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3(radius, 1.0, radius)
@@ -1954,6 +2298,8 @@ func _start_phase2() -> void:
 		return
 	_phase2_live = true
 	_phase = 2
+	if _aura_particles != null and is_instance_valid(_aura_particles):
+		_aura_particles.amount = 96
 	health = max_health * REVIVE_TO
 	health_changed.emit(health, max_health)
 	_t_skill = 0.8          # 回血一结束就出招，不留空档
@@ -2350,6 +2696,10 @@ func _skill_clones() -> void:
 	var host := get_parent() if get_parent() != null else get_tree().root
 	var center := p.global_position
 	var spawned := 0
+	_spawn_rune_burst(center + Vector3.UP * 0.12, Color(0.84, 0.035, 0.10),
+		CLONE_RING * 1.3, 20)
+	# 一次召唤只闪一次，避免 10 只分身的加色粒子叠成白紫色光墙。
+	Vfx.flash(Color(0.75, 0.04, 0.10), 0.10, 0.16)
 	for i in CLONE_COUNT:
 		if _dead or not is_instance_valid(self) or generation != _clone_generation:
 			return
@@ -2366,9 +2716,10 @@ func _skill_clones() -> void:
 			clone.call("setup", p)
 		_clones.append(clone)
 		spawned += 1
-		Vfx.ring(self, at + Vector3.UP * 0.05, Color(1.0, 0.2, 0.3, 0.9), 7.0, 0.55)
-		Vfx.burst(self, at + Vector3.UP * 1.45, Color(1.0, 0.18, 0.25), 26, 1.4,
-			12.0, 0.5, -3.0)
+		_spawn_rune_burst(at + Vector3.UP * 0.12, Color(0.92, 0.035, 0.09), 3.0, 6)
+		Vfx.ring(self, at + Vector3.UP * 0.05, Color(1.0, 0.08, 0.14, 0.62), 5.5, 0.42)
+		Vfx.burst(self, at + Vector3.UP * 1.2, Color(0.92, 0.06, 0.12), 14, 0.72,
+			8.0, 0.35, -1.0)
 		# Spread ten model/skeleton instantiations across rendered frames.
 		# Physics frames can catch up within a single render frame after a stall.
 		if i + 1 < CLONE_COUNT:
@@ -2553,8 +2904,6 @@ func _debug_cast_inner(kind: String, p: Node3D) -> void:
 			await _skill_rapid(pc)
 		"pigs":
 			await _skill_pigs()
-		"clones":
-			await _skill_clones()
 		_:
 			await _skill_shockwave()
 

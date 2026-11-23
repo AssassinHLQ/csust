@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_test_error_maths(failures)
 	_test_selection(pack, failures)
 	_test_budget_governor(pack, failures)
+	_test_splat_budget(pack, failures)
 	_test_extreme_budget(pack, failures)
 	_test_stable_sort(failures)
 	_test_retry_cache(pack, failures)
@@ -263,6 +264,30 @@ func _test_budget_governor(pack: GaussianStreamPack, failures: PackedStringArray
 		failures.append("a zero budget should select nothing")
 
 
+func _test_splat_budget(pack: GaussianStreamPack, failures: PackedStringArray) -> void:
+	var projection := Projection.create_perspective(60.0, 1.0, 0.1, 200.0)
+	var focal := Lod.focal_pixels_from_projection(projection, 1080.0)
+	var camera := Vector3(0, 0, HALF * 1.2)
+	var view := Projection(Transform3D(Basis.looking_at(Vector3(0, 0, -1)), camera).affine_inverse())
+	var vp := projection * view
+	var expected := _reference_selection(pack, camera, vp, focal, 0.01, 512, 64)
+	var actual := Lod.select(pack, camera, vp, focal, 0.01, 512, 64)
+	var selected_splats := 0
+	for node in actual:
+		selected_splats += pack.splat_count[node]
+	if actual != expected.nodes or not is_equal_approx(Lod.last_threshold, expected.threshold):
+		failures.append("point budget changed the reference frontier or effective SSE")
+	if selected_splats > 64 or Lod.last_selected_splats != selected_splats \
+			or Lod.last_splat_budget_overflow != 0:
+		failures.append("point budget returned %d points for a 64-point limit" % selected_splats)
+
+	var impossible := Lod.select(pack, camera, vp, focal, 0.01, 512, 1)
+	if impossible != [pack.root]:
+		failures.append("an indivisible fallback node was dropped for an impossible point budget")
+	if Lod.last_splat_budget_overflow != maxi(0, pack.splat_count[pack.root] - 1):
+		failures.append("point budget did not report indivisible fallback overflow")
+
+
 ## The final retry must actually traverse with INF, even when the finite ladder
 ## cannot coarsen a camera inside a node with very large geometric error.
 func _test_extreme_budget(pack: GaussianStreamPack, failures: PackedStringArray) -> void:
@@ -336,12 +361,13 @@ func _test_retry_cache(pack: GaussianStreamPack, failures: PackedStringArray) ->
 
 
 func _reference_selection(pack: GaussianStreamPack, eye: Vector3, vp: Projection,
-		focal: float, sse: float, budget: int) -> Dictionary:
+		focal: float, sse: float, budget: int, max_splats: int = 0) -> Dictionary:
 	var planes := Lod.extract_frustum_planes(vp)
 	var threshold := maxf(sse, 0.001)
 	var wanted: Array[int] = []
 	for attempt in range(Lod.MAX_ATTEMPTS + 1):
 		wanted.clear()
+		var selected_splats := 0
 		var stack: Array[int] = [pack.root]
 		while not stack.is_empty():
 			var node: int = stack.pop_back()
@@ -351,12 +377,13 @@ func _reference_selection(pack: GaussianStreamPack, eye: Vector3, vp: Projection
 			var error := Lod.screen_space_error(pack.geometric_error[node], Lod.distance_to_aabb(eye, box), focal)
 			if error <= threshold or pack.is_leaf(node):
 				wanted.append(node)
+				selected_splats += maxi(0, int(pack.splat_count[node]))
 			else:
 				for slot in range(7, -1, -1):
 					var child := pack.children[node * 8 + slot]
 					if child >= 0:
 						stack.append(child)
-		if wanted.size() <= budget:
+		if wanted.size() <= budget and (max_splats <= 0 or selected_splats <= max_splats):
 			break
 		threshold = INF if attempt == Lod.MAX_ATTEMPTS - 1 else threshold * Lod.THRESHOLD_GROWTH
 	var distances := PackedFloat32Array()

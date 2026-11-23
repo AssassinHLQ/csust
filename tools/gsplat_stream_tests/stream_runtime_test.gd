@@ -10,6 +10,7 @@ const Fixture := preload("res://tools/gsplat_stream_tests/stream_pack_fixture.gd
 const Lod := preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd")
 const PackScript := preload("res://addons/gdgs/runtime/stream/gaussian_stream_pack.gd")
 const RuntimeScript := preload("res://addons/gdgs/runtime/stream/gaussian_stream_runtime.gd")
+const InstanceRuntimeScript := preload("res://addons/gdgs/runtime/stream/gaussian_stream_instance_runtime.gd")
 const InstanceGroupScript := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_instance_group.gd")
 const CampusStreamScript := preload("res://scripts/campus_stream.gd")
 
@@ -96,7 +97,10 @@ func _initialize() -> void:
 	# centre/half-size word the projection shader decodes positions against.
 	_test_quantized_layout()
 	_test_selection_cache()
+	_test_splat_budget_policy()
+	_test_splat_budget_instances()
 	_test_upload_byte_budget()
+	_test_load_queue_cursor()
 	_test_fallback_retirement()
 	_test_full_detail_residency()
 
@@ -429,6 +433,67 @@ func _test_selection_cache() -> void:
 	runtime.shutdown()
 
 
+func _test_splat_budget_policy() -> void:
+	var runtime := RuntimeScript.new()
+	runtime.configure(_pack, 64)
+	runtime.max_sse = 0.01
+	runtime.select_interval = 60.0
+	runtime.max_loads_per_frame = 0
+	var camera := Vector3(0, 0, HALF * 0.5)
+	var projection := Projection.create_perspective(60.0, 1.0, 0.1, 200.0)
+	var view := Projection(Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), camera).affine_inverse())
+	var view_projection := projection * view
+	runtime.budget_splats = 64
+	runtime.update(camera, view_projection, 540.0, 0.016)
+	if runtime.wanted_splat_count > 64 or runtime.splat_budget_overflow != 0:
+		_failures.append("runtime did not apply its selected-point budget")
+	var before := runtime.selections
+	runtime.budget_splats = 1
+	runtime.update(camera, view_projection, 540.0, 0.0)
+	if runtime.selections != before + 1 or runtime.wanted_splat_count != NODE_CAP \
+			or runtime.splat_budget_overflow != NODE_CAP - 1:
+		_failures.append("point-budget policy change did not reselect and report fallback overflow")
+	runtime.shutdown()
+
+
+func _test_splat_budget_instances() -> void:
+	var prefix := "user://stream_runtime_test/instance_budget"
+	var manifest := Fixture.build(prefix, 0, NODE_CAP, HALF)
+	var pack: GaussianStreamPack = PackScript.new()
+	if manifest.is_empty() or pack.load_from(manifest) != OK:
+		_failures.append("instance point-budget fixture failed to load")
+		return
+	var runtime := InstanceRuntimeScript.new()
+	var group := InstanceGroupScript.new()
+	group.budget_splats = NODE_CAP * 2
+	group.max_upload_mb_per_frame = 24
+	if group.budget_splats != NODE_CAP * 2:
+		_failures.append("instance group point-budget export is unavailable")
+	if group.max_upload_mb_per_frame != 24:
+		_failures.append("instance group upload-budget export is unavailable")
+	group.free()
+	runtime.configure(pack, 8)
+	runtime.max_sse = 0.01
+	runtime.select_interval = 0.0
+	runtime.max_loads_per_frame = 0
+	var transforms: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+	runtime.set_instances(transforms)
+	var camera := Vector3(0, 0, HALF * 0.5)
+	var projection := Projection.create_perspective(60.0, 1.0, 0.1, 200.0)
+	var view := Projection(Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), camera).affine_inverse())
+	runtime.budget_splats = NODE_CAP * 2
+	runtime.update(camera, projection * view, 540.0, 0.016)
+	if runtime.wanted_splat_count != NODE_CAP * 2 or runtime.splat_budget_overflow != 0:
+		_failures.append("instance group did not count repeated root payloads")
+	runtime.budget_splats = NODE_CAP
+	runtime.update(camera, projection * view, 540.0, 0.016)
+	if runtime.wanted_splat_count != NODE_CAP * 2 or runtime.splat_budget_overflow != NODE_CAP:
+		_failures.append("instance group did not report indivisible point-budget overflow")
+	runtime.shutdown()
+	DirAccess.remove_absolute(manifest)
+	DirAccess.remove_absolute(prefix + ".nodes.bin")
+
+
 ## Spread completed payloads over ticks and allow one oversized node to progress.
 func _test_upload_byte_budget() -> void:
 	var group := InstanceGroupScript.new()
@@ -464,7 +529,8 @@ func _test_upload_byte_budget() -> void:
 	scheduling.max_upload_bytes_per_frame = min_payload_bytes
 	scheduling._load_queue.assign(nodes)
 	scheduling._start_loads()
-	if scheduling.inflight_count() != 1 or scheduling._load_queue.size() != 2:
+	if scheduling.inflight_count() != 1 or scheduling._load_queue_head != 1 \
+			or scheduling._load_queue.size() != 3:
 		_failures.append("upload byte budget did not defer excess disk reads")
 	scheduling.shutdown()
 
@@ -496,6 +562,20 @@ func _test_upload_byte_budget() -> void:
 		_failures.append("upload-budget queue did not drain: slots=%d inflight=%d queued=%d"
 			% [runtime.active_slots(), runtime.inflight_count(), runtime._completed.size()])
 	runtime.shutdown()
+
+
+func _test_load_queue_cursor() -> void:
+	var runtime := RuntimeScript.new()
+	runtime.configure(_pack, 4)
+	runtime._load_queue.assign([1, 2, 3])
+	runtime._load_queue_head = 1
+	runtime._node_slot[2] = 0
+	runtime._inflight[3] = true
+	runtime._start_loads()
+	if not runtime._load_queue.is_empty() or runtime._load_queue_head != 0:
+		_failures.append("consumed load queue did not clear after advancing its cursor")
+	runtime.shutdown()
+
 
 ## Caching a stationary camera must still retire the coarse parent after the
 ## selected children finish streaming, then stop selecting once converged.

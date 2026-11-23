@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8b2pvy1005as"
-path="res://.godot/imported/esports_room_JS004.jpg-83402070b64ec12700e0f2375cba6b39.ctex"
+path.s3tc="res://.godot/imported/esports_room_JS004.jpg-83402070b64ec12700e0f2375cba6b39.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "08afde00d2608fde990cd01ecb3e903c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/esports_room/esports_room_JS004.jpg"
-dest_files=["res://.godot/imported/esports_room_JS004.jpg-83402070b64ec12700e0f2375cba6b39.ctex"]
+dest_files=["res://.godot/imported/esports_room_JS004.jpg-83402070b64ec12700e0f2375cba6b39.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

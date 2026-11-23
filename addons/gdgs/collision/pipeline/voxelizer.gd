@@ -126,7 +126,7 @@ static func voxelize(
 	}
 
 
-static func cleanup(grid: RefCounted, control: RefCounted = null) -> Dictionary:
+static func cleanup(grid: RefCounted, control: RefCounted = null, min_component_voxels: int = 0) -> Dictionary:
 	var original: Dictionary = grid.get_blocks_snapshot()
 	var cleaned: Dictionary = {}
 	var removed := 0
@@ -169,6 +169,8 @@ static func cleanup(grid: RefCounted, control: RefCounted = null) -> Dictionary:
 		if cleaned_mask != 0:
 			cleaned[block_index] = cleaned_mask
 	grid.replace_blocks(cleaned)
+	if min_component_voxels > 1:
+		removed += remove_small_components(grid, min_component_voxels, control)
 	return {
 		"ok": true,
 		"error": "",
@@ -176,3 +178,53 @@ static func cleanup(grid: RefCounted, control: RefCounted = null) -> Dictionary:
 		"mesh": null,
 		"stats": {"removed_voxels": removed, "filled_voxels": filled},
 	}
+
+
+## Optional denoising before scene fill, which otherwise turns floaters into pillars.
+## The default is zero so existing editor jobs keep their original behavior.
+static func remove_small_components(grid: RefCounted, minimum: int, control: RefCounted = null) -> int:
+	var field := PackedByteArray()
+	field.resize(grid.nx * grid.ny * grid.nz)
+	var occupied := PackedInt32Array()
+	var stride_z: int = grid.nx * grid.ny
+	for key in grid.get_occupied_block_indices():
+		var mask: int = grid.get_block_mask(key)
+		var base: Vector3i = grid.decode_block_index(key) * 4
+		for bit in 64:
+			if mask != -1 and (mask & (1 << bit)) == 0:
+				continue
+			var index: int = base.x + (bit & 3) + (base.y + ((bit >> 2) & 3)) * grid.nx + (base.z + ((bit >> 4) & 3)) * stride_z
+			field[index] = 1
+			occupied.append(index)
+	var removed := 0
+	for start in occupied:
+		if field[start] != 1:
+			continue
+		if COMMON.is_cancelled(control):
+			return removed
+		var queue := PackedInt32Array([start])
+		field[start] = 2
+		var head := 0
+		while head < queue.size():
+			var index := queue[head]
+			head += 1
+			var z: int = index / stride_z
+			var y: int = (index % stride_z) / grid.nx
+			var x: int = index % grid.nx
+			var neighbors := PackedInt32Array()
+			if x > 0: neighbors.append(index - 1)
+			if x + 1 < grid.nx: neighbors.append(index + 1)
+			if y > 0: neighbors.append(index - grid.nx)
+			if y + 1 < grid.ny: neighbors.append(index + grid.nx)
+			if z > 0: neighbors.append(index - stride_z)
+			if z + 1 < grid.nz: neighbors.append(index + stride_z)
+			for neighbor in neighbors:
+				if field[neighbor] == 1:
+					field[neighbor] = 2
+					queue.append(neighbor)
+		if queue.size() >= minimum:
+			continue
+		removed += queue.size()
+		for index in queue:
+			grid.set_voxel_solid(index % grid.nx, (index % stride_z) / grid.nx, index / stride_z, false)
+	return removed

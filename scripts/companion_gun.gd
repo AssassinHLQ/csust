@@ -366,6 +366,8 @@ func _pick_skill_target(max_dist: float) -> Node3D:
 			continue
 		if not t.is_in_group("bosses"):
 			continue
+		if t.is_in_group("flying_pig_yuuka"):
+			continue
 		var offset := t.global_position - eye
 		if Vector2(offset.x, offset.z).length_squared() > max_dist * max_dist:
 			continue

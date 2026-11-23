@@ -50,10 +50,6 @@ shared uint shared_t;
 const float INVALID_DEPTH = 1e20;
 
 void main() {
-    if (gl_LocalInvocationIndex == 0) {
-        shared_t = ~0u; // Initialize shared alpha to MAX_UINT
-    }
-    barrier();
 	const ivec2 dims = imageSize(rasterized_image);
 	const uvec2 grid_size = (dims + TILE_SIZE - 1) / TILE_SIZE;
     
@@ -66,6 +62,18 @@ void main() {
 
     const uvec2 bounds = bounds_buffer[tile_id];
     const uint num_splats = uint(max(0, int(bounds.y - bounds.x)));
+    if (num_splats == 0u) {
+        if (pixel_in_bounds) {
+            imageStore(rasterized_image, ivec2(pixel), vec4(0.0));
+            imageStore(rasterized_depth, ivec2(pixel), vec4(INVALID_DEPTH, 0.0, 0.0, 0.0));
+        }
+        return;
+    }
+
+    if (gl_LocalInvocationIndex == 0) {
+        shared_t = ~0u; // Initialize shared alpha to MAX_UINT
+    }
+    barrier();
     const uint num_iterations = uint(ceil(float(num_splats) / float(WORKGROUP_SIZE)));
 
     vec3 blended_color = vec3(0.0); //imageLoad(rasterized_image, ivec2(image_pos)).rgb;

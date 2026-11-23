@@ -76,7 +76,7 @@ func _run() -> void:
 	var stream: AudioStream = player.stream if player != null else null
 	_check(stream != null and stream.get_length() > 1.0,
 		"配音流有效（%.2f s）" % (stream.get_length() if stream != null else 0.0))
-	_check(_voice_files_ok(), "每个角色的每一句都有配音文件（34 个）")
+	_check(_voice_files_ok(), "每个角色当前台词都有对应配音文件")
 
 	# ── 1c. 两版素材轮换（用户 2026-11-13：「现在要两个 arona」）──
 	_check(term.companion_clips() == 2, "ARONA 挂了两版素材（%d）" % term.companion_clips())

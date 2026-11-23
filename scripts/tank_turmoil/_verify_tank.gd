@@ -81,7 +81,7 @@ func _run() -> void:
 	var ex_skill: AudioStream = _tank.get("SOUND_MOMOI_EX_SKILL")
 	_check(ex_skill != null and ex_skill.get_length() > 0.0, "桃井强化语音已加载")
 	var victory: AudioStream = _tank.get("SOUND_ALICE_VICTORY")
-	_check(victory != null and absf(victory.get_length() - 1.25) < 0.05, "爱丽丝获胜语音已加载，时长约 1.25 秒")
+	_check(victory != null and absf(victory.get_length() - 1.16) < 0.01, "爱丽丝获胜语音已加载，时长约 1.16 秒")
 
 	# ── ② 没有音乐播放器、没有歌单 ──
 	_check(_tank.get("music_player") == null, "没有自己的 AudioStreamPlayer（音乐交给电竞房）")
@@ -128,8 +128,11 @@ func _run() -> void:
 	for i in range(1, tanks.size()):
 		squads_seen[int(tanks[i].get("squad", -1))] = true
 	_check(squads_seen.size() == 2, "四台确实分布在两组（%s）" % str(squads_seen.keys()))
-	_check(float(_tank.call("ai_skill", 3)) < float(_tank.call("ai_skill", 1)), "桃井 AI 难度降低")
-	_check(float(_tank.call("ai_skill", 4)) < float(_tank.call("ai_skill", 1)), "凯伊 AI 难度降低")
+	_check(is_equal_approx(float(_tank.call("ai_skill", 1)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_skill", 2)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_skill", 3)), 0.62)
+		and is_equal_approx(float(_tank.call("ai_skill", 4)), 0.70),
+		"角色基础技能系数恢复：小桃 0.62、凯伊 0.70，其余 1.0")
 	_tank.call("tank_was_hit", 0)
 	_check(not bool(_tank.get("round_over")), "爱丽丝出局后继续观战")
 	_check(int(_tank.call("homing_target", 1, tanks[2]["pos"])) == 2, "AI 能追踪其他存活角色")
@@ -189,8 +192,18 @@ func _run() -> void:
 	_check(bool(_tank.call("_kei_protects_alice", 4, 0)), "凯伊保护爱丽丝")
 	_check(not bool(_tank.call("_kei_protects_alice", 0, 4)), "爱丽丝仍可攻击凯伊")
 	_check(int(_tank.call("homing_target", 4, battle[0].pos)) != 0, "凯伊不会以爱丽丝为目标")
-	_check(float(_tank.call("ai_skill", 3)) < float(_tank.call("ai_skill", 4)), "桃井反应弱于凯伊")
-	_check(is_equal_approx(float(_tank.call("ai_laser_skill", 2)), 0.72) and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 0.82), "凯伊激光命中判定提速但仍保留射偏")
+	_check(is_equal_approx(float(_tank.call("ai_skill", 3)), 0.62)
+		and is_equal_approx(float(_tank.call("ai_skill", 4)), 0.70), "桃井与凯伊保留角色技能系数")
+	_check(is_equal_approx(float(_tank.call("ai_movement_scale", 1)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_movement_scale", 2)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_movement_scale", 3)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_movement_scale", 4)), 1.0),
+		"普通局四台 AI 线速度倍率均为 1 倍")
+	_check(is_equal_approx(float(_tank.call("ai_laser_skill", 2)), 0.72) and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 1.0), "凯伊激光瞄准精度提升到 100%（仍保留慢转向）")
+	battle[4].kei_rage = true
+	_check(is_equal_approx(float(_tank.call("ai_skill", 4)), 0.90)
+		and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 1.1), "凯伊无限火力战斗系数为 1.1，基础移动与反应保持不变")
+	battle[4].kei_rage = false
 	battle[1].pos = Vector2(400, 400)
 	battle[1].angle = PI / 2.0
 	battle[1].weapon = "laser"
@@ -329,6 +342,40 @@ func _run() -> void:
 	_check(str(battle[1].weapon) == "laser" and (_tank.get("pickups") as Array).size() == pickups_before_laser_overlap + 1, "小绿持激光时不会覆盖武器或捡走其他道具")
 	_tank.call("new_round")
 	battle = _tank.get("tanks")
+	_tank.get("walls").clear()
+	_tank.call("build_prediction_mask")
+	battle[4].pos = Vector2(400, 400)
+	battle[4].weapon = "normal"
+	battle[4].cooldown = 10.0
+	battle[1].pos = Vector2(500, 400)
+	for i in [2, 3]: battle[i].pos = Vector2(900, 600)
+	_tank.get("pickups").append({"pos": Vector2(420, 400), "kind": "shotgun"})
+	_tank.get("pickups").append({"pos": Vector2(400, 600), "kind": "laser"})
+	_tank.call("update_ai", 4, 1.0 / 60.0)
+	_check(battle[4].path_goal == _tank.call("point_cell", Vector2(400, 600)), "凯伊与小绿一样优先寻找激光道具")
+	battle[4].pos = Vector2(400, 600)
+	_tank.set("pickup_timer", 100.0)
+	_tank.call("update_pickups", 0.0)
+	_check(str(battle[4].weapon) == "laser", "凯伊到达后成功拾取激光")
+	var kei_pickups_before_overlap := (_tank.get("pickups") as Array).size()
+	_tank.get("pickups").append({"pos": Vector2(400, 600), "kind": "shotgun"})
+	_tank.call("update_pickups", 0.0)
+	_check(str(battle[4].weapon) == "laser" and (_tank.get("pickups") as Array).size() == kei_pickups_before_overlap + 1, "凯伊持激光时与小绿一样保留武器")
+	_tank.call("new_round")
+	battle = _tank.get("tanks")
+	_tank.get("walls").clear()
+	_tank.get("walls").append(Rect2(480, 220, 6, 220))
+	_tank.call("build_prediction_mask")
+	for i in [0, 1, 3]: battle[i].alive = false
+	battle[2].pos = Vector2(650, 350)
+	battle[4].pos = Vector2(350, 350)
+	battle[4].weapon = "laser"
+	battle[4].cooldown = 0.0
+	_tank.set("ai_danger_budget", 0)
+	_tank.call("update_ai", 4, 1.0 / 60.0)
+	_check(int(battle[4].laser_search_next_degree) > 0 or not bool(battle[2].alive), "凯伊持激光时与小绿一样扫描折射路径")
+	_tank.call("new_round")
+	battle = _tank.get("tanks")
 	battle[1].pos = Vector2(400, 400)
 	battle[1].angle = 0.0
 	battle[1].cooldown = 0.0
@@ -452,17 +499,17 @@ func _run() -> void:
 	battle[1].burst_timer = 0.0
 	_tank.get("bullets").clear()
 	for i in 5: _tank.call("update_weapon_bursts", 0.1)
-	_check((_tank.get("bullets") as Array).size() == 5 and int(_tank.call("normal_bullet_count", 1)) == 5 and bool(_tank.get("bullets")[0].get("persist_until_bounces", false)), "小绿普通五连发计入上限并持续到反弹次数耗尽")
+	_check((_tank.get("bullets") as Array).size() == 5 and int(_tank.call("normal_bullet_count", 1)) == 5 and not (_tank.get("bullets")[0] as Dictionary).has("life"), "小绿普通五连发计入上限并按反弹次数保留")
 	var persistent_bullet: Dictionary = _tank.get("bullets")[0]
 	persistent_bullet.pos = Vector2(500, 700)
 	persistent_bullet.vel = Vector2.ZERO
 	_tank.get("bullets").clear()
 	_tank.get("bullets").append(persistent_bullet)
 	_tank.call("update_bullets", 2.5)
-	_check((_tank.get("bullets") as Array).size() == 1, "小绿普通五连发超过 2.4 秒仍存在")
-	_tank.get("bullets")[0].bounces = 10
+	_check((_tank.get("bullets") as Array).size() == 1, "小绿普通五连发不再按时间消失")
+	_tank.get("bullets")[0].bounces = 8
 	_tank.call("update_bullets", 0.0)
-	_check((_tank.get("bullets") as Array).is_empty(), "小绿普通五连发达到 10 次反弹后消失")
+	_check((_tank.get("bullets") as Array).is_empty(), "小绿普通五连发达到 8 次反弹后消失")
 	_tank.get("bullets").clear()
 	battle[1].burst_remaining = 5
 	battle[1].burst_timer = 0.0
@@ -537,8 +584,10 @@ func _run() -> void:
 	battle[4].cooldown = 0.0
 	_tank.call("fire", 4)
 	_check((_tank.get("bullets") as Array).size() == 25, "无限火力突破个人普通子弹上限")
-	_check(is_equal_approx(float(battle[4].cooldown), 0.12), "无限火力开火间隔 0.12 秒")
-	_check(is_equal_approx(float((_tank.get("bullets") as Array)[24].life), 2.4), "强化子弹限时消失以控制负载")
+	_check(is_equal_approx(float(battle[4].cooldown), 0.12 / 1.1), "无限火力开火间隔按 1.1 系数缩短")
+	_check(is_equal_approx(float((_tank.get("bullets") as Array)[24].get("life", -1.0)), 2.4)
+		and bool((_tank.get("bullets") as Array)[24].get("skill", false)),
+		"强化技能子弹保留原有 2.4 秒消失逻辑")
 	_tank.get("bullets").clear()
 	battle[4].pos = Vector2(400, 400)
 	battle[4].angle = 0.0
@@ -583,7 +632,7 @@ func _run() -> void:
 	corner.build_prediction_mask()
 	for i in [0, 2, 3]: corner.tanks[i].alive = false
 	corner.tanks[1].pos = corner.cell_center(d)
-	corner.tanks[4].pos = corner.cell_center(a) + Vector2(8, 0)
+	corner.tanks[4].pos = corner.cell_center(a)
 	corner.tanks[4].kei_rage = true
 	corner.tanks[4].ai_timer = 0.0
 	corner.tanks[4].danger_timer = 100.0
@@ -615,6 +664,19 @@ func _run() -> void:
 	probe.fire(1)
 	_check(probe.bullets.is_empty() and float(probe.tanks[1].reposition_timer) > 0.0, "无安全角度时不发射并尝试侧移")
 	probe.free()
+	var laser_probe := AimProbe.new()
+	laser_probe.mode = 1
+	laser_probe.tanks = [laser_probe.tank(Vector2(800, 700), 0.0, Color.WHITE, "对手"),
+		laser_probe.tank(Vector2(400, 400), 0.1, Color.WHITE, "凯伊")]
+	laser_probe.tanks[1].weapon = "laser"
+	laser_probe.tanks[1].ammo = 1
+	laser_probe.tanks[1].kei_rage = true
+	laser_probe.fire(1)
+	_check(str(laser_probe.tanks[1].weapon) == "laser" and int(laser_probe.tanks[1].ammo) == 1
+		and is_equal_approx(float(laser_probe.tanks[1].cooldown), 0.55 / 1.1)
+		and not laser_probe.laser_beams.is_empty(),
+		"无限火力凯伊连续发射激光且按 1.1 系数缩短间隔")
+	laser_probe.free()
 	_tank.call("new_round")
 	var old_cell := float(_tank.get("CELL"))
 	var viewport := _tank.get_viewport() as SubViewport
@@ -657,17 +719,20 @@ func _run() -> void:
 	_tank.set("suppress_space_fire", true)
 	_tank.call("release_all")
 	_check(not bool(_tank.get("suppress_space_fire")), "退出与重新进入时清除残留空格抑制")
-	_tank.set("momoi_losses", 9)
+	_tank.set("momoi_losses", 4)
 	_tank.call("new_round")
 	var loss_round: Array = _tank.get("tanks")
 	for i in [1, 2, 4]: loss_round[i].alive = false
 	_tank.call("tank_was_hit", 3)
 	_check(bool(_tank.get("momoi_cheat_next_round")) and int(_tank.get("momoi_losses")) == 0,
-		"桃井第十次败局会预约强化局")
+		"桃井第五次败局会预约强化局")
 	_tank.call("new_round")
 	var powered_round: Array = _tank.get("tanks")
 	_check(bool(_tank.get("momoi_cheat_active")) and str(powered_round[3].weapon) == "laser"
 		and int(powered_round[3].ammo) == -1, "下一局桃井开场拥有无限弹药激光")
+	_check(is_equal_approx(float(_tank.call("ai_skill", 3)), 1.0)
+		and is_equal_approx(float(_tank.call("ai_movement_scale", 3)), 4.0),
+		"强化局桃井反应与瞄准恢复标准水平，移速提高至 4 倍")
 	var ex_skill_playing := false
 	for child in _tank.get_children():
 		if child is AudioStreamPlayer and child.stream == ex_skill and child.playing:
@@ -697,6 +762,11 @@ func _run() -> void:
 	_tank.call("fire", 3)
 	_check(not bool(powered_round[0].alive) and int(powered_round[3].ammo) == -1,
 		"桃井激光沿用小绿命中逻辑且射击不消耗弹药")
+	var powered_beams: Array = _tank.get("laser_beams")
+	_check(not powered_beams.is_empty(), "强化桃井发射后记录激光束")
+	if not powered_beams.is_empty():
+		_check(is_equal_approx(float(powered_beams.back().get("width_scale", 1.0)), 3.0),
+			"强化桃井激光线宽提高至 3 倍")
 	powered_round[0].alive = true
 	powered_round[3].cooldown = 0.0
 	_tank.call("fire", 3)
@@ -802,7 +872,7 @@ func _check_host() -> void:
 			gm.append(str(m["name"]))
 		_check(gm.has("_build_esports_desk_play"), "game.gd 有 _build_esports_desk_play()")
 		_check(gm.has("_sync_esports_play_visibility"), "game.gd 有显隐同步 _sync_esports_play_visibility()")
-		_check(gm.has("_is_player_in_esports_room"), "game.gd 能检测玩家是否在电竞房以屏蔽性能浮层")
+		_check(gm.has("_is_esports_minigame_playing"), "game.gd 只在电竞小游戏实际游玩时隐藏性能浮层")
 		_check(not gm.has("_build_esports_arcade"), "旧的街机柜入口已经拿掉")
 
 	# ── ③ 新宿主脚本在、接口齐 ──

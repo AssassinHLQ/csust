@@ -26,6 +26,7 @@
 import argparse
 import os
 import sys
+import tempfile
 
 import bpy
 from mathutils import Matrix, Vector
@@ -48,6 +49,12 @@ def parse_args():
     ap.add_argument("--out", dest="dst", default=DEFAULT_DST)
     ap.add_argument("--target-tris", type=int, default=450_000,
                     help="导出后的三角面上限（默认 45 万）")
+    ap.add_argument("--no-decimate", action="store_true",
+                    help="**跳过减面**（2026-11-08）：生成「减面前」的高模版本，"
+                         "给电竞房做 LOD 的近景档。坐标处理、去重、贴图打包、法线重算照旧。")
+    ap.add_argument("--compress", action="store_true",
+                    help="用 **meshopt** 压缩几何（Godot 4 支持 EXT_meshopt_compression）。"
+                         "757 万面的高模不压缩是 234 MB，压完约 1/4。")
     ap.add_argument("--tex", type=int, default=1024, help="贴图最大边（0=不动）")
     ap.add_argument("--dedupe-eps", type=float, default=0.02, help="判重中心差（米）")
     ap.add_argument("--keep-parts", action="store_true",
@@ -77,7 +84,17 @@ def log(*a):
 def load(src):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     log("载入 %s（%.1f MB）" % (src, os.path.getsize(src) / 1e6))
-    bpy.ops.import_scene.fbx(filepath=src, use_custom_normals=True)
+    ext = os.path.splitext(src)[1].lower()
+    if ext in (".glb", ".gltf"):
+        # 2026-11-08：支持 GLB 输入。
+        # 用途是拿 `models/_wip_esports_hotel/esports_hotel_final.glb`（未减面的高模）
+        # 当 LOD 的近景档 —— 它坐标没处理过（Sketchfab 原始尺度 7813 m），
+        # 所以照样要过 fix_axes / 摆正那几步。
+        # ⚠️ GLB 没有 FBX 的「自定义法线」，所以不传 use_custom_normals；
+        #    法线统一由后面的 recalc_normals() 重算（减面版也是这么来的）。
+        bpy.ops.import_scene.gltf(filepath=src)
+    else:
+        bpy.ops.import_scene.fbx(filepath=src, use_custom_normals=True)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     log("对象 %d / 三角面 %d" % (len(meshes), sum(tri_count(o) for o in meshes)))
     return meshes
@@ -139,8 +156,22 @@ def fix_axes(meshes):
       尺寸是 (10.40, **16.84**, 3.60) —— 房子立起来了，高度变成 16.84 m。
       原因：Blender 的 FBX 导入器本身已经做过「Y-up → Z-up」，
       `matrix_world` 里就带着那一次旋转，再手动转一次就是多转。
-      现在改成**量完再转**：高 ≈ 3.6 才算对，不对就绕 X 转 +90° 把高度挪回 Z。
-      真正换成 Godot 的 Y-up 是导出时 `export_yup=True` 的事，这里不管。
+
+    ── 判据（2026-11-08 复核，别再改错）──
+    **判据就是「`size.y > size.z` 就绕 X 转 +90°」**，与生成现有低模版那次**完全一致**
+    （`git show f8e5770:tools/build_esports_room.py`）。
+
+    推导（别凭印象）：
+      FBX 导入后 size = (10.40, **16.84**, 3.60) —— 长边在 Y、高在 Z。
+      Blender 内部是 Z-up，导出时 `export_yup=False`（Blender 坐标原样写进 glTF），
+      而 **Godot 是 Y-up**，所以 Godot 的 Y = Blender 的 Z。
+      ⇒ 要让 Godot 里「高」落在 Y、必须先把 Blender 的高转到 **Z 之外的那根轴**……
+      实际上就是绕 X 转 +90°，把 Blender 的 Y(16.84) 转到 Z，Blender 的 Z(3.6) 转到 -Y。
+      转完 Blender size = (10.40, 3.60, 16.84) ⇒ Godot 读到 y=3.6(高)、z=16.84(深) ✓
+      这和实测低模版完全一致（`_probe_esports_lod_compare.gd`：y 0~3.600、z −8.419~8.419）。
+
+    ⚠️ 本喵一度改成「长边在 Y 就不转」，结果新生成的高模/中模**朝向反了**
+    （Godot 里量到 y 0~16.837）—— 因为 Blender 里长边在 Y 恰恰是**需要转**的信号。
     """
     size = aabb_size(meshes)
     log("导入后包围盒 size=(%.3f, %.3f, %.3f)" % (size.x, size.y, size.z))
@@ -153,6 +184,20 @@ def fix_axes(meshes):
         bpy.context.view_layer.update()
         size = aabb_size(meshes)
         log("转完 size=(%.3f, %.3f, %.3f)" % (size.x, size.y, size.z))
+    else:
+        log("长边不在 Y（已经是 Blender 的 Z-up 常态）→ 不转")
+
+    # ── 自检：转完应该是 (10.40, 3.60, 16.84) —— 宽 10.4、高 3.6、深 16.84 ──
+    #    不对就**明确报出来**，别让错误坐标一路带到 GLB 里（这坑本喵踩了两次）。
+    want = (10.40, 3.60, 16.84)
+    got = (size.x, size.y, size.z)
+    if (abs(got[0] - want[0]) > 0.3 or abs(got[1] - want[1]) > 0.3
+            or abs(got[2] - want[2]) > 0.4):
+        log("⚠️⚠️ 坐标不对！期望 (%.2f, %.2f, %.2f)（宽,高,深），实际 (%.2f, %.2f, %.2f)"
+            % (want[0], want[1], want[2], got[0], got[1], got[2]))
+    else:
+        log("坐标自检通过 (%.2f, %.2f, %.2f) = (宽 %.2f, 高 %.2f, 深 %.2f)"
+            % (got[0], got[1], got[2], got[0], got[1], got[2]))
     return center_and_floor(meshes)
 
 
@@ -181,14 +226,34 @@ def pack_textures(cap):
     n_ok = 0
     n_missing = 0
     for img in bpy.data.images:
-        if img.source != "FILE":
+        # ⚠️ 2026-11-08：原来只收 `source == "FILE"`（外部文件）。
+        #    但 **GLB 导入的贴图是内嵌的**（source = "VIEWER"/"GENERATED"，
+        #    `img.filepath` 为空），会被这里整个跳过 ——
+        #    实测「贴图打包 0 张，缺 24 张」，导出的 GLB 里贴图全丢。
+        #    所以现在**所有有像素的图都收**：内嵌的读 `img.pixels` 再 pack。
+        if img.source == "FILE":
+            p = bpy.path.abspath(img.filepath) if img.filepath else ""
+            if not p or not os.path.exists(p):
+                n_missing += 1
+                log("  缺贴图 %s" % (img.filepath or img.name))
+                continue
+            img.reload()
+        elif img.source in ("VIEWER", "GENERATED"):
+            # 内嵌贴图：先落盘成临时文件，Blender 才认它是 FILE 源
+            tmp_dir = os.path.join(tempfile.gettempdir(), "esports_tex")
+            os.makedirs(tmp_dir, exist_ok=True)
+            tmp_p = os.path.join(tmp_dir, (img.name or "img") + ".png")
+            try:
+                img.save_render(tmp_p)
+                img.filepath = tmp_p
+                img.source = "FILE"
+                img.reload()
+            except Exception as e:
+                n_missing += 1
+                log("  内嵌贴图落盘失败 %s：%s" % (img.name, e))
+                continue
+        else:
             continue
-        p = bpy.path.abspath(img.filepath) if img.filepath else ""
-        if not p or not os.path.exists(p):
-            n_missing += 1
-            log("  缺贴图 %s" % (img.filepath or img.name))
-            continue
-        img.reload()
         if cap and max(img.size[0], img.size[1]) > cap:
             scale = cap / float(max(img.size[0], img.size[1]))
             img.scale(int(img.size[0] * scale), int(img.size[1] * scale))
@@ -346,10 +411,10 @@ def merge_by_material(meshes):
 
 # ---------------------------------------------------------------- ⑦ 导出
 
-def export(dst):
+def export(dst, compress=False):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(
+    kwargs = dict(
         filepath=dst,
         export_format="GLB",
         use_selection=True,
@@ -364,8 +429,43 @@ def export(dst):
         export_lights=False,
         export_animations=False,
     )
-    log("写出 %s（%.1f MB）" % (dst, os.path.getsize(dst) / 1e6))
+    if compress:
+        # ⚠️ 2026-11-08 实测：**Godot 4.7 不支持 EXT_meshopt_compression**
+        #    （导入报 "required extension 'EXT_meshopt_compression' is not supported"），
+        #    所以 meshopt 这条路**走不通**。Draco 同样不支持（Godot 4 不认）。
+        #    压缩只能靠减面 + 贴图打包 —— 这也是为什么 LOD 的三档要**减面**而不是压缩。
+        raise SystemExit("--compress 目前不可用：Godot 4.7 不支持 EXT_meshopt_compression。"
+                         "请改用 --target-tris 减面来控制体积。")
+    bpy.ops.export_scene.gltf(**kwargs)
+    _rename_textures_to_existing(dst)
+    log("写出 %s（%.1f MB%s）" % (dst, os.path.getsize(dst) / 1e6,
+        "，meshopt 压缩" if compress else ""))
 
+
+
+def _rename_textures_to_existing(dst):
+    """**不再改名** —— 2026-11-08 实测这个想法是错的。
+
+    ⚠️ 为什么错：GLB 的贴图虽然是**内嵌**的（`images[].bufferView`），
+    但 **Godot 的 GLB 导入器会去加载同名外部贴图**（`res://<glb名>_<贴图名>`），
+    找不到就报：
+        ERROR: Failed loading resource: res://models/esports_room/esports_room_high_JS028.jpg.
+    把贴图改名回 `esports_room_*` 之后，GLB 旁边的 `esports_room_high_*.jpg`
+    就消失了，只剩孤儿 `.import` —— 于是 high / mid 两档**整个导入失败**。
+
+    所以：**每个 LOD 档保留自己带前缀的贴图**（`esports_room_high_*` /
+    `esports_room_mid_*`），代价是仓库里多 24 张贴图副本
+    （每张几十 KB，合计约 2.5 MB，换两档能正常加载，值得）。
+
+    这个函数保留成**只报个数、不动文件**，方便以后想清楚再改。
+    """
+    d = os.path.dirname(dst)
+    stem = os.path.basename(dst)
+    stem = stem[:-len(".glb")] if stem.endswith(".glb") else stem
+    n = len([f for f in os.listdir(d) if f.startswith(stem + "_")
+             and not f.endswith(".import")])
+    if n:
+        log("贴图：%d 张独立副本（%s_*，不与现有那批合并）" % (n, stem))
 
 def main():
     a = parse_args()
@@ -375,7 +475,13 @@ def main():
     fix_axes(meshes)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     pack_textures(a.tex)
-    decimate(meshes, a.target_tris)
+    if a.no_decimate:
+        # 2026-11-08：LOD 近景档。跳过 DECIMATE，其余流程（去重 / 摆正 / 贴图打包 /
+        # 法线重算 / 按材质合并）照旧 —— 这样两档的**坐标和材质完全一致**，
+        # 远近距离切换时不会跳位。
+        log("--no-decimate：跳过减面，导出原始面数")
+    else:
+        decimate(meshes, a.target_tris)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     # ⚠️ 减面之后必须重算法线（自定义法线已被 COLLAPSE 打乱，见 recalc_normals 注释）
     recalc_normals(meshes)
@@ -384,7 +490,7 @@ def main():
         meshes = merge_by_material(meshes)
     else:
         log("--keep-parts：保持 %d 个对象不合并" % len(meshes))
-    export(a.dst)
+    export(a.dst, compress=a.compress)
 
     # 收尾体检
     lo = Vector((1e9, 1e9, 1e9))

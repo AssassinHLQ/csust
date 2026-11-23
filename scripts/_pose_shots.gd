@@ -20,6 +20,9 @@ const VIEWS := {
 
 
 func _ready() -> void:
+	# 发布版里彻底不干活：这是开发用截图工具，不该被玩家的环境变量误触发。
+	if not OS.has_feature("editor") and not OS.has_feature("debug"):
+		return
 	if OS.get_environment("ARISU_POSE") != "1":
 		return
 	_run.call_deferred()

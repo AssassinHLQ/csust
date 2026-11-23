@@ -349,8 +349,6 @@ func _run() -> void:
 	await _test_pigs()
 	await _test_chase()
 	await _test_blink()
-	await _test_clones()
-	await _test_clone_cancel()
 	_test_all_skills()
 	await _test_revive()
 	await _test_phase2_buffs()
@@ -831,67 +829,26 @@ func _test_blink() -> void:
 	await _wait(0.3)
 
 
-## 分身：10 个围住玩家，只有本体放技能（分身只会普攻）
-func _test_clones() -> void:
-	_boss.call("debug_reset")
-	_set_hp(9999.0)
-	_teleport(safe_spot())
-	await _wait(0.2)
-	_boss.call("debug_cast", "clones")
-	await _until(func() -> bool: return int(_boss.call("status")["clones"]) >= 10, 20.0)
-	var st: Dictionary = _boss.call("status")
-	_check("分身：10 个出场", int(st["clones"]) == 10, "在场 %d 个" % int(st["clones"]))
-	await _shot("18_clones", safe_spot() + Vector3(0, 30, 34), safe_spot() + Vector3(0, 6, 0))
-	# 分身只会普攻：靠近了就抬手打一下
-	await _until(func() -> bool: return int(_boss.call("status")["clone_hits"]) >= 1, 30.0)
-	var st2: Dictionary = _boss.call("status")
-	_check("分身会普攻（贴脸打）", int(st2["clone_hits"]) >= 1,
-		"合计命中 %d 次" % int(st2["clone_hits"]))
-	# 收掉
-	for c in _boss.get("_clones"):
-		if is_instance_valid(c) and c.has_method("expire"):
-			c.call("expire")
-	await _wait(0.6)
-
-
-func _test_clone_cancel() -> void:
-	_boss.call("debug_reset")
-	_boss.set("_clone_cd", 0.0)
-	_boss.call("debug_cast", "clones")
-	await process_frame
-	_boss.call("debug_reset")
-	await _wait(0.5)
-	_check("重置中断召唤前摇，不生成残留分身", int(_boss.call("status")["clones"]) == 0, "")
-	_boss.set("_clone_cd", 0.0)
-	_boss.call("debug_cast", "clones")
-	await _until(func() -> bool: return int(_boss.call("status")["clones"]) > 0, 2.0)
-	var started := int(_boss.call("status")["clones"])
-	_boss.call("debug_reset")
-	await _wait(0.4)
-	_check("重置中断分帧召唤，不生成残留分身", started > 0 and started < 10 and int(_boss.call("status")["clones"]) == 0, "已开始 %d 个" % started)
-
-
 func _test_all_skills() -> void:
 	var st: Dictionary = _boss.call("status")
 	var counts: Dictionary = st["counts"]
 	var missing: Array[String] = []
 	for n in ["shock", "slam", "barrage", "sweep", "meteor", "spikes",
 			"nova", "phantom", "homing", "gravity",
-			"shield", "kneel", "leapslam", "beam", "summon", "rapid", "pigs",
-			"clones"]:
+			"shield", "kneel", "leapslam", "beam", "summon", "rapid", "pigs"]:
 		if int(counts.get(n, 0)) <= 0:
 			missing.append(n)
-	_check("十八个技能都放出来过", missing.is_empty(),
+	_check("十七个技能都放出来过", missing.is_empty(),
 		"缺：%s" % (str(missing) if not missing.is_empty() else "（无）"))
 
-	# 抽袋随机：18 手必须覆盖全部 18 招（一轮不重复），且最近 3 手不重复。
+	# 抽袋随机：17 手覆盖全部已启用技能，不包含分身，且最近 3 手不重复。
 	# ⚠️ `debug_draw_sequence` 抽完会把袋子原样还原，不影响实战。
-	var seq: Array = _boss.call("debug_draw_sequence", 18)
+	var seq: Array = _boss.call("debug_draw_sequence", 17)
 	var uniq := {}
 	for s in seq:
 		uniq[s] = true
-	_check("抽袋：18 手覆盖全部 18 招且不重复",
-		seq.size() == 18 and uniq.size() == 18,
+	_check("抽袋：17 手覆盖全部 17 招且不含分身",
+		seq.size() == 17 and uniq.size() == 17 and not seq.has("clones"),
 		"抽到 %d 种 / %d 手" % [uniq.size(), seq.size()])
 	var long_seq: Array = _boss.call("debug_draw_sequence", 36)
 	var no_rep := true

@@ -16,6 +16,7 @@ const MechState := preload("res://scripts/mech_state.gd")
 const CarrierForm := preload("res://scripts/carrier_form.gd")
 const DevMode := preload("res://scripts/dev_mode.gd")
 const BankCard := preload("res://scripts/bank_card.gd")
+const GameController := preload("res://scripts/game.gd")
 
 class FakeFutures extends Node:
 	const Card := preload("res://scripts/bank_card.gd")
@@ -97,6 +98,16 @@ func _run() -> void:
 	DevMode.set_on(true)
 	_check(DevMode.is_on(), "开发者模式已开（直接置位）")
 	_check(float(player.get("_dev_speed_scale")) == 1.0, "刚开时倍速还是 1.0（要按 F6 才变）")
+	var game_root := Node3D.new()
+	stage.add_child(game_root)
+	game_root.set_script(GameController)
+	var bank_before_global_f2 := BankCard.balance()
+	var global_f2 := InputEventKey.new()
+	global_f2.keycode = KEY_F2
+	global_f2.pressed = true
+	game_root.call("_input", global_f2)
+	_check(BankCard.balance() == bank_before_global_f2 + 999999,
+		"主场景总控兜底处理 F2（小游戏接管输入时仍能加钱）")
 	var bank_before_f2 := BankCard.balance()
 	_check(bool(player.call("_dev_key", KEY_F2)), "F2 被吃掉")
 	_check(BankCard.balance() == bank_before_f2 + 999999,

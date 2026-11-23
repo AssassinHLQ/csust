@@ -1,12 +1,12 @@
 extends SceneTree
 ## 用 GDGS 自带的「泼溅 → 碰撞」管线，把校园点云**分块**烘成完整碰撞。
 ##
-##   godot --headless --path . --script res://scripts/_bake_gs_collision.gd -- --trial --voxel=0.4
-##   全量：  ... -- --voxel=1.0 --mesh=smooth --scene=outdoor --cutoff=0.05 ##               --tile=96 --install
+##   godot --headless --path . --script res://scripts/_bake_gs_collision.gd -- --no-capture --tiles-dir=res://_tools/_tmp/gs_candidate
+##   局部验证再加 --tiles=2_3,3_3,2_4,3_4；全量验收后才允许 --install。
 ##
 ## ⚠️ 全量产物**逐块**写进 `_log/gs_tiles/`，`--install` 会把它们拷到
-##    `scenes/campus_gs/` 并生成包装场景 `scenes/campus_gs.tscn`（28 块、每块 4~5 MB）。
-##    不要合成单个文件：GitHub 单文件上限 100 MB，整张 126 MB 推不上去。
+##    `scenes/campus_gs/` 并生成包装场景 `scenes/campus_gs.tscn`。
+##    默认保留分块文件，避免单文件过大；输出目录必须为空，失败不安装。
 ##
 ## 数据来源：直接读场景里 Campus 节点的 splat_node（= 已经过裁剪/摆放的 GaussianResource），
 ## 用它自己的 global_transform 把点云变换到**世界坐标**，所以生成的网格天然和可见泼溅对齐。
@@ -14,23 +14,27 @@ extends SceneTree
 ## ⚠️ 体素管线的最小体素是 0.01（局部空间）；校园节点缩放 ≈75，所以**必须先把点云
 ##    变到世界空间再烘**，否则 0.01 体素 = 世界 0.75 m，细得毫无意义。
 ##
-## ⚠️ 协方差按 `s²` 均匀缩放（校园的摆放旋转只有 1.16°/0.43°，忽略后 3σ 椭球的
-##    朝向误差 < 2°，对碰撞体素化没有可见影响）。位置用完整变换，不平移/旋转近似。
+## 协方差采用 B*C*Bᵀ，保留节点旋转与缩放。先带 halo 烘焙，再裁到互不重叠的核心。
 
 const PIPELINE := preload("res://addons/gdgs/collision/pipeline/collision_pipeline.gd")
+const TILING := preload("res://scripts/gs_collision_tiles.gd")
 const FLOATS_PER_SPLAT := 60
 const TILES_DIR := "res://_log/gs_tiles"
 const INSTALL_DIR := "res://scenes/campus_gs"
 const BYTES_PER_SPLAT := FLOATS_PER_SPLAT * 4
 
-var _voxel := 0.4
-var _cutoff := 0.1
+var _voxel := 1.0
+var _cutoff := 0.05
 var _mesh_mode := "smooth"
-var _scene_mode := "object"
+var _scene_mode := "outdoor"
 var _tile := 96.0
 var _ymin := -8.0
 var _ymax := 45.0
 var _dilation := 1.6
+var _tiles_dir := TILES_DIR
+var _selected := PackedStringArray()
+var _halo := 8.0
+var _min_component := 16
 var _trial := false
 var _install := false
 ## 非空时额外合成一个单文件（**只用于本地预览**，不要提交：>100 MB）
@@ -40,6 +44,11 @@ var _trial_box := Rect2(-180.0, -280.0, 100.0, 100.0)
 
 
 func _initialize() -> void:
+	if DisplayServer.get_name() != "headless" or not OS.get_cmdline_user_args().has("--no-capture"):
+		push_error("Baking requires --headless and -- --no-capture")
+		quit(2)
+		return
+	AudioServer.set_bus_mute(0, true)
 	_parse_args()
 	_run.call_deferred()
 
@@ -66,6 +75,14 @@ func _parse_args() -> void:
 			_dilation = float(a.get_slice("=", 1))
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
+		elif a.begins_with("--tiles-dir="):
+			_tiles_dir = a.get_slice("=", 1).trim_suffix("/")
+		elif a.begins_with("--tiles="):
+			_selected = a.get_slice("=", 1).split(",", false)
+		elif a.begins_with("--halo="):
+			_halo = float(a.get_slice("=", 1))
+		elif a.begins_with("--min-component="):
+			_min_component = int(a.get_slice("=", 1))
 		elif a == "--install":
 			_install = true
 
@@ -124,142 +141,144 @@ func _run() -> void:
 			idx.append(i)
 		print("[gsbake] 试跑块 %s：%d 点（筛选用时 %.1f s）" % [
 			str(box), idx.size(), (Time.get_ticks_msec() - tr) / 1000.0])
-		var out_xyz := PackedVector3Array()
-		out_xyz.resize(idx.size())
-		var out_bytes := PackedByteArray()
-		var lo := Vector3(INF, INF, INF)
-		var hi := Vector3(-INF, -INF, -INF)
-		for k in idx.size():
-			var i := idx[k]
-			var p := xf * xyz[i]
-			out_xyz[k] = p
-			lo = lo.min(p)
-			hi = hi.max(p)
-			var o := i * BYTES_PER_SPLAT
-			out_bytes.append_array(bytes.slice(o, o + BYTES_PER_SPLAT))
-		print("[gsbake] 拷贝用时 %.1f s，字节 %.1f MB" % [
-			(Time.get_ticks_msec() - tr) / 1000.0, out_bytes.size() / 1048576.0])
-		var pd := out_bytes.to_float32_array()
-		out_bytes = PackedByteArray()
-		for k in idx.size():
-			var b := k * FLOATS_PER_SPLAT
-			for f in range(4, 10):
-				pd[b + f] *= s2
-		var snap := {
-			"point_count": idx.size(),
-			"xyz": out_xyz,
-			"point_data_float": pd,
-			"aabb": AABB(lo, hi - lo),
-			"gpu_shader_source": "",
-		}
-		print("[gsbake] 点云世界盒 %s" % str(AABB(lo, hi - lo)))
+		var snap := _tile_snapshot(idx, xyz, bytes, xf)
 		var baked := _bake_tile(snap, "Trial", 0, 0)
-		if not baked.is_empty():
-			_save_scene([{"name": "Trial", "shape": baked["shape"]}],
+		var success := not baked.is_empty()
+		if success:
+			success = _save_scene([{"name": "Trial", "shape": baked["shape"]}],
 				"res://_log/gs_trial_%s_%.1f_%s.scn" % [_mesh_mode, _voxel, _scene_mode])
-		quit(0)
+		quit(0 if success else 1)
 		return
 
+	res = null
+	lvl.free()
 	_run_full(xf, xyz, bytes, count, s2)
 
 
-## 全量：按 96 m 格子 + 2 m 重叠，逐块烘，最后合成一个 PackedScene。
-##
-## 网格对齐：管线把体素网格原点向下取整到「4 体素块」的整数倍；
-## 只要体素是 1.0，块就是 4 m，任意包围盒的网格原点都落在 4 m 整数倍上 ——
-## 相邻两块的世界格子天然重合。重叠 2 m 是为了让边界处的高斯密度不缺斤两。
+## Bake a halo around each core; retain only core triangles, without closing caps.
+## Gaussian support overlaps every affected bucket, including corner neighbors.
 func _run_full(xf: Transform3D, xyz: PackedVector3Array,
-		bytes: PackedByteArray, count: int, s2: float) -> void:
-	const APRON := 2.0
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TILES_DIR))
-	for f in DirAccess.get_files_at(TILES_DIR):
-		if f.ends_with(".scn"):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(TILES_DIR + "/" + f))
-	var x0 := -288.0
-	var z0 := -564.0
-	var tiles_x := 6
-	var tiles_z := 6
-	# 单遍分桶：每点只做一次世界变换
+        bytes: PackedByteArray, count: int, s2: float) -> void:
+	if _tile != 96.0 or _voxel <= 0.0 or _halo < 2.0 * _dilation + 2.0 * _voxel or (_install and not _selected.is_empty()):
+		push_error("Invalid tile/voxel/halo, or attempted partial production install")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_tiles_dir))
+	# Output must be a new staging directory; never silently mix stale bakes.
+	if not DirAccess.get_files_at(_tiles_dir).is_empty():
+		push_error("Staging directory is not empty: " + _tiles_dir)
+		quit(2)
+		return
 	var buckets: Array[PackedInt32Array] = []
-	buckets.resize(tiles_x * tiles_z)
+	buckets.resize(36)
 	var t_assign := Time.get_ticks_msec()
 	for i in count:
 		var p := xf * xyz[i]
 		if p.y < _ymin or p.y > _ymax:
 			continue
-		var fx := floorf((p.x + APRON - x0) / _tile)
-		var fz := floorf((p.z + APRON - z0) / _tile)
-		if fx < 0.0 or fz < 0.0:
-			continue
-		var ax := int(fx)
-		var az := int(fz)
-		if ax >= tiles_x or az >= tiles_z:
-			continue
-		buckets[az * tiles_x + ax].append(i)
-	print("[gsbake] 分桶 %.1f s：%d 块，最大单块 %d 点" % [
-		(Time.get_ticks_msec() - t_assign) / 1000.0, buckets.size(),
-		_max_size(buckets)])
-
+		var o := i * BYTES_PER_SPLAT
+		# sqrt(trace(C)) bounds every rotated covariance axis conservatively.
+		var trace_ := bytes.decode_float(o + 16) + bytes.decode_float(o + 28) + bytes.decode_float(o + 36)
+		var support := 3.0 * sqrt(maxf(trace_ * s2, 0.0))
+		var affected := TILING.bucket_range(p, support, _halo, _tile)
+		for az in range(affected.position.y, affected.end.y):
+			for ax in range(affected.position.x, affected.end.x):
+				if _selected.is_empty() or _selected.has("%d_%d" % [ax, az]):
+					buckets[az * 6 + ax].append(i)
+	print("[gsbake] Assignment %.1f s; largest bucket %d" % [(Time.get_ticks_msec() - t_assign) / 1000.0, _max_size(buckets)])
 	var total_tris := 0
 	var t_all := Time.get_ticks_msec()
-	for iz in tiles_z:
-		for ix in tiles_x:
-			var idx := buckets[iz * tiles_x + ix]
+	var completed := PackedStringArray()
+	for iz in 6:
+		for ix in 6:
+			if not _selected.is_empty() and not _selected.has("%d_%d" % [ix, iz]):
+				continue
+			var idx := buckets[iz * 6 + ix]
 			var name_ := "Tile_%d_%d" % [ix, iz]
 			if idx.size() < 500:
-				print("[gsbake] %s 跳过（%d 点）" % [name_, idx.size()])
+				print("[gsbake] %s empty (%d points)" % [name_, idx.size()])
 				continue
-			var snap := _tile_snapshot(idx, xyz, bytes, xf, s2)
+			var snap := _tile_snapshot(idx, xyz, bytes, xf)
 			var baked := _bake_tile(snap, name_, ix, iz)
 			if baked.is_empty():
+				quit(1)
+				return
+			var core := Rect2(-288.0 + ix * _tile, -564.0 + iz * _tile, _tile, _tile)
+			var faces := TILING.clip_faces((baked["shape"] as ConcavePolygonShape3D).get_faces(), core)
+			if faces.is_empty():
+				print("[gsbake] %s no core geometry" % name_)
 				continue
-			total_tris += int(baked.get("triangles", 0))
-			_save_scene([{"name": name_, "shape": baked["shape"]}],
-				"%s/%s.scn" % [TILES_DIR, name_])
-			print("[gsbake]   内存 %.0f MB" % (OS.get_static_memory_usage() / 1048576.0))
-	print("[gsbake] 全部烘完：%d 三角 / %.1f 分钟，逐块产物在 %s" % [
-		total_tris, (Time.get_ticks_msec() - t_all) / 60000.0, TILES_DIR])
+			var clipped := ConcavePolygonShape3D.new()
+			clipped.set_faces(faces)
+			clipped.backface_collision = true
+			var tris := faces.size() / 3
+			total_tris += tris
+			if not _save_scene([{"name": name_, "shape": clipped}], "%s/%s.scn" % [_tiles_dir, name_]):
+				quit(1)
+				return
+			completed.append(name_ + ".scn")
+			print("[gsbake] Core %s: %d triangles; memory %.0f MiB" % [name_, tris, OS.get_static_memory_usage() / 1048576.0])
+	if completed.is_empty():
+		push_error("No tiles generated")
+		quit(1)
+		return
+	if not _write_wrapper(_tiles_dir + ".tscn", _tiles_dir, completed):
+		quit(1)
+		return
+	var manifest := FileAccess.open(_tiles_dir + "/manifest.json", FileAccess.WRITE)
+	if manifest == null:
+		push_error("Cannot write bake manifest")
+		quit(1)
+		return
+	manifest.store_string(JSON.stringify({"tiles": completed, "triangles": total_tris, "voxel": _voxel, "cutoff": _cutoff, "halo": _halo, "dilation": _dilation, "min_component_voxels": _min_component, "scene_mode": _scene_mode, "mesh_mode": _mesh_mode, "core_size": _tile, "partial": not _selected.is_empty()}, "\t"))
+	manifest.close()
+	print("[gsbake] Complete: %d tiles, %d triangles, %.1f minutes: %s.tscn" % [completed.size(), total_tris, (Time.get_ticks_msec() - t_all) / 60000.0, _tiles_dir])
 	if _install:
-		_install_tiles()
+		if not _install_tiles():
+			quit(1)
+			return
 	if not _out.is_empty():
 		_merge_tiles(_out)
 	quit(0)
 
 
 ## 把 `_log/gs_tiles/*.scn` 拷进 `scenes/campus_gs/`，并生成文本包装场景
-func _install_tiles() -> void:
+func _install_tiles() -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(INSTALL_DIR))
 	var files: Array[String] = []
-	for f in DirAccess.get_files_at(TILES_DIR):
+	for f in DirAccess.get_files_at(_tiles_dir):
 		if f.ends_with(".scn"):
 			files.append(f)
 	files.sort()
 	for f in files:
-		var data := FileAccess.get_file_as_bytes(TILES_DIR + "/" + f)
+		var data := FileAccess.get_file_as_bytes(_tiles_dir + "/" + f)
 		var out := FileAccess.open(INSTALL_DIR + "/" + f, FileAccess.WRITE)
 		if out == null:
 			push_error("[gsbake] 写不了 %s" % (INSTALL_DIR + "/" + f))
-			continue
+			return false
 		out.store_buffer(data)
 		out.close()
-	var lines := PackedStringArray()
-	lines.append("[gd_scene load_steps=%d format=3]" % (files.size() + 1))
-	lines.append("")
+	if not _write_wrapper("res://scenes/campus_gs.tscn", INSTALL_DIR, PackedStringArray(files)):
+		return false
+	print("[gsbake] Installed %d tiles" % files.size())
+	return true
+
+func _write_wrapper(path: String, directory: String, files: PackedStringArray) -> bool:
+	files.sort()
+	var lines := PackedStringArray(["[gd_scene load_steps=%d format=3]" % (files.size() + 1), ""])
 	for i in files.size():
-		lines.append('[ext_resource type="PackedScene" path="%s/%s" id="%d"]'
-			% [INSTALL_DIR, files[i], i + 1])
-	lines.append("")
-	lines.append('[node name="CampusCollisionGS" type="Node3D"]')
+		lines.append('[ext_resource type="PackedScene" path="%s/%s" id="%d"]' % [directory, files[i], i + 1])
+	lines.append('\n[node name="CampusCollisionGS" type="Node3D"]')
 	for i in files.size():
-		lines.append('[node name="%s" parent="." instance=ExtResource("%d")]'
-			% [files[i].get_basename(), i + 1])
-	var w := FileAccess.open("res://scenes/campus_gs.tscn", FileAccess.WRITE)
-	if w != null:
-		w.store_string("
-".join(lines) + "
-")
-		w.close()
-	print("[gsbake] 安装 %d 块 → %s + campus_gs.tscn" % [files.size(), INSTALL_DIR])
+		lines.append('[node name="%s" parent="." instance=ExtResource("%d")]' % [files[i].get_basename(), i + 1])
+	var w := FileAccess.open(path, FileAccess.WRITE)
+	if w == null:
+		push_error("Cannot write scene wrapper: " + path)
+		return false
+	w.store_string("\n".join(lines) + "\n")
+	var success := w.get_error() == OK
+	w.close()
+	return success
 
 
 func _max_size(buckets: Array[PackedInt32Array]) -> int:
@@ -269,9 +288,9 @@ func _max_size(buckets: Array[PackedInt32Array]) -> int:
 	return m
 
 
-## 把一块的点（世界坐标 + 协方差按 s² 缩放）整理成管线要的 snapshot
+## 把一块的点与完整世界协方差整理成管线要的 snapshot
 func _tile_snapshot(idx: PackedInt32Array, xyz: PackedVector3Array,
-		bytes: PackedByteArray, xf: Transform3D, s2: float) -> Dictionary:
+		bytes: PackedByteArray, xf: Transform3D) -> Dictionary:
 	var out_xyz := PackedVector3Array()
 	out_xyz.resize(idx.size())
 	var out_bytes := PackedByteArray()
@@ -289,8 +308,15 @@ func _tile_snapshot(idx: PackedInt32Array, xyz: PackedVector3Array,
 	out_bytes = PackedByteArray()
 	for k in idx.size():
 		var b := k * FLOATS_PER_SPLAT
-		for f in range(4, 10):
-			pd[b + f] *= s2
+		var cov := Basis(Vector3(pd[b + 4], pd[b + 5], pd[b + 6]), Vector3(pd[b + 5], pd[b + 7], pd[b + 8]), Vector3(pd[b + 6], pd[b + 8], pd[b + 9]))
+		cov = xf.basis * cov * xf.basis.transposed()
+		pd[b + 4] = cov.x.x
+		pd[b + 5] = cov.x.y
+		pd[b + 6] = cov.x.z
+		pd[b + 7] = cov.y.y
+		pd[b + 8] = cov.y.z
+		pd[b + 9] = cov.z.z
+
 	return {
 		"point_count": idx.size(),
 		"xyz": out_xyz,
@@ -305,12 +331,12 @@ func _merge_tiles(path: String) -> void:
 	var root := Node3D.new()
 	root.name = "CampusCollisionGS"
 	var files: Array[String] = []
-	for f in DirAccess.get_files_at(TILES_DIR):
+	for f in DirAccess.get_files_at(_tiles_dir):
 		if f.ends_with(".scn"):
 			files.append(f)
 	files.sort()
 	for f in files:
-		var ps := load(TILES_DIR + "/" + f) as PackedScene
+		var ps := load(_tiles_dir + "/" + f) as PackedScene
 		if ps == null:
 			continue
 		var inst := ps.instantiate()
@@ -325,6 +351,7 @@ func _merge_tiles(path: String) -> void:
 		size_mb = FileAccess.get_file_as_bytes(path).size() / 1048576.0
 	print("[gsbake] 合并 %d 块 → %s：pack=%d save=%d，%.1f MB" % [
 		files.size(), path, err, serr, size_mb])
+	root.free()
 
 
 func _own_all(n: Node, root: Node) -> void:
@@ -333,7 +360,7 @@ func _own_all(n: Node, root: Node) -> void:
 		_own_all(ch, root)
 
 
-func _save_scene(bodies: Array, path: String) -> void:
+func _save_scene(bodies: Array, path: String) -> bool:
 	var root := Node3D.new()
 	root.name = String(bodies[0]["name"]) if bodies.size() == 1 else "CampusCollisionGS"
 	for b in bodies:
@@ -355,6 +382,9 @@ func _save_scene(bodies: Array, path: String) -> void:
 		size_mb = FileAccess.get_file_as_bytes(path).size() / 1048576.0
 	print("[gsbake] 保存 %s：pack=%d save=%d，%.1f MB" % [path, err, serr, size_mb])
 
+	root.free()
+	return err == OK and serr == OK
+
 
 func _bake_tile(snap: Dictionary, name_: String, ix: int, iz: int) -> Dictionary:
 	var t := Time.get_ticks_msec()
@@ -374,7 +404,10 @@ func _bake_tile(snap: Dictionary, name_: String, ix: int, iz: int) -> Dictionary
 		#    地面射线全部变成 20~56 m，等于头顶多了一层天花板）。
 		"floor_y_sign": -1.0,
 		"keep_grid": false,
+		"min_component_voxels": _min_component,
 	}
+	if not _trial:
+		settings["grid_bounds"] = AABB(Vector3(-288.0 + ix * _tile - _halo, _ymin - 4.0 * _voxel, -564.0 + iz * _tile - _halo), Vector3(_tile + 2.0 * _halo, _ymax - _ymin + 8.0 * _voxel, _tile + 2.0 * _halo))
 	var result := PIPELINE.generate_from_snapshot_settings(snap, settings)
 	if not bool(result.get("ok", false)):
 		print("[gsbake] %s 失败：%s" % [name_, result.get("error", "")])

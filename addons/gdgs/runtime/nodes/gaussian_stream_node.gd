@@ -27,7 +27,7 @@ const Lod := preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd")
 @export_group("Level of detail")
 ## Resident octree nodes. The splat budget is this times the pack's node_cap, so
 ## 96 nodes of a 32768-splat pack holds about 3.1M splats regardless of world size.
-@export_range(1, 4096, 1) var budget_nodes: int = 96:
+@export_range(1, 4096, 1) var budget_nodes: int = 192:
 	set(value):
 		if budget_nodes == maxi(1, value):
 			return
@@ -37,9 +37,12 @@ const Lod := preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd")
 			var backend := SELECTOR_SCRIPT.get_backend(self)
 			if backend != null:
 				backend.notify_resource_changed(self)
+## Optional cap on selected points. Zero keeps the node-budget-only behavior.
+## A single indivisible fallback node can exceed this limit; stats reports it.
+@export_range(0, 100_000_000, 1) var budget_splats: int = 0
 ## Refine while a node's projected error exceeds this many pixels. Lower is
 ## sharper and costs more nodes; the budget governor coarsens when it runs out.
-@export_range(0.5, 128.0, 0.5) var max_sse: float = 16.0
+@export_range(0.5, 128.0, 0.5) var max_sse: float = 1.0
 ## Nodes whose disk read may be started per frame. Keeps a refinement burst from
 ## saturating the IO queue and stalling the frame.
 @export_range(1, 32, 1) var max_loads_per_frame: int = 4
@@ -103,6 +106,9 @@ func stats() -> Dictionary:
 		"active_slots": _runtime.active_slots(),
 		"capacity_slots": _runtime.capacity_slots(),
 		"resident_splats": _runtime.resident_splats(),
+		"wanted_splats": _runtime.wanted_splat_count,
+		"splat_budget": _runtime.budget_splats,
+		"splat_budget_overflow": _runtime.splat_budget_overflow,
 		"resident_bytes": _runtime.resident_bytes(),
 		"loads_completed": _runtime.loads_completed,
 		"evictions": _runtime.evictions,
@@ -139,6 +145,7 @@ func _reconfigure_runtime() -> void:
 	if not _runtime.is_running() or _runtime.pack != _stream_pack or _runtime.budget_nodes != budget_nodes:
 		_runtime.configure(_stream_pack, budget_nodes)
 	_runtime.max_sse = max_sse
+	_runtime.budget_splats = maxi(0, budget_splats)
 	_runtime.max_loads_per_frame = max_loads_per_frame
 	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval
@@ -169,6 +176,7 @@ func _process(delta: float) -> void:
 	var view := Projection(camera.global_transform.affine_inverse())
 	var to_pack := global_transform.affine_inverse()
 	_runtime.max_sse = max_sse
+	_runtime.budget_splats = maxi(0, budget_splats)
 	_runtime.max_loads_per_frame = max_loads_per_frame
 	_runtime.max_upload_bytes_per_frame = max_upload_mb_per_frame * 1024 * 1024
 	_runtime.select_interval = select_interval

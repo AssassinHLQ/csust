@@ -25,6 +25,7 @@ extends StaticBody3D
 
 signal died(by_damage: float)
 signal health_changed(current: float, maximum: float)
+
 ## 击败后不复活的固定场景 Boss，在切换/重进场景时仍保持击败状态。
 static var _defeated_scene_bosses: Dictionary = {}
 
@@ -44,9 +45,6 @@ static func defeated_scene_boss_count(scene_path: String, name_prefix := "") -> 
 		if name_prefix.is_empty() or node_name.begins_with(name_prefix):
 			count += 1
 	return count
-
-## 全部 Boss 的生命值倍率。场景 / 子类仍可写自己的基础值，统一在 ready 时放大。
-const HEALTH_MULTIPLIER := 3.0
 
 ## 材质名 → 贴图。**这张表是本喵排了 3! = 6 种组合渲图后定的**（工具
 ## `_probe_boss_texperm.gd`，对照图 `_arisu_captures/_boss/90_texperm_sheet.png`）。
@@ -205,13 +203,10 @@ func _ready() -> void:
 	# ⚠️ 特意**不用** `targets` 组 —— game.gd 对 `targets` 组和 Boss 是分别连接
 	#    `died` 的，Boss 若也进 targets 组会被连两次，一次击杀加两分。
 	add_to_group("bosses")
-	max_health *= HEALTH_MULTIPLIER
 	health = max_health
 	health_changed.emit(health, max_health)
 	# 模型 + 碰撞按距离/超时延后（玩家从蒙德里安二层出生，木桩在几十米外）
 	BootGate.when_near(self, boot_distance, boot_max_wait, _boot)
-
-
 
 
 func _make_scene_boss_key() -> String:
@@ -228,6 +223,8 @@ func _remember_scene_boss_defeat() -> void:
 		_scene_boss_key = _make_scene_boss_key()
 	if not _scene_boss_key.is_empty():
 		_defeated_scene_bosses[_scene_boss_key] = true
+
+
 func _boot() -> void:
 	if _booted:
 		return

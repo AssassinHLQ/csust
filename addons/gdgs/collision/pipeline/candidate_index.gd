@@ -50,6 +50,8 @@ static func build(
 		voxel_ranges[range_base + 3] = max_voxel.x
 		voxel_ranges[range_base + 4] = max_voxel.y
 		voxel_ranges[range_base + 5] = max_voxel.z
+		if min_voxel.x > max_voxel.x or min_voxel.y > max_voxel.y or min_voxel.z > max_voxel.z:
+			continue
 		var touched := (
 			((max_voxel.x >> 2) - (min_voxel.x >> 2) + 1)
 			* ((max_voxel.y >> 2) - (min_voxel.y >> 2) + 1)
@@ -93,6 +95,8 @@ static func build(
 				return COMMON.cancelled_result()
 			COMMON.phase_progress(control, "Grouping splats by voxel block", &"index", 0.5 + 0.5 * float(splat_index) / maxf(splat_count, 1))
 		var range_base := splat_index * 6
+		if voxel_ranges[range_base] > voxel_ranges[range_base + 3] or voxel_ranges[range_base + 1] > voxel_ranges[range_base + 4] or voxel_ranges[range_base + 2] > voxel_ranges[range_base + 5]:
+			continue
 		for bz in range(voxel_ranges[range_base + 2] >> 2, (voxel_ranges[range_base + 5] >> 2) + 1):
 			for by in range(voxel_ranges[range_base + 1] >> 2, (voxel_ranges[range_base + 4] >> 2) + 1):
 				for bx in range(voxel_ranges[range_base + 0] >> 2, (voxel_ranges[range_base + 3] >> 2) + 1):

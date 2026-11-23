@@ -39,9 +39,11 @@ const SLOT_INFO_WORDS := 8
 
 var pack: GaussianStreamPack = null
 ## Resident node budget. The splat budget is this times pack.node_cap.
-var budget_nodes: int = 96
+var budget_nodes: int = 192
+## Optional cap on points in the selected frontier; zero disables it.
+var budget_splats: int = 0
 ## Screen-space error threshold in pixels; above it the tree refines.
-var max_sse: float = 16.0
+var max_sse: float = 1.0
 var max_loads_per_frame: int = 4
 ## Byte cap for disk-read scheduling and upload-snapshot assignment per tick.
 ## Zero disables both caps; one oversized node is allowed to make progress.
@@ -69,6 +71,9 @@ var _cpu_payload: Dictionary = {}
 var _active_slots := 0
 var _resident_splats := 0
 var _capacity_slots := 0
+## Conservative upper bound for projection/sort work. Unlike the physical arena,
+## this is the sum of the largest node payloads that can fit in the arena.
+var _projection_capacity_splats := 0
 
 var _inflight: Dictionary = {}
 var _task_ids: Dictionary = {}
@@ -77,6 +82,7 @@ var _completed_batch: Array = []
 var _deferred_completed: Array = []
 var _io_mutex := Mutex.new()
 var _load_queue: Array[int] = []
+var _load_queue_head := 0
 var _wanted: Array[int] = []
 var _keep: Dictionary = {}
 ## Nodes whose payload read failed. Without this a corrupt or truncated pack is
@@ -97,6 +103,7 @@ var _last_view_projection := Projection()
 var _last_focal_pixels := 0.0
 var _last_max_sse := 0.0
 var _last_budget_nodes := 0
+var _last_budget_splats := 0
 var _last_keep_single_node_resident := false
 var _has_selection := false
 var _residency_changed := false
@@ -113,6 +120,8 @@ var evictions := 0
 var moves := 0
 var budget_coarsen_events := 0
 var io_failures := 0
+var wanted_splat_count := 0
+var splat_budget_overflow := 0
 ## Distinct leaf nodes ever resident. Leaves partition the source cloud, so the
 ## sum of their source_count is the number of source splats actually streamed.
 var _loaded_leaves: Dictionary = {}
@@ -126,6 +135,7 @@ func configure(source_pack: GaussianStreamPack, node_budget: int) -> void:
 	pack = source_pack
 	budget_nodes = maxi(node_budget, 1)
 	_capacity_slots = mini(budget_nodes + FALLBACK_SLACK, pack.node_count)
+	_projection_capacity_splats = _calculate_projection_capacity_splats()
 	_slot_node.resize(_capacity_slots)
 	_slot_node.fill(-1)
 	_active_slots = 0
@@ -133,6 +143,7 @@ func configure(source_pack: GaussianStreamPack, node_budget: int) -> void:
 	_node_slot.clear()
 	_cpu_payload.clear()
 	_load_queue.clear()
+	_load_queue_head = 0
 	_wanted.clear()
 	_keep.clear()
 	_failed.clear()
@@ -156,6 +167,10 @@ func capacity_slots() -> int:
 	return _capacity_slots
 
 
+func projection_capacity_splats() -> int:
+	return _projection_capacity_splats
+
+
 func directory_slots() -> int:
 	return _capacity_slots
 
@@ -174,6 +189,47 @@ func resident_bytes() -> int:
 
 func inflight_count() -> int:
 	return _inflight.size()
+
+
+func _calculate_projection_capacity_splats() -> int:
+	if pack == null or _capacity_slots <= 0 or pack.node_count <= 0:
+		return 0
+	var remaining := mini(_capacity_slots, pack.node_count)
+	var maximum := maxi(pack.max_node_splats, 0)
+	if remaining <= 0 or maximum <= 0:
+		return 0
+	if maximum <= 1048576:
+		var histogram := PackedInt32Array()
+		histogram.resize(maximum + 1)
+		histogram.fill(0)
+		for count_value in pack.splat_count:
+			var count := maxi(int(count_value), 0)
+			histogram[count] += 1
+		var histogram_total := 0
+		for count in range(maximum, 0, -1):
+			var take := mini(remaining, histogram[count])
+			histogram_total += take * count
+			remaining -= take
+			if remaining <= 0:
+				break
+		return histogram_total
+
+	var frequencies: Dictionary = {}
+	for count_value in pack.splat_count:
+		var count := maxi(int(count_value), 0)
+		if count > 0:
+			frequencies[count] = int(frequencies.get(count, 0)) + 1
+	var keys: Array = frequencies.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return int(a) > int(b))
+	var sparse_total := 0
+	for key in keys:
+		var count := int(key)
+		var take := mini(remaining, int(frequencies[key]))
+		sparse_total += take * count
+		remaining -= take
+		if remaining <= 0:
+			break
+	return sparse_total
 
 
 ## Whether a node currently occupies an arena slot. A coverage sweep uses this to
@@ -222,6 +278,7 @@ func update(camera_position: Vector3, view_projection: Projection, focal_pixels:
 		or view_projection.z != _last_view_projection.z \
 		or focal_pixels != _last_focal_pixels
 	var policy_changed := max_sse != _last_max_sse or budget_nodes != _last_budget_nodes \
+		or budget_splats != _last_budget_splats \
 		or keep_single_node_resident != _last_keep_single_node_resident
 	var camera_changed := camera_position != _last_camera or view_projection != _last_view_projection
 	var due := _select_timer <= 0.0 \
@@ -233,6 +290,7 @@ func update(camera_position: Vector3, view_projection: Projection, focal_pixels:
 		_last_focal_pixels = focal_pixels
 		_last_max_sse = max_sse
 		_last_budget_nodes = budget_nodes
+		_last_budget_splats = budget_splats
 		_last_keep_single_node_resident = keep_single_node_resident
 		_has_selection = true
 		_residency_changed = false
@@ -241,7 +299,7 @@ func update(camera_position: Vector3, view_projection: Projection, focal_pixels:
 	# Stable streams have no worker, queue, or render snapshot to service. Avoid
 	# taking the completion mutex and walking empty queues on every idle frame.
 	if not _residency_changed and not _ops_dirty \
-			and _load_queue.is_empty() and _inflight.is_empty():
+			and _load_queue_head >= _load_queue.size() and _inflight.is_empty():
 		return
 
 	# Evict/compact previously published slots before assigning newly completed
@@ -257,8 +315,11 @@ func update(camera_position: Vector3, view_projection: Projection, focal_pixels:
 func _reselect(camera_position: Vector3, view_projection: Projection, focal_pixels: float) -> void:
 	var before := _wanted.size()
 	_wanted = _select_wanted(camera_position, view_projection, focal_pixels)
+	wanted_splat_count = _count_wanted_splats()
+	splat_budget_overflow = maxi(0, wanted_splat_count - budget_splats) if budget_splats > 0 else 0
 	selections += 1
-	if _wanted.size() < before and before > budget_nodes:
+	if (_wanted.size() < before and before > budget_nodes) \
+			or (budget_splats > 0 and Lod.last_threshold > max_sse):
 		budget_coarsen_events += 1
 
 	var wanted_set: Dictionary = {}
@@ -293,6 +354,7 @@ func _reselect(camera_position: Vector3, view_projection: Projection, focal_pixe
 		_evict(to_evict)
 
 	_load_queue.clear()
+	_load_queue_head = 0
 	for node in _wanted:
 		if not _node_slot.has(node) and not _inflight.has(node) and not _failed.has(node):
 			_load_queue.append(node)
@@ -302,7 +364,15 @@ func _reselect(camera_position: Vector3, view_projection: Projection, focal_pixe
 func _select_wanted(camera_position: Vector3, view_projection: Projection, focal_pixels: float) -> Array[int]:
 	if keep_single_node_resident and pack.node_count == 1 and pack.is_leaf(pack.root):
 		return [pack.root]
-	return Lod.select(pack, camera_position, view_projection, focal_pixels, max_sse, budget_nodes)
+	return Lod.select(pack, camera_position, view_projection, focal_pixels, max_sse,
+		budget_nodes, budget_splats)
+
+
+func _count_wanted_splats() -> int:
+	var total := 0
+	for node in _wanted:
+		total += maxi(0, int(pack.splat_count[node]))
+	return total
 
 
 ## Rebinding a source must also republish its full snapshot. Otherwise a GPU
@@ -347,25 +417,28 @@ func _start_loads() -> void:
 	var started := 0
 	var started_bytes := 0
 	var byte_budget := maxi(0, max_upload_bytes_per_frame)
-	while started < max_loads_per_frame and not _load_queue.is_empty():
+	while started < max_loads_per_frame and _load_queue_head < _load_queue.size():
 		if _inflight.size() >= max_inflight:
 			break
 		if _active_slots + _inflight.size() >= _capacity_slots:
 			break
-		var node: int = _load_queue[0]
+		var node: int = _load_queue[_load_queue_head]
 		if _node_slot.has(node) or _inflight.has(node):
-			_load_queue.pop_front()
+			_load_queue_head += 1
 			continue
 		var expected := maxi(0, int(pack.splat_count[node])) * maxi(0, int(pack.stride_bytes))
 		if byte_budget > 0 and started > 0 and started_bytes + expected > byte_budget:
 			break
-		_load_queue.pop_front()
+		_load_queue_head += 1
 		_inflight[node] = true
 		var task_id := WorkerThreadPool.add_task(
 			Callable(self, "_io_read").bind(node), false, "gdgs-stream-load")
 		_task_ids[node] = task_id
 		started += 1
 		started_bytes += expected
+	if _load_queue_head >= _load_queue.size():
+		_load_queue.clear()
+		_load_queue_head = 0
 
 
 ## Worker thread. Only immutable pack fields and the completion queue are
@@ -579,6 +652,7 @@ func shutdown() -> void:
 	_inflight.clear()
 	_cpu_payload.clear()
 	_load_queue.clear()
+	_load_queue_head = 0
 	_ops_mutex.lock()
 	_snapshots.clear()
 	_ops_mutex.unlock()

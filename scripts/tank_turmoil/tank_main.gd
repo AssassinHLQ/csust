@@ -188,6 +188,7 @@ const BOSS_MINIGUN_COOLDOWN := 0.08
 const MOMOI_CHEAT_TRIGGER_LOSSES := 5
 const MOMOI_CHEAT_MOVEMENT_SCALE := 4.0
 const MOMOI_CHEAT_LASER_WIDTH_SCALE := 3.0
+const KEI_RAGE_COMBAT_SCALE := 1.1
 
 ## ── 当前生效值（由 `_set_ai_tier()` 每次开场重算）──
 var ai_danger_interval := BOSS_DANGER_INTERVAL
@@ -465,6 +466,7 @@ func tank(pos: Vector2, angle: float, color: Color, name: String, portrait: Text
 		"danger_timer": 0.0, "danger_velocity": Vector2.ZERO,
 		"reposition_timer": 0.0, "reposition_direction": Vector2.ZERO,
 		"attack_angle": NAN, "role": 0, "weapon": "normal", "ammo": 0,
+		"pickup_target_pos": Vector2(-INF, -INF), "pickup_target_kind": "",
 		"burst_remaining": 0, "burst_timer": 0.0, "burst_is_skill": false,
 		"laser_solver_timer": 0.0, "laser_search_target": -1,
 		"laser_search_target_pos": Vector2.ZERO, "laser_search_origin": Vector2.ZERO,
@@ -951,6 +953,7 @@ func move_tank(index: int, drive: float, turn: float, delta: float, max_speed :=
 
 func ai_skill(index: int) -> float:
 	if str(tanks[index].name) == "才羽桃井" and momoi_cheat_active: return 1.0
+	if str(tanks[index].name) == "凯伊" and bool(tanks[index].get("kei_rage", false)): return 0.90
 	match str(tanks[index].name):
 		"才羽桃井": return 0.62
 		"凯伊": return 0.70
@@ -964,7 +967,7 @@ func ai_movement_scale(index: int) -> float:
 func ai_laser_skill(index: int) -> float:
 	match str(tanks[index].name):
 		"柚子": return 0.72
-		"凯伊": return 1.0
+		"凯伊": return KEI_RAGE_COMBAT_SCALE if bool(tanks[index].get("kei_rage", false)) else 1.0
 	return ai_skill(index)
 
 func update_ai(index: int, delta: float) -> void:
@@ -972,10 +975,11 @@ func update_ai(index: int, delta: float) -> void:
 	var ai := tanks[index]
 	var is_yuzu := str(ai.name) == "柚子"
 	var is_midori := str(ai.name) == "才羽绿"
+	var is_kei := str(ai.name) == "凯伊"
 	var is_momoi_powered := str(ai.name) == "才羽桃井" and momoi_cheat_active
 	var has_yuzu_evasion := is_yuzu or is_momoi_powered
-	var has_midori_laser := is_midori and str(ai.weapon) == "laser"
-	var has_precision_laser := has_midori_laser or is_momoi_powered
+	var has_shared_laser := (is_midori or is_kei) and str(ai.weapon) == "laser"
+	var has_precision_laser := has_shared_laser or is_momoi_powered
 	var kei_rage := bool(ai.get("kei_rage", false))
 	var movement_scale := ai_movement_scale(index)
 	var skill := ai_skill(index)
@@ -984,7 +988,7 @@ func update_ai(index: int, delta: float) -> void:
 	var opponent: Dictionary = tanks[target_index]
 	ai.cooldown = maxf(0.0, ai.cooldown - delta)
 	ai.danger_timer -= delta
-	var immediate_threat := (has_yuzu_evasion or is_midori or kei_rage) and _yuzu_immediate_threat(index)
+	var immediate_threat := (has_yuzu_evasion or is_midori or (is_kei and has_shared_laser) or kei_rage) and _yuzu_immediate_threat(index)
 	if immediate_threat:
 		ai.danger_timer = minf(float(ai.danger_timer), 0.0)
 		ai.danger_velocity = find_ai_evasion(ai.pos, float(ai.angle), index)
@@ -994,8 +998,8 @@ func update_ai(index: int, delta: float) -> void:
 		ai.danger_timer = (0.035 if has_yuzu_evasion else ai_danger_interval) / (skill * skill)
 		ai.danger_velocity = find_ai_evasion(ai.pos, float(ai.angle), index)
 		ai_danger_budget -= 1
-	var midori_laser_fired := false
-	var midori_laser_searching := false
+	var precision_laser_fired := false
+	var precision_laser_searching := false
 	ai.laser_solver_timer = maxf(0.0, float(ai.get("laser_solver_timer", 0.0)) - delta)
 	if has_precision_laser and not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx() and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and float(ai.laser_solver_timer) <= 0.0:
 		tanks[index] = ai
@@ -1006,13 +1010,13 @@ func update_ai(index: int, delta: float) -> void:
 			tanks[index] = ai
 			fire(index)
 			ai = tanks[index]
-			midori_laser_fired = true
+			precision_laser_fired = true
 		elif int(ai.get("laser_search_next_degree", 0)) > 0:
-			midori_laser_searching = true
-		ai.laser_searching = midori_laser_searching
+			precision_laser_searching = true
+		ai.laser_searching = precision_laser_searching
 	# Fire at a visible opponent before moving or evading. Yuzu only uses the
 	# instant normal-shot path; laser shots turn and fire at her imperfect aim.
-	if not midori_laser_fired and ((is_midori and not has_midori_laser) or (is_momoi_powered and str(ai.weapon) != "laser") or (kei_rage and str(ai.weapon) != "laser") or (is_yuzu and str(ai.weapon) != "laser")) and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or is_momoi_powered or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())) and clear_line(ai.pos, opponent.pos):
+	if not precision_laser_fired and (((is_midori or is_kei) and not has_shared_laser) or (is_momoi_powered and str(ai.weapon) != "laser") or (kei_rage and str(ai.weapon) != "laser") or (is_yuzu and str(ai.weapon) != "laser")) and float(ai.cooldown) <= 0.0 and float(ai.reposition_timer) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or is_momoi_powered or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())) and clear_line(ai.pos, opponent.pos):
 		var shot_angle := (ai.pos as Vector2).angle_to_point(opponent.pos)
 		if is_yuzu and str(ai.weapon) == "normal":
 			var target_velocity: Vector2 = Vector2(opponent.get("measured_velocity", Vector2.ZERO)).limit_length(250.0)
@@ -1050,27 +1054,55 @@ func update_ai(index: int, delta: float) -> void:
 	ai.ai_timer -= delta
 	var has_sight: bool = clear_line(ai.pos, opponent.pos)
 	var pickup_target := Vector2.ZERO
+	var pickup_target_kind := ""
 	var wants_pickup := false
 	var wants_laser := false
-	if is_midori and str(ai.weapon) != "laser":
-		var nearest_laser_distance := INF
+	var locked_pickup_pos := Vector2(ai.get("pickup_target_pos", Vector2(-INF, -INF)))
+	var locked_pickup_kind := str(ai.get("pickup_target_kind", ""))
+	var locked_pickup_valid := false
+	if str(ai.weapon) == "normal" and locked_pickup_kind != "":
 		for pickup in pickups:
-			if str(pickup.kind) != "laser": continue
-			var distance: float = (ai.pos as Vector2).distance_squared_to(pickup.pos)
-			if distance < nearest_laser_distance:
-				nearest_laser_distance = distance
-				pickup_target = pickup.pos
-				wants_pickup = true
-				wants_laser = true
+			if str(pickup.kind) == locked_pickup_kind and (pickup.pos as Vector2).distance_to(locked_pickup_pos) < 1.0:
+				locked_pickup_valid = true
+				break
+	if (is_midori or is_kei) and str(ai.weapon) != "laser":
+		if locked_pickup_valid and locked_pickup_kind == "laser":
+			pickup_target = locked_pickup_pos
+			pickup_target_kind = locked_pickup_kind
+			wants_pickup = true
+			wants_laser = true
+		else:
+			var nearest_laser_distance := INF
+			for pickup in pickups:
+				if str(pickup.kind) != "laser": continue
+				var distance: float = (ai.pos as Vector2).distance_squared_to(pickup.pos)
+				if distance < nearest_laser_distance:
+					nearest_laser_distance = distance
+					pickup_target = pickup.pos
+					pickup_target_kind = str(pickup.kind)
+					wants_pickup = true
+					wants_laser = true
 	if not wants_laser and str(ai.weapon) == "normal" and int(ai.burst_remaining) <= 0:
-		var nearest_pickup_distance := INF
-		for pickup in pickups:
-			var pickup_position: Vector2 = pickup.pos
-			var distance: float = (ai.pos as Vector2).distance_squared_to(pickup_position)
-			if distance < nearest_pickup_distance:
-				nearest_pickup_distance = distance
-				pickup_target = pickup_position
-				wants_pickup = true
+		if locked_pickup_valid and not wants_laser:
+			pickup_target = locked_pickup_pos
+			pickup_target_kind = locked_pickup_kind
+			wants_pickup = true
+		else:
+			var nearest_pickup_distance := INF
+			for pickup in pickups:
+				var pickup_position: Vector2 = pickup.pos
+				var distance: float = (ai.pos as Vector2).distance_squared_to(pickup_position)
+				if distance < nearest_pickup_distance:
+					nearest_pickup_distance = distance
+					pickup_target = pickup_position
+					pickup_target_kind = str(pickup.kind)
+					wants_pickup = true
+	if wants_pickup:
+		ai.pickup_target_pos = pickup_target
+		ai.pickup_target_kind = pickup_target_kind
+	elif not locked_pickup_valid:
+		ai.pickup_target_pos = Vector2(-INF, -INF)
+		ai.pickup_target_kind = ""
 	# A visible nearby opponent takes precedence over a distant pickup.
 	if not wants_laser and has_sight and (kei_rage or (ai.pos as Vector2).distance_to(opponent.pos) < 320.0):
 		wants_pickup = false
@@ -1100,6 +1132,7 @@ func update_ai(index: int, delta: float) -> void:
 	if not wants_pickup and not has_sight and not is_nan(float(ai.attack_angle)): desired = float(ai.attack_angle)
 	var diff: float = wrapf(desired - float(ai.angle), -PI, PI)
 	var turn: float = 0.0 if absf(diff) < 0.035 else clampf(diff * 2.7, -1.0, 1.0)
+	var turn_skill := KEI_RAGE_COMBAT_SCALE if kei_rage and has_sight and not wants_pickup else skill
 	var distance_to_player: float = ai.pos.distance_to(opponent.pos)
 	var drive: float = clampf((1.25 - absf(diff)) / 0.7, 0.15, 1.0)
 	if not wants_pickup and not has_sight and not is_nan(float(ai.attack_angle)): drive = 0.0
@@ -1125,17 +1158,17 @@ func update_ai(index: int, delta: float) -> void:
 		if str(ai.weapon) == "laser":
 			if is_yuzu:
 				turn_scale = 0.48
-			elif str(ai.name) == "凯伊":
+			elif is_kei and not kei_rage:
 				turn_scale = 0.80
-		move_tank(index, drive, steering * skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * movement_scale)
+		move_tank(index, drive, steering * turn_skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * movement_scale)
 	ai = tanks[index]
 	var player_angle: float = (ai.pos as Vector2).angle_to_point(opponent.pos as Vector2) + float(ai.get("aim_bias", 0.0))
 	var firing_angle: float = player_angle if has_sight else float(ai.attack_angle)
 	var aim_error: float = INF if is_nan(firing_angle) else absf(wrapf(firing_angle - float(ai.angle), -PI, PI))
-	var fire_skill := ai_laser_skill(index) if str(ai.weapon) == "laser" else skill
-	var fire_tolerance := lerpf(0.09, ai_fire_tolerance, fire_skill)
+	var fire_skill := KEI_RAGE_COMBAT_SCALE if kei_rage else (ai_laser_skill(index) if str(ai.weapon) == "laser" else skill)
+	var fire_tolerance := lerpf(0.09, ai_fire_tolerance, minf(fire_skill, 1.0))
 	var is_kei_laser := str(ai.name) == "凯伊" and str(ai.weapon) == "laser"
-	if has_sight and aim_error < fire_tolerance and float(ai.cooldown) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())):
+	if has_sight and aim_error < fire_tolerance and float(ai.cooldown) <= 0.0 and int(ai.burst_remaining) <= 0 and (not (is_midori or (is_kei and has_shared_laser) or kei_rage) or (not immediate_threat and Vector2(ai.danger_velocity).is_zero_approx())):
 		if rng.randf() <= fire_skill and not circle_hits_wall(Vector2(ai.pos) + Vector2.from_angle(float(ai.angle)) * MUZZLE_OFFSET, BULLET_R):
 			if is_midori and str(ai.weapon) == "normal" and int(ai.burst_remaining) <= 0:
 				var safe_angle := _safe_ai_aim(index, target_index, float(ai.angle), "minigun")
@@ -1219,7 +1252,7 @@ func find_laser_bank_angle(owner: int, target: int) -> float:
 	var origin: Vector2 = shooter.pos
 	var destination: Vector2 = tanks[target].pos
 	var old_target_pos := Vector2(shooter.get("laser_search_target_pos", destination))
-	# Keep the incremental scan alive while Midori walks. Each candidate is still
+	# Keep the incremental scan alive while the shooter moves. Each candidate is still
 	# validated against the live tank positions before it can be fired.
 	if int(shooter.get("laser_search_target", -1)) != target or Vector2(shooter.get("laser_search_origin", Vector2.ZERO)).distance_to(origin) > 200.0 or old_target_pos.distance_to(destination) > 42.0:
 		shooter.laser_search_target = target
@@ -1676,8 +1709,8 @@ func fire(index: int) -> void:
 	if weapon == "laser":
 		fire_laser(index)
 		play_sound(sound_shoot, 1.35)
-		t.cooldown = 0.0 if index == 0 else (0.12 if momoi_power_laser else 0.55)
-		if not momoi_power_laser:
+		t.cooldown = 0.0 if index == 0 else (0.12 if momoi_power_laser else (0.55 / KEI_RAGE_COMBAT_SCALE if kei_rage else 0.55))
+		if not momoi_power_laser and not kei_rage:
 			t.ammo -= 1
 			if t.ammo <= 0: t.weapon = "normal"
 		tanks[index] = t
@@ -1715,7 +1748,7 @@ func fire(index: int) -> void:
 	elif bool(t.boss_unit):
 		t.cooldown = ai_minigun_cooldown if weapon == "minigun" else 0.20
 	else:
-		t.cooldown = 0.12 if kei_rage else (0.10 if weapon == "minigun" else 0.34)
+		t.cooldown = 0.12 / KEI_RAGE_COMBAT_SCALE if kei_rage else (0.10 if weapon == "minigun" else 0.34)
 	if weapon != "normal":
 		t.ammo -= 1
 		if t.ammo <= 0: t.weapon = "normal"
@@ -1864,7 +1897,7 @@ func update_pickups(delta: float) -> void:
 		for ti in tanks.size():
 			if not tanks[ti].alive: continue
 			if momoi_cheat_active and str(tanks[ti].name) == "才羽桃井": continue
-			if str(tanks[ti].name) == "才羽绿" and str(tanks[ti].weapon) == "laser": continue
+			if str(tanks[ti].name) in ["才羽绿", "凯伊"] and str(tanks[ti].weapon) == "laser": continue
 			if tanks[ti].pos.distance_to(pickups[pi].pos) < TANK_R + 16.0:
 				var t := tanks[ti]
 				t.weapon = pickups[pi].kind

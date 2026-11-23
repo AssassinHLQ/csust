@@ -37,6 +37,7 @@ var _stream_nodes: Array[Node] = []
 var _stream_instance_base := 0
 var _stream_instance_count := 0
 var _stream_capacity_splats := 0
+var _stream_projection_capacity_splats := 0
 var _stream_slot_splats := 0
 var _stream_arena_slots := 0
 var _stream_payload_slots := 0
@@ -101,7 +102,7 @@ func get_stream_capacity_splats() -> int:
 	return _stream_capacity_splats
 
 func get_stream_projection_capacity_splats() -> int:
-	return _stream_arena_slots * _stream_slot_splats
+	return _stream_projection_capacity_splats
 
 func get_stream_slot_splats() -> int:
 	return _stream_slot_splats
@@ -277,12 +278,14 @@ func _sync_scene_resources(force_rebuild: bool) -> Dictionary:
 	# GPU buffer with one stride.
 	_prune_stream_nodes()
 	var previous_stream_capacity := _stream_capacity_splats
+	var previous_stream_projection_capacity := _stream_projection_capacity_splats
 	var previous_stream_slots := _stream_arena_slots
 	var previous_stream_slot_splats := _stream_slot_splats
 	var previous_stream_base := _stream_instance_base
 	_stream_instance_base = next_instance_index
 	_stream_instance_count = 0
 	_stream_capacity_splats = 0
+	_stream_projection_capacity_splats = 0
 	_stream_slot_splats = 0
 	_stream_arena_slots = 0
 	_stream_payload_slots = 0
@@ -349,6 +352,10 @@ func _sync_scene_resources(force_rebuild: bool) -> Dictionary:
 		_stream_runtimes.append(stream_runtime)
 		_stream_arena_slots += int(stream_runtime.directory_slots())
 		_stream_payload_slots += slots
+		if stream_runtime.has_method("projection_capacity_splats"):
+			_stream_projection_capacity_splats += int(stream_runtime.call("projection_capacity_splats"))
+		else:
+			_stream_projection_capacity_splats += int(stream_runtime.directory_slots()) * _stream_slot_splats
 		_stream_instance_count += models.size()
 		next_instance_index += models.size()
 	_stream_capacity_splats = _stream_payload_slots * _stream_slot_splats
@@ -377,6 +384,7 @@ func _sync_scene_resources(force_rebuild: bool) -> Dictionary:
 	var instance_count_changed := next_instance_index != _instance_count
 	var instance_transforms_size_changed := merged_instance_transforms_byte.size() != _instance_transforms_byte.size()
 	var stream_geometry_changed := _stream_capacity_splats != previous_stream_capacity \
+		or _stream_projection_capacity_splats != previous_stream_projection_capacity \
 		or _stream_arena_slots != previous_stream_slots \
 		or _stream_slot_splats != previous_stream_slot_splats \
 		or _stream_instance_base != previous_stream_base

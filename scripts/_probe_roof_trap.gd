@@ -100,7 +100,7 @@ func _run() -> void:
 	if boss == null:
 		quit(1)
 		return
-	_ok(boss.max_health == 6600.0, "倭瓜优香血量 %.0f" % boss.max_health)
+	_ok(boss.max_health == 2200.0, "倭瓜优香保持基础血量 %.0f" % boss.max_health)
 	_ok(boss.respawn_on_death == false, "respawn_on_death = false（不会复活）")
 	print("[probe] 镜头锁定 = %s" % str(p.look_locked()))
 	var to_boss := (boss.global_position + Vector3(0, 1.6, 0) - p.cam.global_position).normalized()

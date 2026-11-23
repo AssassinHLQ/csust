@@ -12,7 +12,14 @@ extends SceneTree
 ##   godot --headless --path . --script res://scripts/_verify_esports_play.gd -- --no-capture
 
 const SCRIPT_PATH := "res://scripts/esports_desk_play.gd"
+const GAME_SCRIPT_PATH := "res://scripts/game.gd"
 const LOGO_PATH := "res://assets/story/gamedev_logo.png"
+
+class FakeDeskPlay extends Node3D:
+	var playing := false
+
+	func is_playing() -> bool:
+		return playing
 
 var _fails := 0
 var _checks := 0
@@ -127,7 +134,39 @@ func _init() -> void:
 	_host = script.new() as Node3D
 	_host.name = "FakeDeskPlay"
 	get_root().add_child(_host)
+	_check_perf_overlay_lifecycle()
 	_run.call_deferred()
+
+
+func _check_perf_overlay_lifecycle() -> void:
+	var game_script := load(GAME_SCRIPT_PATH) as Script
+	_check(game_script != null, "性能浮层回归测试能加载 game.gd")
+	if game_script == null:
+		return
+	var game := game_script.new() as Node3D
+	var desk := FakeDeskPlay.new()
+	game.set("_esports_play", desk)
+	game.call("_toggle_perf_overlay")
+	var overlay := game.get("_perf_layer") as CanvasLayer
+	_check(overlay != null and overlay.visible, "小游戏未开始时性能浮层可见")
+	if overlay == null:
+		game.free()
+		desk.free()
+		return
+	desk.playing = true
+	game.call("_tick_perf_overlay", 1.0 / 60.0)
+	_check(not overlay.visible, "小游戏进入 PLAY 后性能浮层隐藏")
+	desk.playing = false
+	game.call("_tick_perf_overlay", 1.0 / 60.0)
+	_check(overlay.visible, "退出 PLAY 后恢复原有显示状态")
+	game.call("_toggle_perf_overlay")
+	desk.playing = true
+	game.call("_tick_perf_overlay", 1.0 / 60.0)
+	desk.playing = false
+	game.call("_tick_perf_overlay", 1.0 / 60.0)
+	_check(not overlay.visible, "关闭浮层后退出小游戏也不会重新打开")
+	game.free()
+	desk.free()
 
 
 func _load_logo_like_host() -> Texture2D:
@@ -207,8 +246,8 @@ func _check_ready() -> void:
 	var screens: Array = _host.call("screens")
 	_check(screens.size() == 5, "建出 5 块屏幕贴片（实际 %d 块）" % screens.size())
 	if screens.size() == 5:
-		_check(absf((screens[0] as MeshInstance3D).position.y - 1.16) < 0.01,
-			"屏幕图片已校准到实体显示屏位置 y=1.16")
+		_check(absf((screens[0] as MeshInstance3D).position.y - 1.31) < 0.01,
+			"屏幕图片已校准到实体显示屏位置 y=1.31")
 		var all_off := true
 		for s in screens:
 			if (s as MeshInstance3D).visible:

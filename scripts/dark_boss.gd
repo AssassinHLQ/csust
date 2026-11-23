@@ -109,7 +109,7 @@ func _init() -> void:
 	}
 	collision_factors = Vector3(0.8, 0.9, 0.8)
 	height = 6.0
-	# 这里保留本体基础值 2200；`Boss._ready()` 会按全局规则再乘三，实战血量为 6600。
+	# 暗黑 Boss 保持本体配置的 2200 血量；三倍血量只应用于最终 Boss 优香-恐怖。
 	# 2026-11 增强走的是**技能**（四个轮放），不要在本类重复乘倍率。
 	max_health = 2200.0
 	# 倒下后躺多久：`_ready()` 会再按导出参数 `vanish_delay` 覆盖一次
@@ -471,8 +471,8 @@ func _make_disc(center: Vector3, radius: float, col: Color) -> MeshInstance3D:
 	mat.emission_energy_multiplier = 1.6
 	mi.material_override = mat
 	mi.scale = Vector3(radius, 1.0, radius)
-	mi.global_position = center + Vector3(0.0, 0.04, 0.0)
 	add_child(mi)
+	mi.global_position = center + Vector3(0.0, 0.04, 0.0)
 	_marks.append(mi)
 	return mi
 
@@ -495,8 +495,8 @@ func _make_pillar(top_center: Vector3) -> MeshInstance3D:
 	mat.emission = Color(SLAM_COL.r, SLAM_COL.g, SLAM_COL.b)
 	mat.emission_energy_multiplier = 1.8
 	mi.material_override = mat
-	mi.global_position = top_center
 	add_child(mi)
+	mi.global_position = top_center
 	_marks.append(mi)
 	return mi
 

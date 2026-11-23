@@ -37,18 +37,22 @@ const SLIDES := [
 ]
 const SLIDE_SECONDS := 9.5
 const SLIDE_CROPS := [
+	Vector4(0.05, 0.0, 0.05, 0.0), Vector4(0.05, 0.0, 0.05, 0.0),
+	Vector4(0.05, 0.0, 0.05, 0.0), Vector4(0.05, 0.0, 0.05, 0.0),
+	Vector4(0.05, 0.0, 0.05, 0.0), Vector4(0.05, 0.0, 0.05, 0.0),
+	Vector4(0.05, 0.0, 0.05, 0.0),
+	Vector4(0.08, 0.0, 0.08, 0.0), Vector4(0.08, 0.0, 0.08, 0.0),
 	Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
-	Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
-	Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
-	Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
+	Vector4(0.08, 0.0, 0.08, 0.0), Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,
 ]
 const SLIDE_AXES := [
+	SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL,
+	SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.AUTO, SlideAxis.AUTO,
+	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO,
 	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.AUTO,
-	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.HORIZONTAL, SlideAxis.HORIZONTAL,
-	SlideAxis.HORIZONTAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL, SlideAxis.VERTICAL,
-	SlideAxis.AUTO, SlideAxis.AUTO, SlideAxis.VERTICAL, SlideAxis.AUTO, SlideAxis.AUTO,
 	SlideAxis.AUTO,
 ]
+const SLIDE_ZOOM := 1.08
 const SLIDE_DURATIONS := [
 	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS,
 	SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS, SLIDE_SECONDS,
@@ -110,10 +114,12 @@ static func slide_total_duration() -> float:
 	return result
 
 
-static func slide_axis(index: int, image_size: Vector2) -> int:
+static func slide_axis(index: int, image_size: Vector2, viewport_size: Vector2 = PAGE) -> int:
 	if index >= 0 and index < SLIDE_AXES.size() and SLIDE_AXES[index] != SlideAxis.AUTO:
 		return SLIDE_AXES[index]
-	return SlideAxis.HORIZONTAL if image_size.x >= image_size.y else SlideAxis.VERTICAL
+	# Match the pan to the image shape after cropping.
+	return SlideAxis.VERTICAL if image_size.x / image_size.y < viewport_size.x / viewport_size.y \
+		else SlideAxis.HORIZONTAL
 
 
 func start(world: Node, resume_track: String = "mondrian") -> void:
@@ -314,10 +320,16 @@ func _update_slide(seconds: float) -> void:
 		_request_slide((index + 1) % SLIDES.size())
 	var image_size := _slide.texture.get_size()
 	var viewport_size := get_viewport().get_visible_rect().size
-	# 完整显示图片，允许黑边，避免为了铺满 16:9 画面而截掉内容。
-	var scale_factor := minf(viewport_size.x / image_size.x, viewport_size.y / image_size.y)
+	var axis := slide_axis(index, image_size, viewport_size)
+	# Cover the viewport and keep enough overscan to make even near-16:9 slides visibly move.
+	var scale_factor := maxf(viewport_size.x / image_size.x, viewport_size.y / image_size.y) * SLIDE_ZOOM
 	_slide.size = image_size * scale_factor
-	_slide.position = (viewport_size - _slide.size) * 0.5
+	var overflow := _slide.size.y - viewport_size.y if axis == SlideAxis.VERTICAL \
+		else _slide.size.x - viewport_size.x
+	if axis == SlideAxis.VERTICAL:
+		_slide.position = Vector2((viewport_size.x - _slide.size.x) * 0.5, -overflow * slide_progress)
+	else:
+		_slide.position = Vector2(-overflow * slide_progress, (viewport_size.y - _slide.size.y) * 0.5)
 
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:

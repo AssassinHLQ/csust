@@ -73,10 +73,18 @@ func _run() -> void:
 	_check(gun._pick_target() == null and gun.ray_calls == count, "far candidate does not query campus triangles")
 	gun.skill = gun.Skill.SNIPE
 	_check(gun._pick_skill_target(70) == null and gun.ray_calls == count, "far skill candidate does not query campus triangles")
+	target.add_to_group("bosses")
 	target.position = Vector3(0, 0, 20)
 	_check(gun._pick_target() == null and gun.ray_calls == count, "candidate behind shooter does not query campus triangles")
 	target.position = Vector3(0, 0, -20)
 	_check(gun._pick_target() == target, "near visible target remains eligible")
+	_check(gun._pick_skill_target(70) == target, "normal boss remains eligible for companion skill")
+	target.add_to_group("flying_pig_yuuka")
+	var skill_rays := gun.ray_calls
+	_check(gun._pick_skill_target(70) == null and gun.ray_calls == skill_rays,
+		"flying pig Yuuka is excluded from companion skill targeting")
+	target.remove_from_group("flying_pig_yuuka")
+	target.remove_from_group("bosses")
 	_check(gun._pick_skill_target(70) == null, "普通目标只走普攻，不会被技能锁定")
 	print("[companion-targeting] RESULT %d passed / %d failed" % [_passed, _failed])
 	target.free()

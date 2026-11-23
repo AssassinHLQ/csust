@@ -5,6 +5,7 @@ const APP_ICON: Texture2D = preload("res://icon.png")
 const SceneFlow := preload("res://scripts/scene_flow.gd")
 ## 开发者模式开关（全静态）。F3 归本脚本处理 —— 开帧率浮层 + 切这个开关。
 const DevMode := preload("res://scripts/dev_mode.gd")
+const BankCard := preload("res://scripts/bank_card.gd")
 ## 609 画室桌上的十颗 9950X3D（隐藏福利）。单独一个场景，方便在编辑器里拖位置。
 const ROOM609_CPUS := preload("res://scenes/room609_cpus.tscn")
 ## 商店东侧延长的地块与游戏开发部部室直接摆在 `scenes/game.tscn` 里
@@ -153,6 +154,7 @@ const PERF_REFRESH := 0.2
 var _perf_layer: CanvasLayer
 var _perf_label: Label
 var _perf_clock := 0.0
+var _perf_overlay_requested := false
 ## 自由摄像头（开发者模式 F7 懒建；见 `_toggle_free_cam()`）
 var _free_cam: Camera3D
 ## 最近 120 帧的真实帧间隔（ms）。p99 比平均帧率有用得多：
@@ -208,7 +210,20 @@ func _input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		_keys_seen += 1
 		if not key.echo:
-			if key.keycode == PERF_KEY or key.physical_keycode == PERF_KEY:
+			if key.keycode == KEY_F2 or key.physical_keycode == KEY_F2:
+				if not DevMode.is_on():
+					print("[Dev] F2：先按 F3 开启开发者模式")
+					get_viewport().set_input_as_handled()
+					return
+				var futures := get_tree().get_first_node_in_group("futures")
+				if futures != null and futures.has_method("add_bank"):
+					futures.call("add_bank", 999999, "开发者模式 F2")
+				else:
+					BankCard.add(999999)
+				print("[Dev] F2 银行卡 +¥999,999（余额 %s）" % BankCard.format_yuan(BankCard.balance()))
+				get_viewport().set_input_as_handled()
+				return
+			elif key.keycode == PERF_KEY or key.physical_keycode == PERF_KEY:
 				_toggle_perf_overlay()
 				# ⚠️ F3 **不要** `set_input_as_handled()`：`player.gd::_input` 排在
 				#    本函数**之后**（树里 Player 在前），一吃掉 player 那半边的
@@ -321,18 +336,22 @@ func _player_state() -> String:
 
 ## ── F3 性能浮层 ──
 func _toggle_perf_overlay() -> void:
-	if _is_player_in_esports_room():
-		if _perf_layer != null:
-			_perf_layer.visible = false
-		return
 	if _perf_layer == null:
 		_build_perf_overlay()
-	_perf_layer.visible = not _perf_layer.visible
+	_perf_overlay_requested = not _perf_overlay_requested
+	_sync_perf_overlay_visibility()
 	_perf_clock = 0.0
-	if _perf_layer.visible:
-		_update_perf_overlay()
+	if _perf_overlay_requested:
+		if _perf_layer.visible:
+			_update_perf_overlay()
 	else:
 		print("[Game] F3 性能浮层：关")
+
+
+func _sync_perf_overlay_visibility() -> void:
+	if _perf_layer == null:
+		return
+	_perf_layer.visible = _perf_overlay_requested and not _is_esports_minigame_playing()
 
 
 func _build_perf_overlay() -> void:
@@ -360,10 +379,10 @@ func _build_perf_overlay() -> void:
 
 
 func _tick_perf_overlay(delta: float) -> void:
-	if _perf_layer != null and _is_player_in_esports_room():
-		_perf_layer.visible = false
+	if _perf_layer == null:
 		return
-	if _perf_layer == null or not _perf_layer.visible:
+	_sync_perf_overlay_visibility()
+	if not _perf_layer.visible:
 		return
 	_perf_dts.append(delta * 1000.0)
 	if _perf_dts.size() > PERF_WINDOW:
@@ -381,10 +400,10 @@ func _tick_perf_overlay(delta: float) -> void:
 	_update_perf_overlay()
 
 
-func _is_player_in_esports_room() -> bool:
-	var room := get_node_or_null("EsportsRoom")
-	var area := room.get_node_or_null("MusicZone") as Area3D if room != null else null
-	return area != null and _player != null and area.get_overlapping_bodies().has(_player)
+func _is_esports_minigame_playing() -> bool:
+	return _esports_play != null and is_instance_valid(_esports_play) \
+		and _esports_play.has_method("is_playing") \
+		and bool(_esports_play.call("is_playing"))
 
 
 func _update_perf_overlay() -> void:

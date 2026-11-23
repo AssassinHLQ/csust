@@ -36,6 +36,9 @@ signal boss_spawned(boss: Node3D)
 signal finished
 
 const BARRIER_SHADER := preload("res://shaders/arena_barrier.gdshader")
+const BOSS_DOMAIN_SHADER := preload("res://shaders/boss_domain.gdshader")
+const BOSS_RIFT_SHADER := preload("res://shaders/boss_rift.gdshader")
+const BOSS_RIFT_SLASH_SHADER := preload("res://shaders/boss_rift_slash.gdshader")
 const BOSS_SCRIPT := preload("res://scripts/yuuka_horror_boss.gd")
 const SKY_PATH := "res://assets/sky/sky_doom.jpg"
 ## `scripts/music.gd` 里这一首的逻辑名（Encroached Sky）
@@ -569,55 +572,134 @@ func _restore_sky() -> void:
 	print("[ArenaLock] 天空 / 雾 / 环境光 已还原")
 
 
-## 登场特效：一道冲天红柱 + 一圈地面冲击环。
+## 登场特效：短促能量柱、动态封印阵和向外扩散的红色冲击波。
 func _spawn_fx(at: Vector3) -> void:
 	Sfx.play("ex_fire", -3.0)
 
+	var domain := MeshInstance3D.new()
+	domain.name = "SpawnSigil"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.0, 2.0)
+	domain.mesh = plane
+	var domain_mat := ShaderMaterial.new()
+	domain_mat.shader = BOSS_DOMAIN_SHADER
+	domain_mat.set_shader_parameter("phase_strength", 1.5)
+	domain_mat.set_shader_parameter("core_color", Color(0.42, 0.008, 0.025, 1.0))
+	domain_mat.set_shader_parameter("edge_color", Color(1.0, 0.20, 0.09, 1.0))
+	domain.material_override = domain_mat
+	domain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	domain.position = at + Vector3.UP * 0.30
+	domain.scale = Vector3(0.2, 1.0, 0.2)
+	add_child(domain)
+	var domain_tween := create_tween()
+	domain_tween.set_parallel(true)
+	domain_tween.tween_property(domain, "scale", Vector3(12.0, 1.0, 12.0), 1.15) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	domain_tween.tween_property(domain_mat, "shader_parameter/phase_strength", 0.0, 1.65)
+	domain_tween.chain().tween_callback(domain.queue_free)
+
 	var pillar := MeshInstance3D.new()
-	pillar.name = "SpawnPillar"
+	pillar.name = "SpawnRift"
 	var cm := CylinderMesh.new()
-	cm.top_radius = 7.0
-	cm.bottom_radius = 10.0
-	cm.height = 120.0
-	cm.radial_segments = 32
+	cm.top_radius = 2.0
+	cm.bottom_radius = 3.4
+	cm.height = 22.0
+	cm.radial_segments = 48
 	cm.rings = 1
 	pillar.mesh = cm
-	pillar.material_override = _additive(Color(1.0, 0.24, 0.12, 0.45))
+	var rift_mat := ShaderMaterial.new()
+	rift_mat.shader = BOSS_RIFT_SHADER
+	rift_mat.set_shader_parameter("intensity", 1.35)
+	rift_mat.set_shader_parameter("rift_color", Color(1.0, 0.025, 0.012))
+	pillar.material_override = rift_mat
 	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pillar.position = at + Vector3(0.0, 60.0, 0.0)
+	pillar.position = at + Vector3(0.0, 11.0, 0.0)
+	pillar.scale = Vector3(0.22, 0.015, 0.22)
 	add_child(pillar)
 	var tw1 := create_tween()
 	tw1.set_parallel(true)
-	tw1.tween_property(pillar, "scale", Vector3(1.9, 1.0, 1.9), 1.9)
-	if pillar.material_override is StandardMaterial3D:
-		tw1.tween_property(pillar.material_override, "albedo_color:a", 0.0, 1.9)
+	tw1.tween_property(pillar, "scale", Vector3(1.0, 1.0, 1.0), 0.38) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw1.tween_property(rift_mat, "shader_parameter/intensity", 0.0, 1.2)
 	tw1.chain().tween_callback(pillar.queue_free)
+
+	var camera := get_viewport().get_camera_3d()
+	for i in 2:
+		var slash := MeshInstance3D.new()
+		slash.name = "RiftSlash%d" % i
+		var slash_mesh := QuadMesh.new()
+		slash_mesh.size = Vector2(13.0, 22.0)
+		slash.mesh = slash_mesh
+		var slash_mat := ShaderMaterial.new()
+		slash_mat.shader = BOSS_RIFT_SLASH_SHADER
+		slash_mat.set_shader_parameter("intensity", 1.35 - i * 0.18)
+		slash_mat.set_shader_parameter("rift_color", Color(1.0, 0.018, 0.009))
+		slash.material_override = slash_mat
+		slash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slash.position = at + Vector3.UP * 11.0
+		add_child(slash)
+		if camera != null:
+			slash.look_at(camera.global_position, Vector3.UP)
+		else:
+			slash.rotation.y = deg_to_rad(45.0)
+		slash.rotate_object_local(Vector3.FORWARD, deg_to_rad(31.0 + i * 67.0))
+		slash.scale = Vector3(0.12, 0.16, 1.0)
+		var slash_tween := create_tween()
+		slash_tween.set_parallel(true)
+		slash_tween.tween_property(slash, "scale", Vector3(1.0, 1.0, 1.0), 0.32) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		slash_tween.tween_property(slash_mat, "shader_parameter/intensity", 0.0, 1.4)
+		slash_tween.chain().tween_callback(slash.queue_free)
+
+	# Three tilted orbital cuts give the arrival a broken, dimensional silhouette.
+	for i in 3:
+		var orbit := MeshInstance3D.new()
+		orbit.name = "RiftOrbit%d" % i
+		var orbit_mesh := TorusMesh.new()
+		orbit_mesh.inner_radius = 0.975
+		orbit_mesh.outer_radius = 1.0
+		orbit_mesh.rings = 72
+		orbit_mesh.ring_segments = 5
+		orbit.mesh = orbit_mesh
+		orbit.material_override = _additive(Color(1.0, 0.075, 0.035, 0.64 - i * 0.1))
+		orbit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orbit.position = at + Vector3.UP * (9.5 + i * 0.7)
+		orbit.rotation = Vector3(deg_to_rad(64.0 + i * 17.0), deg_to_rad(i * 47.0), 0.0)
+		orbit.scale = Vector3(2.2 + i * 0.55, 7.2 - i * 0.4, 1.0)
+		add_child(orbit)
+		var orbit_tween := create_tween()
+		orbit_tween.set_parallel(true)
+		orbit_tween.tween_property(orbit, "rotation:y", orbit.rotation.y + TAU * (1.0 if i % 2 == 0 else -1.0), 2.2)
+		orbit_tween.tween_property(orbit.material_override, "albedo_color:a", 0.0, 1.6)
+		orbit_tween.chain().tween_callback(orbit.queue_free)
 
 	var ring := MeshInstance3D.new()
 	ring.name = "SpawnRing"
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.86
+	tm.inner_radius = 0.985
 	tm.outer_radius = 1.0
 	tm.rings = 96
 	tm.ring_segments = 6
 	ring.mesh = tm
-	ring.material_override = _additive(Color(1.0, 0.30, 0.15, 0.85))
+	ring.material_override = _additive(Color(1.0, 0.30, 0.15, 0.70))
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.position = at + Vector3(0.0, 0.25, 0.0)
 	add_child(ring)
+	ring.scale = Vector3(0.08, 1.0, 0.08)
 	var tw2 := create_tween()
 	tw2.set_parallel(true)
-	tw2.tween_property(ring, "scale", Vector3(46.0, 1.0, 46.0), 0.9) \
+	tw2.tween_property(ring, "scale", Vector3(12.0, 1.0, 12.0), 0.9) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if ring.material_override is StandardMaterial3D:
 		tw2.tween_property(ring.material_override, "albedo_color:a", 0.0, 1.5)
 	tw2.chain().tween_callback(ring.queue_free)
+	Vfx.burst(self, at + Vector3.UP * 2.0, Color(1.0, 0.09, 0.035), 36, 0.8, 15.0, 0.9, -1.5)
 
 	var light := OmniLight3D.new()
 	light.name = "SpawnLight"
 	light.light_color = Color(1.0, 0.24, 0.14)
-	light.light_energy = 14.0
-	light.omni_range = 70.0
+	light.light_energy = 5.0
+	light.omni_range = 42.0
 	light.position = at + Vector3(0.0, 8.0, 0.0)
 	add_child(light)
 	var tw3 := create_tween()

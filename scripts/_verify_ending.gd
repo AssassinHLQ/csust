@@ -4,6 +4,7 @@ extends SceneTree
 const Ending := preload("res://scripts/ending_pv.gd")
 const CreditsData := preload("res://scripts/credits.gd")
 const MusicLib := preload("res://scripts/music.gd")
+const OffWin := preload("res://scripts/offscreen_window.gd")
 var passed := 0
 var failed := 0
 
@@ -13,6 +14,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await OffWin.apply(self)
 	AudioServer.set_bus_mute(0, true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var sections := CreditsData.ending_sections()
@@ -76,16 +78,40 @@ func _run() -> void:
 				and is_equal_approx(atlas.region.size.x, atlas.atlas.get_width() * (1.0 - crop.x - crop.z))
 				and is_equal_approx(atlas.region.size.y, atlas.atlas.get_height() * (1.0 - crop.y - crop.w)),
 				"图片按配置裁剪 %d" % (i + 1))
+			var start_position := ending._slide.position
 			ending._update_slide(progress + Ending.slide_duration(i) * 0.5)
-			var centered := (root.get_visible_rect().size - ending._slide.size) * 0.5
-			_check(absf(ending._slide.position.x - centered.x) < 0.1
-				and absf(ending._slide.position.y - centered.y) < 0.1,
-				"图片完整居中显示 %d" % (i + 1))
+			var viewport_size := root.get_visible_rect().size
+			var axis := Ending.slide_axis(i, atlas.region.size, viewport_size)
+			var expected_crop := 0.08 if i in [7, 8, 14] else (0.05 if i < 7 else 0.0)
+			_check(is_equal_approx(crop.x, expected_crop) and is_equal_approx(crop.z, expected_crop),
+				"图片左右裁切符合指定范围 %d" % (i + 1))
+			_check(ending._slide.size.x >= viewport_size.x - 0.1
+				and ending._slide.size.y >= viewport_size.y - 0.1,
+				"图片全程铺满窗口 %d" % (i + 1))
+			_check(ending._slide.position.distance_to(start_position) > 20.0,
+				"图片中段有可见平移 %d" % (i + 1))
+			if i < 7:
+				_check(axis == Ending.SlideAxis.VERTICAL
+					and is_equal_approx(Ending.slide_crop(i).x, 0.05)
+					and is_equal_approx(Ending.slide_crop(i).z, 0.05),
+					"前七张左右裁5%%并纵向平移 %d" % (i + 1))
+			if axis == Ending.SlideAxis.VERTICAL:
+				_check(absf(ending._slide.position.y
+					+ (ending._slide.size.y - viewport_size.y) * 0.5) < 0.1
+					and absf(ending._slide.position.x
+					- (viewport_size.x - ending._slide.size.x) * 0.5) < 0.1,
+					"纵向平移到中段且水平居中 %d" % (i + 1))
+			else:
+				_check(absf(ending._slide.position.x
+					+ (ending._slide.size.x - viewport_size.x) * 0.5) < 0.1
+					and absf(ending._slide.position.y
+					+ (ending._slide.size.y - viewport_size.y) * 0.5) < 0.1,
+					"横向平移到中段且垂直居中 %d" % (i + 1))
 	ending._update_slide(Ending.slide_total_duration())
 	_check(ending._slide_index == 0, "十九张图片播放完后循环")
-	_check(ending._slide.size.x <= root.get_visible_rect().size.x + 0.1
-		and ending._slide.size.y <= root.get_visible_rect().size.y + 0.1,
-		"图片完整适配窗口")
+	_check(ending._slide.size.x >= root.get_visible_rect().size.x - 0.1
+		and ending._slide.size.y >= root.get_visible_rect().size.y - 0.1,
+		"图片滚动时铺满窗口")
 	MusicLib.play("mondrian")
 	_check(MusicLib.current().is_empty(), "延迟天空还原不能抢回校园 BGM")
 	var first_y := ending._roll.position.y

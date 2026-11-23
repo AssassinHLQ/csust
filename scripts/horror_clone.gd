@@ -67,6 +67,10 @@ func setup(who: Node3D) -> void:
 func _apply_ghost_skin() -> void:
 	if model == null:
 		return
+	# Yuuka.glb 额外带了多张 Mouth_* 口型网格。它们由完整角色的
+	# 表情动画切换；分身只播待机时若全部保留，会互相叠成一张发白的脸。
+	for n in model.find_children("Mouth_*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).visible = false
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
 		if m.mesh == null or not (m.mesh is ArrayMesh):
@@ -80,10 +84,11 @@ func _apply_ghost_skin() -> void:
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if src != null and src.albedo_texture != null:
 				mat.albedo_texture = src.albedo_texture
-			mat.albedo_color = Color(1.0, 0.42, 0.46, 0.62)
+			# 暗红透明影：保留脸、头发和服装的明暗，不把整张脸洗成粉白。
+			mat.albedo_color = Color(0.62, 0.20, 0.25, 0.72)
 			mat.emission_enabled = true
-			mat.emission = Color(1.0, 0.10, 0.12)
-			mat.emission_energy_multiplier = 0.45
+			mat.emission = Color(0.48, 0.025, 0.04)
+			mat.emission_energy_multiplier = 0.18
 			m.set_surface_override_material(s, mat)
 
 

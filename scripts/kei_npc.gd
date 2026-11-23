@@ -78,6 +78,37 @@ const LINES_BROKE := [
 ]
 
 
+## ── 配音（2026-11-07 加）──────────────────────────────────────────────────
+## 文件在 `story/voice/kei/`，由 `tools/gen_kei_voice.py` 用 GPT-SoVITS 生成
+## （音色 = `D:\BaiduNetdiskDownload\凯伊` 的 KaiYi 权重；爱丽丝那两句用 AiLiSi）。
+##
+## 命名与 `SCENE_HEAD` / `LINES_*` 一一对应：
+##   kei_h1..h4 → SCENE_HEAD 四句；kei_deal_1..2 / kei_done_1..2 /
+##   kei_broke_1..2 / kei_back → 后面各常量。
+##
+## ⚠️ 配音文本与显示文本**故意不完全一样**：`♥`(U+2665) 会让 GPT-SoVITS 服务端
+##    GBK 编码报错（HTTP 400），颜文字也念不出来，所以 `kei_h3` 念的是
+##    「凯伊，便宜点，球球了！」。**对话框照旧显示原文**，只有声音不同。
+const VOICE_HEAD := ["kei_h1", "kei_h2", "kei_h3", "kei_h4"]
+const VOICE_DONE_DEAL := ["kei_deal_1", "kei_deal_2"]
+const VOICE_DONE := ["kei_done_1", "kei_done_2"]
+const VOICE_BROKE := ["kei_broke_1", "kei_broke_2"]
+## 选项「等等，我再想想」里那一句
+const VOICE_BACK := "kei_back"
+
+const VOICE_DIR := "kei/"
+
+
+## 把配音名套到一条 say 步骤上。
+## `story_script.gd` 那条 `@voice` 用的是裸名字，`story/voice/README.md` 写了
+## 「名字可以是中文，可以分目录」—— 这里统一带 `kei/` 前缀，文件就落在子目录里，
+## 不跟 `shop/` 和开头旁白抢名字空间。
+static func _say(who: String, text: String, voice: String = "") -> Dictionary:
+	var st := {"kind": "say", "who": who, "text": text}
+	if voice != "":
+		st["voice"] = VOICE_DIR + voice
+	return st
+
 var _hint: Label3D
 var _in_range := false
 ## ⚠️ 名字不能叫 `_player` —— `companion.gd` 里已经有一个同名成员，
@@ -180,21 +211,20 @@ func _talk(d: DialogueBox) -> void:
 
 	if MechState.carrier_unlocked():
 		var done: Array = []
-		for line in LINES_DONE:
-			done.append({"kind": "say", "who": SPEAKER, "text": String(line)})
+		for i in LINES_DONE.size():
+			done.append(_say(SPEAKER, String(LINES_DONE[i]), VOICE_DONE[i]))
 		d.play_steps(done, "kei_npc_done")
 		return
 
 	var bal := BankCard.balance()
 	var steps: Array = []
-	for line in SCENE_HEAD:
-		var st: Dictionary = (line as Dictionary).duplicate()
-		st["kind"] = "say"
-		steps.append(st)
+	for i in SCENE_HEAD.size():
+		var line: Dictionary = SCENE_HEAD[i]
+		steps.append(_say(String(line["who"]), String(line["text"]), VOICE_HEAD[i]))
 
 	if bal <= 0:
-		for line in LINES_BROKE:
-			steps.append({"kind": "say", "who": SPEAKER, "text": String(line)})
+		for i in LINES_BROKE.size():
+			steps.append(_say(SPEAKER, String(LINES_BROKE[i]), VOICE_BROKE[i]))
 		d.play_steps(steps, "kei_npc_broke")
 		print("[Kei] 卡上 %s，不成交" % BankCard.format_yuan(bal))
 		return
@@ -207,11 +237,11 @@ func _talk(d: DialogueBox) -> void:
 				"data": {"amount": bal, "label": "阿比·舒（修复完好的机甲）"}},
 			{"kind": "narrate", "text": "银行卡 -%s，余额 %s。" % [
 				BankCard.format_yuan(bal), BankCard.format_yuan(0)]},
-			{"kind": "say", "who": SPEAKER, "text": LINES_DONE_DEAL[0]},
-			{"kind": "say", "who": SPEAKER, "text": LINES_DONE_DEAL[1]},
+			_say(SPEAKER, String(LINES_DONE_DEAL[0]), VOICE_DONE_DEAL[0]),
+			_say(SPEAKER, String(LINES_DONE_DEAL[1]), VOICE_DONE_DEAL[1]),
 		]},
 		{"text": "等等，我再想想", "then": [
-			{"kind": "say", "who": SPEAKER, "text": "……行。残骸我先收着。"},
+			_say(SPEAKER, "……行。残骸我先收着。", VOICE_BACK),
 		]},
 	]})
 	d.play_steps(steps, "kei_npc")

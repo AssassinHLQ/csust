@@ -96,6 +96,8 @@ static func generate_from_snapshot_settings(
 	if voxel_size <= 0.0:
 		return COMMON.failure("voxel_size must be positive.")
 	source_bounds = _grow_bounds_for_scene_modes(source_bounds, settings, voxel_size)
+	if settings["grid_bounds"] is AABB:
+		source_bounds = settings["grid_bounds"]
 
 	COMMON.report_progress(control, "Creating aligned voxel grid", 0.16)
 	var grid_result := _create_aligned_grid(source_bounds, voxel_size)
@@ -120,7 +122,7 @@ static func generate_from_snapshot_settings(
 		return COMMON.failure("Voxelization produced no solid voxels. Lower opacity_cutoff or voxel_size.")
 
 	phase_started = Time.get_ticks_msec()
-	var cleanup_result: Dictionary = VOXELIZER_SCRIPT.cleanup(grid, control)
+	var cleanup_result: Dictionary = VOXELIZER_SCRIPT.cleanup(grid, control, settings["min_component_voxels"])
 	var cleanup_msec := Time.get_ticks_msec() - phase_started
 	if not cleanup_result.get("ok", false):
 		return COMMON.forward_failure(cleanup_result, "Voxel cleanup failed.")
@@ -313,6 +315,15 @@ static func normalize_settings(raw_settings: Dictionary) -> Dictionary:
 	var seed_value: Variant = raw_settings.get("seed", Vector3.ZERO)
 	var floor_y_sign := float(raw_settings.get("floor_y_sign", 1.0))
 	var keep_grid := bool(raw_settings.get("keep_grid", false))
+	var min_component_voxels := int(raw_settings.get("min_component_voxels", 0))
+	var grid_bounds: Variant = raw_settings.get("grid_bounds", null)
+	if grid_bounds != null:
+		if not grid_bounds is AABB:
+			return COMMON.failure("grid_bounds must be an AABB.")
+		if not grid_bounds.position.is_finite() or not grid_bounds.size.is_finite() or grid_bounds.size.x <= 0.0 or grid_bounds.size.y <= 0.0 or grid_bounds.size.z <= 0.0:
+			return COMMON.failure("grid_bounds must be finite and have positive dimensions.")
+	if min_component_voxels < 0:
+		return COMMON.failure("min_component_voxels must be non-negative.")
 	if not is_finite(voxel_size) or voxel_size < 0.0:
 		return COMMON.failure("voxel_size must be zero (auto) or a finite positive number.")
 	if not is_finite(opacity_cutoff) or opacity_cutoff <= 0.0 or opacity_cutoff >= 1.0:
@@ -349,6 +360,8 @@ static func normalize_settings(raw_settings: Dictionary) -> Dictionary:
 			"seed": seed_value,
 			"floor_y_sign": signf(floor_y_sign),
 			"keep_grid": keep_grid,
+			"min_component_voxels": min_component_voxels,
+			"grid_bounds": grid_bounds,
 		},
 	}
 

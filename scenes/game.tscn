@@ -13,12 +13,11 @@
 [ext_resource type="PackedScene" uid="uid://do0red3si3ulj" path="res://scenes/parkour.tscn" id="13_parkour"]
 [ext_resource type="Script" uid="uid://cudybn0ajlrj6" path="res://scripts/sensei_npc.gd" id="14_sensei"]
 [ext_resource type="PackedScene" path="res://scenes/shop_baked.tscn" id="15_shopbaked"]
-[ext_resource type="PackedScene" path="res://scenes/mondrian_house_baked.tscn" id="16_mondrian_baked"]
+[ext_resource type="PackedScene" uid="uid://dcrdyojm4whuy" path="res://scenes/mondrian_house_baked.tscn" id="16_mondrian_baked"]
 [ext_resource type="PackedScene" path="res://scenes/room609_proxy_baked.tscn" id="17_roomproxy"]
-[ext_resource type="PackedScene" path="res://scenes/scene_gate.tscn" id="18_gate"]
 [ext_resource type="PackedScene" path="res://scenes/lot_east.tscn" id="19_lot_east"]
-[ext_resource type="PackedScene" path="res://scenes/gamedev_room.tscn" id="20_gamedev_room"]
-[ext_resource type="PackedScene" path="res://scenes/esports_room.tscn" id="21_esports_room"]
+[ext_resource type="PackedScene" uid="uid://byoy2vmk2ltw3" path="res://scenes/gamedev_room.tscn" id="20_gamedev_room"]
+[ext_resource type="PackedScene" uid="uid://b0kmhdgpa68qn" path="res://scenes/esports_room.tscn" id="21_esports_room"]
 [ext_resource type="PackedScene" path="res://scenes/shop_deck.tscn" id="22_shopdeck"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_arena"]
@@ -237,16 +236,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52.6, 0, 2)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.443455, 0.01, -6.920073)
 
 [node name="EsportsRoom" parent="." unique_id=562515769 instance=ExtResource("21_esports_room")]
-visible = false
 transform = Transform3D(1.35375, 0, 0, 0, -1.5, 0, 0, 0, -1.35375, 53.26548, 4.865, 13.256798)
+visible = false
 
 [node name="MondrianHouse" parent="." unique_id=2115650812 instance=ExtResource("16_mondrian_baked")]
-
-[node name="MondrianGate" parent="MondrianHouse" unique_id=952632126 instance=ExtResource("18_gate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 4.2, -5.58)
-gate_id = "MondrianGate2F"
-title = "门厅 · 下一场景"
-prompt = "按 F 进入门厅"
 
 [node name="RoomProxy" parent="." unique_id=218846506 instance=ExtResource("17_roomproxy")]
 
@@ -363,21 +356,11 @@ model_path = "res://models/companions/Momoi.glb"
 display_name = "小桃"
 slot = Vector3(3, 0, -3.2)
 
-[node name="Gun" parent="CompanionMomoi" index="2"]
-skill = 1
-tracer_color = Color(1, 0.62, 0.78, 1)
-tracer_width = 0.014
-
 [node name="CompanionMidori" parent="." unique_id=1416495891 instance=ExtResource("7_companion")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.4, 0.05, 1.4)
 model_path = "res://models/companions/Midori.glb"
 display_name = "小绿"
 slot = Vector3(2.4, 0, -4.6)
-
-[node name="Gun" parent="CompanionMidori" index="2"]
-skill = 2
-tracer_color = Color(0.45, 1, 0.78, 1)
-tracer_width = 0.016
 
 [node name="CompanionYuzu" parent="." unique_id=601492507 instance=ExtResource("7_companion")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.4, 0.05, 1.4)
@@ -385,21 +368,11 @@ model_path = "res://models/companions/Yuzu.glb"
 display_name = "柚子"
 slot = Vector3(-2.4, 0, -4.6)
 
-[node name="Gun" parent="CompanionYuzu" index="2"]
-skill = 3
-tracer_color = Color(1, 0.82, 0.45, 1)
-tracer_width = 0.012
-
 [node name="CompanionKei" parent="." unique_id=2054857283 instance=ExtResource("7_companion")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.2, 0.05, 4.6)
 model_path = "res://models/companions/Kei_ext.glb"
 display_name = "凯伊"
 slot = Vector3(-5.2, 0, -1.4)
-
-[node name="Gun" parent="CompanionKei" index="2"]
-skill = 4
-tracer_color = Color(0.72, 0.4, 1, 1)
-tracer_width = 0.03
 
 [node name="Sensei" type="Node3D" parent="." unique_id=1822426952]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0, 2.6)

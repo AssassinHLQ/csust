@@ -84,6 +84,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	add_to_group("flying_pig_yuuka")
 	_boot()
 	_ground_y = global_position.y
 	_target = get_tree().get_first_node_in_group("player") as Node3D

@@ -48,26 +48,10 @@ metadata/baked_decor_count = 2
 
 [node name="Body" type="StaticBody3D" parent="." unique_id=983699443]
 
-[node name="ShellWallBackShape" type="CollisionShape3D" parent="Body" unique_id=91529590]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9943101, -8.099986)
-shape = SubResource("BoxShape3D_el0ci")
-
-[node name="ShellWallWShape" type="CollisionShape3D" parent="Body" unique_id=986070654]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.7, 2.9943101, -2.599993)
-shape = SubResource("BoxShape3D_o7wfa")
-
-[node name="ShellWallEShape" type="CollisionShape3D" parent="Body" unique_id=1853359767]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.7, 2.9943101, -2.599993)
-shape = SubResource("BoxShape3D_jlluk")
-
 [node name="SignBoard" type="MeshInstance3D" parent="Body" unique_id=39108740]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, 5.5286, 3.06)
 material_override = SubResource("StandardMaterial3D_ipn0v")
 mesh = SubResource("BoxMesh_dyvhs")
-
-[node name="SignBoardShape" type="CollisionShape3D" parent="Body" unique_id=1038800898]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, 5.5286, 3.06)
-shape = SubResource("BoxShape3D_hc87v")
 
 [node name="Decor" type="Node3D" parent="." unique_id=1883905361]
 

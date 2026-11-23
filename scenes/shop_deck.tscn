@@ -16,19 +16,19 @@ uv1_world_triplanar = true
 texture_filter = 5
 
 [sub_resource type="BoxMesh" id="BoxMesh_miwgs"]
-size = Vector3(19.99, 0.5, 52)
+size = Vector3(19.99, 80, 52)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dey76"]
-size = Vector3(19.99, 0.5, 52)
+size = Vector3(19.99, 80, 52)
 
 [node name="ShopDeck" type="StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.3, 0, -15.5)
 
 [node name="Deck" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7050009, -0.25, 15.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7050009, -40, 15.5)
 material_override = SubResource("StandardMaterial3D_f4t8a")
 mesh = SubResource("BoxMesh_miwgs")
 
 [node name="DeckShape" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7050009, -0.25, 15.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7050009, -40, 15.5)
 shape = SubResource("BoxShape3D_dey76")
