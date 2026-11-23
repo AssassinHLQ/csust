@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/scene_gate.gd" id="1_gate"]
+[ext_resource type="PackedScene" path="res://scenes/password_hint_sign.tscn" id="2_password_sign"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_gate_frame"]
 albedo_color = Color(0.055, 0.055, 0.06, 1)
@@ -85,6 +86,9 @@ no_depth_test = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.5)
 collision_layer = 0
 collision_mask = 1
+
+[node name="PasswordHintSign" parent="." instance=ExtResource("2_password_sign")]
+position = Vector3(1.72, 0, 0.18)
 
 [node name="Shape" type="CollisionShape3D" parent="Trigger"]
 shape = SubResource("Shape_gate_trigger")
