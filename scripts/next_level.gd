@@ -232,6 +232,8 @@ func _apply_render() -> void:
 
 ## 设置变了：画面相关的键统统走 `_apply_render`（其余设置由各自的系统自己 listen）。
 func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key == "window_mode":
+		RenderEnv.apply_window_mode()
 	if key in GameSettings.RENDER_KEYS:
 		_apply_render()
 

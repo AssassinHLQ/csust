@@ -50,6 +50,7 @@ static var _active_root_id := 0
 ## 窗口模式的重入闸 + 上一次生效的模式（递归 bug 的修法，见 `apply_window_mode()`）。
 static var _last_window_mode := ""
 static var _applying_window := false
+static var _startup_window_mode_applied := false
 
 ## 4K 截图期间：强制 3D 渲染缩放 = 1.0，并且**不碰窗口模式**
 ## （窗口尺寸/模式由 `scripts/free_camera.gd::capture_4k()` 自己控制）。
@@ -118,10 +119,7 @@ static func apply(node: Node, auto_scale: float) -> Dictionary:
 		env.ssr_enabled = bool(GameSettings.value("ssr"))
 		env.fog_enabled = bool(GameSettings.value("fog"))
 
-	# ⑥ 窗口模式
-	apply_window_mode()
-
-	# ⑦ 渲染距离：摄像机**远裁剪面**直接等于它（天空盒是无限远，不受影响）。
+	# ⑥ 渲染距离：摄像机**远裁剪面**直接等于它（天空盒是无限远，不受影响）。
 	#    两道保险：远裁剪面负责「超出距离的别画」，`RenderDistance` 负责「别进视锥、
 	#    也别投阴影」—— 只靠 `far` 的话，被裁掉的物体**阴影会消失但物体自己还在
 	#    剔除列表里**，而且 `far` 对阴影相机不生效。
@@ -132,7 +130,7 @@ static func apply(node: Node, auto_scale: float) -> Dictionary:
 	if rd_node != null and rd_node.has_method("refresh"):
 		rd_node.call("refresh")
 
-	# ⑧ 全局 LOD 阈值（`Viewport.mesh_lod_threshold`，单位：像素）。
+	# ⑦ 全局 LOD 阈值（`Viewport.mesh_lod_threshold`，单位：像素）。
 	#    物体在屏幕上的投影高度小于这个值 → 切到下一级 LOD。
 	#    ↑ 调大 = 更早切低模 = 省性能 / 远处更糊；↓ 调小 = 更晚切 = 画质好 / 更耗。
 	#    ⚠️ 只对 `meshes/generate_lods=true` 的模型有效。
@@ -238,6 +236,13 @@ static func apply_shadows(node: Node) -> void:
 ##      旧代码拿空矩形算居中 = `(0,0) - size/2` = **负坐标**，窗口被摆到屏幕左上角外面 ——
 ##      看到的正好是「界面不完整 + 点不到 + 鼠标歪」。
 ##      修法：屏幕数 ≤ 0 或可用区太小时**什么都不做**（宁可保持原样，也不摆到屏幕外）。
+static func apply_startup_window_mode() -> void:
+	if _startup_window_mode_applied:
+		return
+	_startup_window_mode_applied = true
+	apply_window_mode()
+
+
 static func apply_window_mode() -> void:
 	if DisplayServer.get_name() == "headless" or _applying_window:
 		return

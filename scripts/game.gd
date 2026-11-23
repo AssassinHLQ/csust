@@ -518,6 +518,8 @@ func _apply_render() -> void:
 
 ## 设置变了：画面相关的键统统走 `_apply_render`（其余设置由各自的系统自己 listen）。
 func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key == "window_mode":
+		RenderEnv.apply_window_mode()
 	if key in GameSettings.RENDER_KEYS:
 		_apply_render()
 
@@ -637,6 +639,7 @@ func _ready() -> void:
 	# 画质档位（设置界面里可调）：先注册监听，再走一次 _fit_render_scale ——
 	# 它会算出自动上限并顺带调 _apply_render()，两条路径共用同一处落地逻辑。
 	GameSettings.listen(_on_setting_changed)
+	RenderEnv.apply_startup_window_mode()
 	_fit_render_scale()
 	_watch_input()
 	_player = $Player
