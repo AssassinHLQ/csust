@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/mondrian_house.gd" id="1_ham18"]
 [ext_resource type="FontFile" path="res://assets/ui/gamedev_sign_12px.ttf" id="2_flfyl"]
+[ext_resource type="PackedScene" path="res://scenes/cherry_sign.tscn" id="4_cherry_sign"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5hbkj"]
 albedo_color = Color(0.945, 0.937, 0.91, 1)
@@ -845,10 +846,8 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -6.0
 material_override = SubResource("StandardMaterial3D_5hbkj")
 mesh = SubResource("PrismMesh_ed0wy")
 
-[node name="StairSignPlate" type="MeshInstance3D" parent="Decor" unique_id=1216569854]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.9)
-material_override = SubResource("StandardMaterial3D_2lngm")
-mesh = SubResource("BoxMesh_ung3o")
+[node name="StairSignWood" parent="Decor" instance=ExtResource("4_cherry_sign")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.0, 2.88)
 
 [node name="StairSign" type="Label3D" parent="Decor" unique_id=1704236429]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.93)
