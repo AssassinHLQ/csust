@@ -241,6 +241,27 @@ func _face_dir() -> Vector3:
 func muzzle_position() -> Vector3:
 	if _companion == null:
 		return global_position
+	var model := _companion.get("model") as Node3D
+	if model != null and is_instance_valid(model):
+		var dir := _face_dir()
+		var best_projection := -INF
+		var muzzle := Vector3.ZERO
+		for node in model.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			if mesh_instance.mesh == null or not String(mesh_instance.name).to_lower().contains("weapon"):
+				continue
+			var bounds := mesh_instance.global_transform * mesh_instance.get_aabb()
+			for x in [bounds.position.x, bounds.end.x]:
+				for y in [bounds.position.y, bounds.end.y]:
+					for z in [bounds.position.z, bounds.end.z]:
+						var corner := Vector3(x, y, z)
+						var projection := corner.dot(dir)
+						if projection > best_projection or \
+							(is_equal_approx(projection, best_projection) and corner.y > muzzle.y):
+							best_projection = projection
+							muzzle = corner
+		if best_projection > -INF:
+			return muzzle + dir * 0.04
 	return _companion.global_position \
 		+ Vector3.UP * muzzle_height + _face_dir() * muzzle_forward
 
