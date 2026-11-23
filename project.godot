@@ -11,10 +11,16 @@ config_version=5
 [application]
 
 config/name="爱丽丝梦游长理"
-config/description="长沙理工：2067 —— 本地学习用：Arisu.glb 的骨骼/动画验证 + 可玩的第三人称射击原型 + 高斯泼溅场地（画室609 / 校园）+ Boss 与同伴。请勿用于发行。"
+config/description="第三人称高斯泼溅校园探索。"
+config/version="1.0.0"
+config/tags=PackedStringArray("3d", "gaussian-splatting", "third-person")
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.13, 0.15, 0.19, 1)
+boot_splash/show_image=false
+boot_splash/stretch_mode=0
 config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 
 [autoload]
 
@@ -23,6 +29,10 @@ PoseShots="*res://scripts/_pose_shots.gd"
 PlayShots="*res://scripts/_play_shots.gd"
 SplatCompositor="*res://scripts/splat_compositor.gd"
 TimeOfDay="*res://scripts/time_of_day.gd"
+
+[debug]
+
+gdscript/warnings/inference_on_variant=0
 
 [display]
 
@@ -38,7 +48,7 @@ project/assembly_name="长沙理工：2067"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gdgs/plugin.cfg")
+enabled=PackedStringArray("res://addons/gdgs/plugin.cfg", "res://addons/godot_mcp/plugin.cfg")
 
 [gdgs]
 
