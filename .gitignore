@@ -283,7 +283,8 @@ __pycache__/
 /story/voice/shop/
 
 # 配音候选（每句 5 个 take，人工挑选用；声音版权同 shop）
-/story/voice/_audition/
+/story/voice/_audition/*
+!/story/voice/_audition/.gdignore
 
 # 凯伊配音（GPT-SoVITS 音色模型 KaiYi-e15 / KaiYi_e18_s288，
 # 参考音频来自 D:\BaiduNetdiskDownload\凯伊 的官方语音；声音版权 NEXON / Yostar）
@@ -311,9 +312,14 @@ __pycache__/
 /_log/
 /_arisu_captures/
 # 临时中转（探针导出的 JSON、TTS 日志、批量生成的中间文件）—— AGENTS.md：临时产物不入库
-/_tools/_tmp/
-/_sky_upscale/
-/_backup/
+/_tools/_tmp/*
+!/_tools/_tmp/.gdignore
+/_sky_upscale/*
+!/_sky_upscale/.gdignore
+/_backup/*
+!/_backup/.gdignore
+/_godot_editor_data/*
+!/_godot_editor_data/.gdignore
 
 # ---- 校园分块 SOG（2026-11-11）----
 # 由 `scripts/_split_sog.gd --nx=10 --nz=10 --shared-centroids ...` 从
@@ -337,4 +343,5 @@ __pycache__/
 # ---- 泼溅运行时缓存（2026-11-14）----
 # `_cache/splat/*.gdgsrt` 是 GDGS 解码后的运行时缓冲（校园 1.55 GB + 画室 0.7 GB），
 # 可随时从 sogdata 重新生成，**绝不能入库**（2026-11-14 实测工作区里有 2.1 GB）。
-/_cache/
+/_cache/*
+!/_cache/.gdignore
