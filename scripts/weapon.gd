@@ -10,7 +10,7 @@ const Vfx := preload("res://scripts/vfx.gd")
 ##   用「枪口 → 准星远点」会擦着目标过去，表现为「准星压在靶子上却打不中」。
 ##   而「相机位置 + 固定偏移、方向仍取相机朝向」是一条**平行于准星、整体偏出去**的线
 ##   —— 落点永远比准星偏右/偏下，距离越近屏幕上偏得越多（2026-10-27 用户实拍）。
-##   所以命中判定直接走准星本身：从相机中心沿相机前方发射。
+##   命中判定沿准星方向。抬头时只检测玩家脚底以上的射线段。
 ##   玩家自己的胶囊用 `q.exclude` 排除（角色模型本身没有碰撞体），同伴层整体屏蔽。
 ##   枪口火光与弹丸仍从真实枪口骨出来，观感不受影响。
 
@@ -20,8 +20,8 @@ signal reload_started()
 signal reload_finished()
 signal hit_confirmed(collider: Object, position: Vector3)
 
-const UPWARD_BOSS_SHOT_MIN_Y := 0.1
 const PLATFORM_UNDERSIDE_NORMAL_Y := -0.8
+const SHOT_SURFACE_OFFSET := 0.002
 const MAX_UPWARD_PLATFORM_SKIPS := 8
 
 # --- 数值 ---
@@ -428,24 +428,24 @@ func _fire_raycast() -> void:
 	#    玩家会一直打在自己人背上（这一段是加同伴时补的）。
 	q.collision_mask = 0xFFFFFFFF & ~Companion.LAYER
 	q.exclude = [_player.get_rid()]
-	var hit := _raycast_upward_through_platforms_to_boss(space, q, dir)
+	var hit := _raycast_shot(space, q, _player.global_position.y)
+	var has_hit: bool = not hit.is_empty()
 
 	var impact := end
-	var normal := -dir
+	var normal := Vector3.ZERO
 	var collider: Object = null
-	if hit:
+	if has_hit:
 		impact = hit.position
 		normal = hit.normal
 		collider = hit.collider
 
 	if _debug_raycast:
 		print("  [raycast] origin=%s dir=%s hit=%s collider=%s" % [
-			str(origin.snappedf(0.01)), str(dir.snappedf(0.01)), str(hit != null), str(collider)])
+			str(q.from.snappedf(0.01)), str(dir.snappedf(0.01)), str(has_hit), str(collider)])
 
 	var muzzle_pos := muzzle.global_position
 	# ── 机甲形态：两门肩炮齐射 ──
-	# 命中判定**仍然只走那一条相机中心射线**（`intersect_ray` 只打一次，
-	# 保证「准星压着靶子就一定打得中」，不会因为双炮而各打各的）。
+	# 双炮共用准星射线和命中结果。
 	# 视觉上从**每个炮口**各牵一条弹道到同一个命中点：观感是齐射，判定是单发。
 	if _carrier_muzzles.size() > 0:
 		# ⚠️ 机甲这里**故意不用** `fx_on_aim_line` 的投影。
@@ -454,9 +454,10 @@ func _fire_raycast() -> void:
 		#    而且机甲是「两门炮各牵一条光束汇到同一个命中点」，
 		#    那个**收敛角本来就是设计**，不像单枪口那样是 bug。
 		for mp in _carrier_muzzles:
-			_spawn_tracer(mp, impact)
+			_spawn_tracer(mp, impact, has_hit)
 			_muzzle_flash(mp)
-		_schedule_impact(impact, normal, muzzle_pos.distance_to(impact) / maxf(tracer_speed, 1.0))
+		if has_hit:
+			_schedule_impact(impact, normal, muzzle_pos.distance_to(impact) / maxf(tracer_speed, 1.0))
 		_apply_hit(collider, impact, dir)
 		return
 
@@ -484,55 +485,53 @@ func _fire_raycast() -> void:
 	# 枪口那颗球仍然不要（2026-11-10 用户要求）。
 	if laser_gun:
 		_spawn_laser_bolt(fx_from, impact)
+	else:
+		_spawn_tracer(fx_from, impact)
+		_muzzle_flash(fx_from)
+	if has_hit:
 		_schedule_impact(impact, normal, fx_from.distance_to(impact) / maxf(tracer_speed, 1.0))
-		return
-
-	_spawn_tracer(fx_from, impact)
-	_muzzle_flash(fx_from)
-	_schedule_impact(impact, normal, fx_from.distance_to(impact) / maxf(tracer_speed, 1.0))
 
 
-func _raycast_upward_through_platforms_to_boss(
+func _raycast_shot(
 		space: PhysicsDirectSpaceState3D,
 		query: PhysicsRayQueryParameters3D,
-		direction: Vector3) -> Dictionary:
-	var first_hit := space.intersect_ray(query)
-	if first_hit.is_empty() or direction.y <= UPWARD_BOSS_SHOT_MIN_Y or _is_boss_hit(first_hit):
-		return first_hit
+		feet_y: float) -> Dictionary:
+	var ray: Vector3 = query.to - query.from
+	if ray.y <= 0.0:
+		return space.intersect_ray(query)
+	# 抬头时相机会降到脚下。沿原射线越过脚底平面，避免先撞上自己站的平台。
+	var min_y: float = feet_y + SHOT_SURFACE_OFFSET
+	if query.to.y <= min_y:
+		return {}
+	if query.from.y < min_y:
+		query.from += ray * ((min_y - query.from.y) / ray.y)
 
-	# 只略过朝下的水平底面；后续射线必须实际碰到 Boss 才改变命中结果。
-	var excluded_rids: Array[RID] = []
-	excluded_rids.assign(query.exclude)
-	var current_hit := first_hit
-	for _i in range(MAX_UPWARD_PLATFORM_SKIPS):
-		var normal: Vector3 = current_hit["normal"]
-		if normal.y > PLATFORM_UNDERSIDE_NORMAL_Y:
-			break
-
-		var blocker := current_hit.get("collider") as CollisionObject3D
-		if blocker == null:
-			break
-		excluded_rids.append(blocker.get_rid())
-		query.exclude = excluded_rids
-
-		var next_hit := space.intersect_ray(query)
-		if next_hit.is_empty():
-			break
-		if _is_boss_hit(next_hit):
-			return next_hit
-		current_hit = next_hit
-
-	return first_hit
+	var direction: Vector3 = ray.normalized()
+	for _i in range(MAX_UPWARD_PLATFORM_SKIPS + 1):
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty() or not _is_platform_underside(hit):
+			return hit
+		# hit_from_inside 默认关闭，从盒内继续查可保留同一碰撞体上的其他形状。
+		var point: Vector3 = hit["position"]
+		if (query.to - point).dot(direction) <= SHOT_SURFACE_OFFSET:
+			return {}
+		query.from = point + direction * SHOT_SURFACE_OFFSET
+	return {}
 
 
-func _is_boss_hit(hit: Dictionary) -> bool:
-	var collider := hit.get("collider") as Node
-	if collider == null:
+func _is_platform_underside(hit: Dictionary) -> bool:
+	var normal: Vector3 = hit["normal"]
+	if normal.y > PLATFORM_UNDERSIDE_NORMAL_Y:
 		return false
-	if collider.is_in_group("bosses"):
-		return true
-	var parent := collider.get_parent()
-	return parent != null and parent.is_in_group("bosses")
+	var body: StaticBody3D = hit.get("collider") as StaticBody3D
+	if body == null or body.has_method("take_damage") or body.is_in_group("bosses"):
+		return false
+	var parent: Node = body.get_parent()
+	if parent != null and (parent.has_method("take_damage") or parent.is_in_group("bosses")):
+		return false
+	var owner_id: int = body.shape_find_owner(int(hit["shape"]))
+	var shape_node: CollisionShape3D = body.shape_owner_get_owner(owner_id) as CollisionShape3D
+	return shape_node != null and shape_node.shape is BoxShape3D
 
 
 ## 结算命中（单枪口 / 双炮共用）。抽出来是为了别让两种路径各写一遍伤害逻辑
@@ -832,7 +831,7 @@ func _spawn_beam(from: Vector3, to: Vector3,
 		_muzzle_flash_beam(from)
 	# 命中点爆闪：只有**真的打到了**才炸（没打中时 `total` 会顶到 300，
 	# 在 300 m 外放一个爆闪没意义，玩家也看不见）。
-	# ⚠️ `with_impact=false` 时这颗也去掉（当前没有调用方这么传，见函数头那段）。
+	# 射空时调用方会传入 `with_impact=false`。
 	if with_impact and total <= BEAM_MAX_VISUAL:
 		_spawn_beam_impact(vis_end, -dir)
 
@@ -936,12 +935,12 @@ func _spawn_beam_impact(at: Vector3, _normal: Vector3) -> void:
 	tw.chain().tween_callback(light.queue_free)
 
 
-func _spawn_tracer(from: Vector3, to: Vector3) -> void:
+func _spawn_tracer(from: Vector3, to: Vector3, with_impact: bool = true) -> void:
 	# ── 激光大炮：不走「飞行弹丸」，直接画一条**瞬时可见的光束** ──
 	# 用户 2026-11-08：「炮是激光大炮」。
 	# 机甲形态下 `_carrier_muzzles` 非空就切到这条路径（见 `use_beam()`）。
 	if use_beam():
-		_spawn_beam(from, to)
+		_spawn_beam(from, to, true, with_impact)
 		return
 	var total := from.distance_to(to)
 	if total < 0.05:
