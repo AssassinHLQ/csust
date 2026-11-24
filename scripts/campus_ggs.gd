@@ -48,7 +48,7 @@ var preload_on_gate := true
 var _gave_up := false
 var _want_size := Vector2i.ZERO
 ## 泼溅光栅化纹理的最大宽度（可用 `--ggs-max-w=1600` 改）
-var max_render_w := 1920.0
+var max_render_w := 3840.0
 var _bin_path := BIN
 
 ## ── 10×10 分块窗口（2026-11-04）──
@@ -838,8 +838,7 @@ func _process(_dt: float) -> void:
 		return
 	if cam.compositor != null:
 		cam.compositor = null
-	# 4K 最大化窗口会按 3504×2049 光栅化，实测只有 28 fps。泼溅纹理封顶 1920 宽，
-	# 剩下的交给全屏 quad 线性放大（3× 的泼溅本来就糊，肉眼几乎看不出差别）。
+	# Keep splat rasterization close to native viewport resolution on high-DPI displays.
 	var vs: Vector2i = get_viewport().get_size()
 	if _want_size != vs:
 		_want_size = vs

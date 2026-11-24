@@ -4,7 +4,7 @@
 
 ; 校园默认使用本项目修改版 godot-gsplat-stream。
 ; 流式包已经转换为校园碰撞使用的世界坐标，子节点保持单位变换。
-; 默认 96 个区块预算；按当前相机逐步细化，不再一次上传完整扫描。
+; 默认保留全量源点，避免校园远景 LOD 代表点造成模糊；上传仍按帧预算分批进行。
 ; 以下 SOG 摆放参数供 --campus-renderer=gdgs 回退时使用。
 [node name="CampusVenue" type="Node3D"]
 script = ExtResource("1_splat")

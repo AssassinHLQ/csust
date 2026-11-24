@@ -9,7 +9,7 @@ const StreamNode := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_nod
 ## Stream-selection targets for the project's 1600x900 viewport. The point cap
 ## counts selected splats, not reserved GPU bytes; verify actual VRAM on device.
 ## Tune with --campus-stream-budget=N and --campus-stream-splats=N.
-@export var stream_lod_enabled := true
+@export var stream_lod_enabled := false
 @export_range(8, 4096, 1) var stream_budget_nodes := 512
 @export_range(0, 100_000_000, 1) var stream_budget_splats := 0
 @export_range(0, 512, 1) var stream_upload_budget_mb := 64
@@ -32,6 +32,8 @@ func _ready() -> void:
 			stream_lod_enabled = true
 		elif arg == "--campus-lod=off":
 			stream_lod_enabled = false
+		elif arg == "--campus-lod=on":
+			stream_lod_enabled = true
 		if arg.begins_with("--campus-stream-budget="):
 			stream_budget_nodes = clampi(int(arg.trim_prefix("--campus-stream-budget=")), 8, 4096)
 		elif arg.begins_with("--campus-stream-splats="):
