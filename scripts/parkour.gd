@@ -683,9 +683,7 @@ func _physics_process(_delta: float) -> void:
 			_disarm()
 
 
-## 站在跑道口那枚火箭脚下时，挂一条「按 F 上箭」的提示（见 `BOARD_RADIUS` 那段）。
-## 提示由跑酷 HUD（`parkour_futures.gd`，`futures` 分组）显示；取不到就只是没提示，
-## 功能不受影响（`_input` 那边同样会再查一次 owner）。
+## 进入上箭范围后占用 F 交互槽位，HUD 不显示文字。
 func _update_board_prompt() -> void:
 	var want := _player != null and _home_rocket_revealed and not _riding \
 		and _player.global_position.distance_to(_board_anchor()) <= BOARD_RADIUS
@@ -696,7 +694,7 @@ func _update_board_prompt() -> void:
 	if fut == null:
 		return
 	if want:
-		fut.call("ask_prompt", self, "按 F 上箭 —— 去终点岛（结算屋）")
+		fut.call("ask_prompt", self, "")
 	else:
 		fut.call("clear_prompt", self)
 

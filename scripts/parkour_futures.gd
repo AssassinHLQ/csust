@@ -408,7 +408,9 @@ func _collect_plates() -> void:
 			_add_plate(nm, _pk.get_node_or_null(NodePath(String(_pk.route[i]))),
 				_pk.box_at(i), _pk.top_at(i), "lottery")
 			continue
-		if not nm.begins_with("K") or not nm.substr(1).is_valid_int():
+		var is_k_line := nm.begins_with("K") and nm.substr(1).is_valid_int()
+		var is_market := seg == 9 and nm.begins_with("W")
+		if not is_k_line and not is_market:
 			continue
 		_add_plate(nm, _pk.get_node_or_null(NodePath(String(_pk.route[i]))), _pk.box_at(i),
 			_pk.top_at(i))
