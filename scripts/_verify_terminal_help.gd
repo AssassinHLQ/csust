@@ -191,6 +191,11 @@ func _run() -> void:
 	await _type("uname -a")
 	_check(String(_term.call("screen_text")).contains("aarch64"),
 		"uname reports the tablet ARM architecture")
+	await _type("cat readme.txt")
+	var tablet_readme: String = String(_term.call("screen_text"))
+	_check(tablet_readme.contains("iPad Air 3") and tablet_readme.contains("Magisk")
+		and not tablet_readme.contains("5090"),
+		"tablet notes replace the old desktop build log")
 
 	await _shot("help_scrolled")
 	_term.queue_free()

@@ -609,13 +609,14 @@ func _run(cmd: String) -> void:
 			_push_line([["Desktop  ", KEY_CYAN], ["Documents  ", KEY_CYAN],
 				["Downloads  ", KEY_CYAN], ["Music  ", KEY_CYAN],
 				["Pictures  ", KEY_CYAN], ["readme.txt", GREEN]])
-			_push_line([["5090_build.log", DIM], ["  steam", DIM], ["  .zshrc", DIM]])
+			_push_line([["boot.log", DIM], ["  shittim_patch.log", DIM], ["  .zshrc", DIM]])
 		"cat":
 			if arg.begins_with("readme"):
-				_push_line([["# alice's build log", GOLD]])
-				_push_line([["the 5090 arrived. clerk said it was the last one.", FG]])
-				_push_line([["someone on the parkour route is looking for it too...", FG]])
-				_push_line([["-- all of the above is story. this machine is offline.", DIM]])
+				_push_line([["# shittim patch notes", GOLD]])
+				_push_line([["Sensei lent me this iPad Air 3.", FG]])
+				_push_line([["Bootloader unlocked. Magisk installed. Arch ARM patched.", FG]])
+				_push_line([["A12 Bionic, 3 GiB RAM, 64 GB flash.", FG]])
+				_push_line([["-- local terminal demo. no real shell or network.", DIM]])
 			else:
 				_say("cat: %s: no such file" % arg)
 		"uname":
@@ -709,7 +710,7 @@ func _run(cmd: String) -> void:
 			_push_line([["  (you deleted the weather widget too, by the way.)", DIM]])
 		"tree":
 			_push_line([["/home/%s" % USER, KEY_CYAN]])
-			_push_line([["|- Desktop/", FG]])
+			_push_line([["|- .config/", FG]])
 			_push_line([["|- Documents/", FG]])
 			_push_line([["|- Downloads/", FG]])
 			_push_line([["|  `- 依旧送送送，普拉娜绿幕素材_视频.mp4   29.5 s", DIM]])
@@ -719,8 +720,8 @@ func _run(cmd: String) -> void:
 		"pacman":
 			if arg.contains("-Syu") or arg.contains("-S"):
 				_push_line([[":: synchronising package databases...", KEY_CYAN]])
-				for pkg in ["linux 6.11.5.arch1-1", "nvidia 565.57.01-1",
-						"godot 4.7.1-1", "blender 4.3.1-2"]:
+				for pkg in ["linux-aarch64 6.6.42-1", "archlinuxarm-keyring 2026.01",
+						"zsh 5.9-1", "godot 4.7.1-1"]:
 					_push_line([["  upgrading ", DIM], [pkg.rpad(32), FG],
 						["[##########] 100%", GREEN]])
 				_push_line([[":: all done. reboot to apply.", GREEN]])
