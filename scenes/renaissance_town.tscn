@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://models/renaissance_town/renaissance_town.glb" id="1_town"]
+[ext_resource type="Shape3D" path="res://models/renaissance_town/town_collision.res" id="2_collision"]
+
+[node name="RenaissanceTown" type="Node3D"]
+
+[node name="TownModel" parent="." instance=ExtResource("1_town")]
+
+[node name="TownCollision" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TownCollision"]
+shape = ExtResource("2_collision")

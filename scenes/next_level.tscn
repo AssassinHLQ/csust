@@ -18,7 +18,7 @@
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/scene_gate.tscn" id="4_gate"]
 [ext_resource type="Script" uid="uid://dm2fk6l7uaqgw" path="res://scripts/settings_menu.gd" id="5_settings"]
-[ext_resource type="PackedScene" path="res://scenes/mondrian_hall.tscn" id="6_hall"]
+[ext_resource type="PackedScene" path="res://scenes/renaissance_town.tscn" id="6_town"]
 [ext_resource type="Script" uid="uid://jk6hyvped6dl" path="res://scripts/target.gd" id="7_target"]
 [ext_resource type="PackedScene" path="res://scenes/campus_venue.tscn" id="8_campus"]
 [ext_resource type="Texture2D" uid="uid://csdfilmb4p6bp" path="res://assets/sky/sky_pink.jpg" id="11_sky_preview"]
@@ -150,7 +150,7 @@ light_energy = 1.05
 shadow_enabled = true
 directional_shadow_max_distance = 90.0
 
-[node name="Hall" parent="." unique_id=686603706 instance=ExtResource("6_hall")]
+[node name="RenaissanceTown" parent="." unique_id=686603706 instance=ExtResource("6_town")]
 
 [node name="Plaza" type="StaticBody3D" parent="." unique_id=1986092406]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, 0)

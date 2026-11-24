@@ -47,7 +47,6 @@ const CG_FRAMES_DIR := "res://assets/cg/opening"
 const PV_MUSIC := "res://assets/music/pv_theme.mp3"
 
 const TITLE_TEXT := "爱丽丝梦游长理"
-const SUB_TEXT := "Blue Archive 二次创作 · 个人非商业作品"
 
 ## 每张 PV 图「从左往右扫一遍」用多久（秒）。用户要的是「缓慢」。
 const SLIDE_SEC := 9.0
@@ -111,7 +110,6 @@ var _backdrop: Control
 var _scrim: TextureRect
 var _title_plate: PanelContainer
 var _title_rule: ColorRect
-var _title_sub: Label
 var _ui: Control
 var _bar_track: Panel
 var _bar_fill: Panel
@@ -672,11 +670,6 @@ func _build_ui() -> void:
 	_title_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_title_rule)
 
-	_title_sub = _make_label(SUB_TEXT, 15, Color(0.94, 0.97, 1.0, 0.92),
-		Color(0.0, 0.06, 0.12, 0.65), 3)
-	_title_sub.name = "TitleSub"
-	_root.add_child(_title_sub)
-
 	# ── 底部：进度条 + 开始按钮 ──
 	_ui = Control.new()
 	_ui.name = "Ui"
@@ -766,9 +759,6 @@ func _layout() -> void:
 		if _title_rule != null:
 			_title_rule.size = Vector2(plate_min.x * 0.86, UiSkin.TITLE_RULE_HEIGHT)
 			_title_rule.position = Vector2(56.0, 44.0 + plate_min.y + 8.0)
-		if _title_sub != null:
-			_title_sub.size = Vector2(640.0, 26.0)
-			_title_sub.position = Vector2(56.0, 44.0 + plate_min.y + 22.0)
 
 	# 底部：进度条 + 按钮
 	var bar_x := cx - BAR_W * 0.5
