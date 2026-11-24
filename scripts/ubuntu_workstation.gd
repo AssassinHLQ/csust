@@ -114,10 +114,21 @@ func _build_display() -> void:
 	var image := TextureRect.new()
 	image.texture = _display.get_texture()
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.stretch_mode = TextureRect.STRETCH_SCALE
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(image)
+	get_viewport().size_changed.connect(_fit_overlay_display)
+
+
+func _fit_overlay_display() -> void:
+	if not _using:
+		return
+	var window_size: Vector2 = _overlay.get_viewport_rect().size
+	if window_size.x <= 0.0 or window_size.y <= 0.0:
+		return
+	var scale_factor: float = minf(window_size.x / DISPLAY_SIZE.x, window_size.y / DISPLAY_SIZE.y)
+	_display.size = Vector2i((window_size / scale_factor).round())
 
 
 func _current_player() -> Node3D:
@@ -174,6 +185,7 @@ func _open(player: Node3D) -> void:
 	add_to_group(INPUT_GROUP)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hint.hide()
+	_fit_overlay_display()
 	_overlay.show()
 	Sfx.play("ui_open", -6.0)
 
@@ -190,6 +202,7 @@ func _close() -> void:
 	_player = null
 	Input.mouse_mode = _saved_mouse_mode
 	_overlay.hide()
+	_display.size = DISPLAY_SIZE
 	Sfx.play("ui_close", -6.0)
 
 
