@@ -10,8 +10,9 @@ class AimProbe:
 
 class CornerProbe:
 	extends "res://scripts/tank_turmoil/tank_main.gd"
-	func clear_line(_a: Vector2, _b: Vector2) -> bool:
-		return false
+	var force_blocked_line: bool = true
+	func clear_line(a: Vector2, b: Vector2) -> bool:
+		return false if force_blocked_line else super.clear_line(a, b)
 	func play_sound(_stream: AudioStream, _pitch := 1.0, _gain_multiplier := 1.0) -> void:
 		pass
 ## 坦克动荡 · 无窗口自检（2026-11-14）
@@ -63,6 +64,62 @@ func _init() -> void:
 	get_root().add_child(sub)
 	sub.add_child(_tank)
 	_run.call_deferred()
+
+
+func _verify_momoi_laser_modes() -> void:
+	var arena := CornerProbe.new()
+	arena.force_blocked_line = false
+	_tank.get_parent().add_child(arena)
+	arena.set_process(false)
+	arena.start_game(1)
+	var order: Array[int] = []
+	for activation: int in 4:
+		arena.momoi_cheat_next_round = true
+		arena.new_round()
+		order.append(arena.momoi_cheat_mode)
+		arena.new_round()
+	_check(order == [1, 2, 3, 1], "开挂局按激光、无限反射、穿墙激光循环，普通局不推进循环")
+
+	arena.momoi_cheat_active = true
+	arena.momoi_cheat_mode = CornerProbe.MomoiCheat.REFLECTION
+	arena.walls = [
+		Rect2(200, 200, 600, 6), Rect2(200, 340, 600, 6),
+		Rect2(200, 200, 6, 140), Rect2(800, 200, 6, 146),
+		Rect2(320, 220, 6, 60),
+	]
+	arena.tanks[3].pos = Vector2(240, 240)
+	arena.tanks[3].weapon = "laser"
+	arena.tanks[3].ammo = -1
+	arena.tanks[0].pos = Vector2(420, 260)
+	arena.tanks[1].pos = Vector2(375, 305)
+	arena.tanks[2].pos = Vector2(280, 280)
+	arena.tanks[4].pos = Vector2(460, 220)
+	var ricochet: Dictionary = arena._trace_momoi_beam(3, PI / 4.0, CornerProbe.MomoiCheat.REFLECTION)
+	_check(int(ricochet.bounces) == 20 and ricochet.points.size() == 22,
+		"无限反射激光执行 20 次反射，并终止于下一次墙面接触")
+	_check(ricochet.hits.size() == 4 and 3 not in ricochet.hits,
+		"反射光束精确命中四个对手，且每个对手只记一次")
+	var angle_before: float = arena.tanks[3].angle
+	arena.update_ai(3, 0.0)
+	_check(arena.laser_beams.size() == 1 and arena.round_over and arena.tanks[3].alive
+		and is_equal_approx(float(arena.tanks[3].angle), angle_before),
+		"反射模式自动瞄准并击败四个对手，瞄准时保持车身方向")
+
+	arena.new_round()
+	arena.momoi_cheat_active = true
+	arena.momoi_cheat_mode = CornerProbe.MomoiCheat.WALL_PIERCE
+	arena.walls.assign([Rect2(320, 220, 6, 60)])
+	arena.tanks[3].pos = Vector2(240, 240)
+	arena.tanks[3].weapon = "laser"
+	arena.tanks[3].ammo = -1
+	for index: int in [0, 1, 2, 4]:
+		arena.tanks[index].pos = Vector2(420.0 + 65.0 * index, 240)
+	arena.update_ai(3, 0.0)
+	var piercing: Dictionary = arena.laser_beams.back() if not arena.laser_beams.is_empty() else {}
+	_check(not piercing.is_empty() and int(piercing.bounces) == 0 and piercing.points.size() == 2
+		and piercing.hits.size() == 4 and arena.round_over and int(arena.tanks[3].ammo) == -1,
+		"穿墙模式自动瞄准，一条直线穿墙命中四个对手，且不反射")
+	arena.free()
 
 
 func _run() -> void:
@@ -642,6 +699,20 @@ func _run() -> void:
 		corner_collision = corner_collision or corner.tank_hits_wall(corner.tanks[4].pos, corner.tanks[4].angle)
 	var corner_passed: bool = corner.tanks[4].pos.x > corner.cell_center(c).x + 5.0
 	_check(corner_passed and not corner_collision, "强化凯伊通过 L 型转角且不穿墙")
+	corner.tanks[4].alive = false
+	corner.tanks[3].alive = true
+	corner.tanks[3].pos = corner.cell_center(a)
+	corner.tanks[3].angle = PI / 2.0
+	corner.tanks[3].weapon = "laser"
+	corner.tanks[3].cooldown = 10.0
+	corner.momoi_cheat_active = true
+	corner.momoi_cheat_mode = CornerProbe.MomoiCheat.LASER
+	var momoi_corner_collision: bool = false
+	for frame: int in 120:
+		corner.update_ai(3, 1.0 / 60.0)
+		momoi_corner_collision = momoi_corner_collision or corner.tank_hits_wall(corner.tanks[3].pos, corner.tanks[3].angle)
+	_check(corner.tanks[3].pos.x > corner.cell_center(c).x and not momoi_corner_collision,
+		"桃井开挂时即使激光冷却，也会通过 L 型转角且不穿墙")
 	corner.free()
 	_tank.call("new_round")
 	_check(not bool(_tank.get("tanks")[4].kei_rage), "新一局重置无限火力")
@@ -775,6 +846,7 @@ func _run() -> void:
 	_tank.call("new_round")
 	_check(not bool(_tank.get("momoi_cheat_active")) and str((_tank.get("tanks") as Array)[3].weapon) == "normal",
 		"强化效果只持续一局")
+	_verify_momoi_laser_modes()
 
 	# ── ⑥ 输入：喂一个 W 事件，主角应该动 ──
 	# 倒计时（2.8 秒）走完之前 `_process()` 不动坦克，所以先把倒计时清零并放一帧。

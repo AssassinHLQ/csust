@@ -132,6 +132,9 @@ var scores := [0, 0, 0, 0, 0]
 var momoi_losses := 0
 var momoi_cheat_next_round := false
 var momoi_cheat_active := false
+var momoi_cheat_mode: MomoiCheat = MomoiCheat.NONE
+var _next_momoi_cheat_mode: MomoiCheat = MomoiCheat.LASER
+var _momoi_laser_search_degree: int = 0
 var mode := 0 # 0 菜单 / 1 对战（唯一玩法） / 2 单人调试 / 3 BOSS 调试
 var round_over := false
 var paused := false
@@ -188,6 +191,10 @@ const BOSS_MINIGUN_COOLDOWN := 0.08
 const MOMOI_CHEAT_TRIGGER_LOSSES := 5
 const MOMOI_CHEAT_MOVEMENT_SCALE := 4.0
 const MOMOI_CHEAT_LASER_WIDTH_SCALE := 3.0
+enum MomoiCheat { NONE, LASER, REFLECTION, WALL_PIERCE }
+const MOMOI_REFLECTION_LIMIT: int = 20
+const MOMOI_LASER_SEARCH_RAYS: int = 3
+const MOMOI_CHEAT_NAMES: Array[String] = ["", "激光模式", "无限反射模式", "穿墙激光"]
 const KEI_RAGE_COMBAT_SCALE := 1.1
 
 ## ── 当前生效值（由 `_set_ai_tier()` 每次开场重算）──
@@ -492,6 +499,7 @@ func start_game(new_mode: int) -> void:
 	momoi_losses = 0
 	momoi_cheat_next_round = false
 	momoi_cheat_active = false
+	_next_momoi_cheat_mode = MomoiCheat.LASER
 	apply_map_size()
 	_set_ai_tier()
 	new_round()
@@ -584,6 +592,11 @@ func resize_arena() -> void:
 func new_round() -> void:
 	momoi_cheat_active = mode == 1 and momoi_cheat_next_round
 	momoi_cheat_next_round = false
+	momoi_cheat_mode = MomoiCheat.NONE
+	_momoi_laser_search_degree = 0
+	if momoi_cheat_active:
+		momoi_cheat_mode = _next_momoi_cheat_mode
+		_next_momoi_cheat_mode = (int(momoi_cheat_mode) % int(MomoiCheat.WALL_PIERCE) + 1) as MomoiCheat
 	apply_map_size()
 	generate_maze()
 	refresh_static_map()
@@ -979,11 +992,15 @@ func update_ai(index: int, delta: float) -> void:
 	var is_momoi_powered := str(ai.name) == "才羽桃井" and momoi_cheat_active
 	var has_yuzu_evasion := is_yuzu or is_momoi_powered
 	var has_shared_laser := (is_midori or is_kei) and str(ai.weapon) == "laser"
-	var has_precision_laser := has_shared_laser or is_momoi_powered
+	var has_precision_laser := has_shared_laser
 	var kei_rage := bool(ai.get("kei_rage", false))
 	var movement_scale := ai_movement_scale(index)
 	var skill := ai_skill(index)
 	var target_index := _stable_ai_target(index, ai.pos)
+	if is_momoi_powered and str(ai.weapon) == "laser":
+		var previous_target: int = int(ai.get("target_index", -1))
+		if previous_target >= 0 and previous_target < tanks.size() and tanks[previous_target].alive:
+			target_index = previous_target
 	if target_index < 0: return
 	var opponent: Dictionary = tanks[target_index]
 	ai.cooldown = maxf(0.0, ai.cooldown - delta)
@@ -998,6 +1015,10 @@ func update_ai(index: int, delta: float) -> void:
 		ai.danger_timer = (0.035 if has_yuzu_evasion else ai_danger_interval) / (skill * skill)
 		ai.danger_velocity = find_ai_evasion(ai.pos, float(ai.angle), index)
 		ai_danger_budget -= 1
+	if is_momoi_powered and str(ai.weapon) == "laser":
+		if not round_over:
+			_update_momoi_laser_ai(index, target_index, delta)
+		return
 	var precision_laser_fired := false
 	var precision_laser_searching := false
 	ai.laser_solver_timer = maxf(0.0, float(ai.get("laser_solver_timer", 0.0)) - delta)
@@ -1185,6 +1206,65 @@ func update_ai(index: int, delta: float) -> void:
 				fire(index)
 		if not is_kei_laser and not is_momoi_powered:
 			ai.cooldown = maxf(float(ai.cooldown), 0.12 if kei_rage else (0.28 if is_yuzu else 0.45 / skill))
+
+func _update_momoi_laser_ai(index: int, target: int, delta: float) -> void:
+	var ai: Dictionary = tanks[index]
+	var origin: Vector2 = ai.pos
+	ai.target_index = target
+	if not bullets.is_empty() and not Vector2(ai.danger_velocity).is_zero_approx():
+		move_tank_direct(index, ai.danger_velocity, delta, ai_speed_evade * MOMOI_CHEAT_MOVEMENT_SCALE * 1.25)
+		if Vector2(ai.pos).distance_squared_to(origin) > 0.01:
+			return
+
+	var cell: Vector2i = point_cell(origin)
+	var goal: Vector2i = point_cell(tanks[target].pos)
+	var finishing_step: bool = ai.ai_path.size() > 1 and ai.ai_path[1] == cell and origin.distance_to(cell_center(cell)) > 2.0
+	if not finishing_step and (ai.get("path_goal") != goal or ai.ai_path.is_empty() or ai.ai_path[0] != cell):
+		ai.ai_path = find_path(cell, goal)
+		ai.path_goal = goal
+	var center: Vector2 = cell_center(cell)
+	var waypoint: Vector2 = tanks[target].pos
+	if finishing_step:
+		waypoint = center
+	elif ai.ai_path.size() > 1:
+		var next_center: Vector2 = cell_center(ai.ai_path[1])
+		var travel: Vector2 = center.direction_to(next_center)
+		waypoint = center if absf((origin - center).cross(travel)) > 3.5 else next_center
+	var speed: float = ai_speed_path * MOMOI_CHEAT_MOVEMENT_SCALE
+	var motion: Vector2 = (waypoint - origin) / maxf(speed * delta, 0.001)
+	move_tank_direct(index, motion, delta, speed)
+	if Vector2(ai.pos).distance_squared_to(origin) < 0.01 and origin.distance_to(center) > 2.0:
+		move_tank_direct(index, (center - origin) / maxf(speed * delta, 0.001), delta, speed)
+
+	if float(ai.cooldown) > 0.0:
+		return
+	if momoi_cheat_mode == MomoiCheat.WALL_PIERCE:
+		fire(index, Vector2(ai.pos).angle_to_point(tanks[target].pos))
+	else:
+		_aim_momoi_laser(index, target)
+
+func _aim_momoi_laser(owner: int, preferred_target: int) -> void:
+	var origin: Vector2 = tanks[owner].pos
+	var targets: Array[int] = [preferred_target]
+	for index: int in tanks.size():
+		if index != owner and index != preferred_target and tanks[index].alive:
+			targets.append(index)
+	for target: int in targets:
+		var destination: Vector2 = tanks[target].pos
+		if not clear_line(origin, destination):
+			continue
+		var direct: float = origin.angle_to_point(destination)
+		var direct_beam: Dictionary = _trace_momoi_beam(owner, direct, momoi_cheat_mode)
+		if target in direct_beam.hits:
+			_fire_momoi_beam(owner, direct_beam)
+			return
+	for _ray: int in MOMOI_LASER_SEARCH_RAYS:
+		var angle: float = deg_to_rad(float(_momoi_laser_search_degree))
+		_momoi_laser_search_degree = (_momoi_laser_search_degree + 1) % 360
+		var beam: Dictionary = _trace_momoi_beam(owner, angle, momoi_cheat_mode)
+		if not beam.hits.is_empty() and owner not in beam.hits:
+			_fire_momoi_beam(owner, beam)
+			return
 
 func _yuzu_immediate_threat(index: int) -> bool:
 	var ai: Dictionary = tanks[index]
@@ -1682,20 +1762,24 @@ func ricochet_shot_available(origin: Vector2, angle: float, target: Vector2) -> 
 		if bounced and p.distance_to(target) < TANK_R + 7.0: return true
 	return false
 
-func fire(index: int) -> void:
+func fire(index: int, shot_angle: float = NAN) -> void:
 	if mode == 0 or round_over or paused or not tanks[index].alive: return
 	var t := tanks[index]
 	var kei_rage := bool(t.get("kei_rage", false))
 	var momoi_power_laser := momoi_cheat_active and str(t.name) == "才羽桃井"
 	var weapon: String = t.weapon
 	if (index != 0 and t.cooldown > 0.0) or (not kei_rage and weapon == "normal" and normal_bullet_count(index) >= MAX_OWN_NORMAL_BULLETS): return
+	var aim: float = float(t.angle) if is_nan(shot_angle) else shot_angle
+	if momoi_power_laser and weapon == "laser":
+		_fire_momoi_beam(index, _trace_momoi_beam(index, aim, momoi_cheat_mode))
+		return
 	if index > 0 and (mode == 1 or mode == 3):
 		var target := homing_target(index, t.pos)
-		if weapon == "laser" and (str(t.name) == "才羽绿" or momoi_power_laser):
+		if weapon == "laser" and str(t.name) == "才羽绿":
 			var searched_target := int(t.get("laser_search_target", -1))
 			if searched_target >= 0 and searched_target < tanks.size() and bool(tanks[searched_target].alive):
 				target = searched_target
-		if weapon == "laser" and (str(t.name) == "才羽绿" or momoi_power_laser):
+		if weapon == "laser" and str(t.name) == "才羽绿":
 			if not _laser_path_hits_target(index, target, float(t.angle)): return
 		elif weapon == "laser" and (str(t.name) == "柚子" or str(t.name) == "凯伊"):
 			if not _ai_shot_safe(index, float(t.angle), "laser"): return
@@ -1709,8 +1793,8 @@ func fire(index: int) -> void:
 	if weapon == "laser":
 		fire_laser(index)
 		play_sound(sound_shoot, 1.35)
-		t.cooldown = 0.0 if index == 0 else (0.12 if momoi_power_laser else (0.55 / KEI_RAGE_COMBAT_SCALE if kei_rage else 0.55))
-		if not momoi_power_laser and not kei_rage:
+		t.cooldown = 0.0 if index == 0 else (0.55 / KEI_RAGE_COMBAT_SCALE if kei_rage else 0.55)
+		if not kei_rage:
 			t.ammo -= 1
 			if t.ammo <= 0: t.weapon = "normal"
 		tanks[index] = t
@@ -1798,9 +1882,9 @@ func update_weapon_bursts(delta: float) -> void:
 
 func fire_laser(owner: int) -> void:
 	var shooter := tanks[owner]
-	var beam_width_scale := MOMOI_CHEAT_LASER_WIDTH_SCALE if momoi_cheat_active and str(shooter.name) == "才羽桃井" else 1.0
-	var position: Vector2 = shooter.pos + Vector2.from_angle(float(shooter.angle)) * (TANK_LENGTH / 2.0 + 2.0)
-	var velocity := Vector2.from_angle(float(shooter.angle)) * 2.0
+	var direction: Vector2 = Vector2.from_angle(float(shooter.angle))
+	var position: Vector2 = shooter.pos + direction * MUZZLE_OFFSET
+	var velocity: Vector2 = direction * 2.0
 	var points := PackedVector2Array([position])
 	var bounce_count := 0
 	for step_index in 2600:
@@ -1819,10 +1903,109 @@ func fire_laser(owner: int) -> void:
 			if bullet_hits_tank_at(position, tanks[tank_index].pos, float(tanks[tank_index].angle), 1.25):
 				points.append(position)
 				tank_was_hit(tank_index)
-				laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14, "width_scale": beam_width_scale})
+				laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14})
 				return
 	points.append(position)
-	laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14, "width_scale": beam_width_scale})
+	laser_beams.append({"points": points, "life": 0.14, "max_life": 0.14})
+
+func _trace_momoi_beam(owner: int, angle: float, cheat_mode: MomoiCheat) -> Dictionary:
+	var origin: Vector2 = tanks[owner].pos
+	var direction: Vector2 = Vector2.from_angle(angle)
+	var position: Vector2 = origin
+	var points: PackedVector2Array = PackedVector2Array([origin])
+	var hits: Array[int] = []
+	var pierces_walls: bool = cheat_mode == MomoiCheat.WALL_PIERCE
+	var single_hit: bool = cheat_mode == MomoiCheat.LASER
+	var bounce_limit: int = 0 if pierces_walls else (9 if single_hit else MOMOI_REFLECTION_LIMIT)
+	var bounces: int = 0
+	var max_distance: float = Vector2(COLS * CELL, ROWS * CELL).length()
+	for leg: int in range(bounce_limit + 1):
+		var contact: Vector2 = Vector2(_momoi_beam_border(position, direction), 0.0) if pierces_walls else _momoi_beam_wall(position, direction, max_distance)
+		var endpoint: Vector2 = position + direction * contact.x
+		var first_hit: int = -1
+		var first_distance: float = INF
+		for index: int in tanks.size():
+			if not tanks[index].alive or index in hits or (index == owner and (not single_hit or leg == 0)):
+				continue
+			var tank_position: Vector2 = tanks[index].pos
+			if not segment_hits_tank_rect(position, endpoint, tank_position, float(tanks[index].angle), 1.25):
+				continue
+			if not single_hit:
+				hits.append(index)
+				continue
+			var along: float = (tank_position - position).dot(direction)
+			if along < first_distance:
+				first_hit = index
+				first_distance = along
+		if first_hit >= 0:
+			hits.append(first_hit)
+			points.append(position + direction * clampf(first_distance, 0.0, contact.x))
+			break
+		points.append(endpoint)
+		if contact.y == 0.0 or leg == bounce_limit:
+			break
+		var axes: int = int(contact.y)
+		if axes & 1:
+			direction.x = -direction.x
+		if axes & 2:
+			direction.y = -direction.y
+		position = endpoint + direction * 0.01
+		bounces += 1
+	return {"points": points, "hits": hits, "bounces": bounces}
+
+func _momoi_beam_border(origin: Vector2, direction: Vector2) -> float:
+	var bounds: Rect2 = Rect2(OX, OY, COLS * CELL, ROWS * CELL).grow(-WALL_T)
+	var distance: float = INF
+	for axis: int in 2:
+		var component: float = direction[axis]
+		if absf(component) >= 0.00001:
+			var edge: float = bounds.end[axis] if component > 0.0 else bounds.position[axis]
+			distance = minf(distance, (edge - origin[axis]) / component)
+	return maxf(0.0, distance)
+
+func _momoi_beam_wall(origin: Vector2, direction: Vector2, max_distance: float) -> Vector2:
+	var distance: float = max_distance
+	var axes: int = 0
+	for wall: Rect2 in walls:
+		var entry: float = -INF
+		var exit: float = INF
+		var entry_axes: int = 0
+		for coordinate: int in 2:
+			var component: float = direction[coordinate]
+			if absf(component) < 0.00001:
+				if origin[coordinate] < wall.position[coordinate] or origin[coordinate] > wall.end[coordinate]:
+					entry = INF
+					break
+				continue
+			var near: float = (wall.position[coordinate] - origin[coordinate]) / component
+			var far: float = (wall.end[coordinate] - origin[coordinate]) / component
+			var edge: float = minf(near, far)
+			if absf(edge - entry) < 0.0001:
+				entry_axes |= coordinate + 1
+			elif edge > entry:
+				entry = edge
+				entry_axes = coordinate + 1
+			exit = minf(exit, maxf(near, far))
+		if entry < 0.0 or entry > exit:
+			continue
+		if absf(entry - distance) < 0.0001:
+			axes |= entry_axes
+		elif entry < distance:
+			distance = entry
+			axes = entry_axes
+	return Vector2(distance, axes)
+
+func _fire_momoi_beam(owner: int, beam: Dictionary) -> void:
+	var life: float = 0.18
+	beam.life = life
+	beam.max_life = life
+	beam.width_scale = MOMOI_CHEAT_LASER_WIDTH_SCALE
+	beam.cheat_mode = momoi_cheat_mode
+	laser_beams.append(beam)
+	tanks[owner].cooldown = 0.12
+	play_sound(sound_shoot, 1.35)
+	for target: int in beam.hits:
+		tank_was_hit(target)
 
 func update_bullets(delta: float) -> void:
 	for i in range(bullets.size() - 1, -1, -1):
@@ -2326,8 +2509,17 @@ func _draw() -> void:
 	for beam in laser_beams:
 		var beam_alpha: float = clampf(float(beam.life) / float(beam.max_life), 0.0, 1.0)
 		var beam_width_scale: float = float(beam.get("width_scale", 1.0))
-		draw_polyline(beam.points, Color(1.0, 0.08, 0.04, beam_alpha * 0.35), 7.0 * beam_width_scale, true)
-		draw_polyline(beam.points, Color(1.0, 0.92, 0.65, beam_alpha), 2.0 * beam_width_scale, true)
+		var glow: Color = Color(1.0, 0.08, 0.04, beam_alpha * 0.35)
+		var core: Color = Color(1.0, 0.92, 0.65, beam_alpha)
+		match int(beam.get("cheat_mode", MomoiCheat.NONE)):
+			MomoiCheat.REFLECTION:
+				glow = Color(1.0, 0.2, 0.65, beam_alpha * 0.35)
+				core = Color(1.0, 0.8, 0.97, beam_alpha)
+			MomoiCheat.WALL_PIERCE:
+				glow = Color(0.25, 0.65, 1.0, beam_alpha * 0.35)
+				core = Color(0.75, 0.94, 1.0, beam_alpha)
+		draw_polyline(beam.points, glow, 7.0 * beam_width_scale, true)
+		draw_polyline(beam.points, core, 2.0 * beam_width_scale, true)
 	for b in bullets:
 		draw_circle(b.pos, BULLET_R, Color("f1f4ff") if dark_mode else Color("111827"))
 	for tank_index in tanks.size(): draw_tank(tanks[tank_index])
@@ -2340,6 +2532,8 @@ func _draw() -> void:
 		score_parts.append("%s %d" % [tanks[i].name, scores[i]])
 	draw_string(ThemeDB.fallback_font, Vector2(325, 30), " · ".join(score_parts), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ui_text())
 	var mode_text := spectator_status() if mode == 1 else ("单人调试" if mode == 2 else "BOSS 调试")
+	if momoi_cheat_active:
+		mode_text = "才羽桃井 · " + MOMOI_CHEAT_NAMES[momoi_cheat_mode]
 	draw_string(ThemeDB.fallback_font, Vector2(325, 55), mode_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ui_muted())
 	if mode == 3 and tanks.size() > 1 and tanks[1].alive:
 		draw_string(ThemeDB.fallback_font, Vector2(790, 68), "BOSS 耐久", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("6f2ca8"))
