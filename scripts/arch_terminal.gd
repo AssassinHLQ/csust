@@ -62,6 +62,8 @@ const GOLD := Color(0.950, 0.760, 0.300)
 const RED := Color(0.930, 0.400, 0.400)
 const GREEN := Color(0.500, 0.900, 0.550)
 const CURSOR := Color(0.75, 0.92, 1.0, 0.9)
+const MATRIX_CHARS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+-=[]{};:,.<>?/\\\\|~"
+const MATRIX_FPS := 30.0
 
 ## neofetch 左边的 Arch logo（原作者 neofetch 的那一份，18 行）
 const LOGO := [
@@ -148,6 +150,15 @@ var _history: Array[String] = []
 var _typing := ""
 var _blink := true
 var _blink_t := 0.0
+var _matrix_active: bool = false
+var _matrix_speed: float = 1.0
+var _matrix_frame_t: float = 0.0
+var _matrix_grid := Vector2i.ZERO
+var _matrix_heads: Array[float] = []
+var _matrix_speeds: Array[float] = []
+var _matrix_trails: Array[int] = []
+var _matrix_chars: Array[PackedStringArray] = []
+var _matrix_rng := RandomNumberGenerator.new()
 var _font: Font
 ## 汉字用的字体（等宽字体里**没有汉字字形**，必须按字换字体，见 `_draw()`）
 var _cjk_font: Font
@@ -240,6 +251,14 @@ func _process(delta: float) -> void:
 	# 同伴（阿洛娜 / 普拉娜）要逐帧动、还要自己说话 —— 交给那一节处理
 	_process_companion(delta)
 	_blink_t += delta
+	if _matrix_active:
+		_matrix_frame_t += delta
+		if _matrix_frame_t >= 1.0 / MATRIX_FPS:
+			var step := minf(_matrix_frame_t, 0.1)
+			_matrix_frame_t = 0.0
+			_matrix_ensure_size()
+			_matrix_step(step)
+			queue_redraw()
 	if _blink_t >= 0.55:
 		_blink_t = 0.0
 		_blink = not _blink
@@ -248,6 +267,7 @@ func _process(delta: float) -> void:
 
 ## 清屏并重新打印开机信息
 func reset() -> void:
+	_stop_matrix()
 	_text.clear()
 	_cols.clear()
 	_typing = ""
@@ -409,6 +429,17 @@ func feed(event: InputEvent) -> bool:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return false
+	if _matrix_active:
+		if k.keycode == KEY_ESCAPE or (k.ctrl_pressed and k.keycode == KEY_C):
+			_stop_matrix()
+			return true
+		var matrix_key := String.chr(k.unicode) if k.unicode > 0 else ""
+		match matrix_key:
+			"+", "=":
+				_matrix_speed = minf(_matrix_speed + 0.1, 3.0)
+			"-", "_":
+				_matrix_speed = maxf(_matrix_speed - 0.1, 0.2)
+		return true
 	first_input.emit()
 	_blink = true
 	_blink_t = 0.0
@@ -478,6 +509,7 @@ func _submit() -> void:
 ## 字段：`name` 正式命令名 / `alias` 别名 / `arg` 用法里的参数示意 / `desc` 一句话说明
 const COMMANDS := [
 	{"name": "help", "alias": [], "arg": "", "desc": "show this list (or: help <cmd>)"},
+	{"name": "hack", "alias": ["matrix"], "arg": "", "desc": "start the Matrix rain animation"},
 	{"name": "neofetch", "alias": ["fastfetch"], "arg": "", "desc": "print the machine spec sheet"},
 	{"name": "ls", "alias": [], "arg": "", "desc": "list the home directory"},
 	{"name": "tree", "alias": [], "arg": "", "desc": "the home directory, as a tree"},
@@ -594,6 +626,8 @@ func _run(cmd: String) -> void:
 							_push_line([["  ", DIM], ["aliases: "
 								+ ", ".join(PackedStringArray(al2)), DIM]])
 						break
+		"hack":
+			_start_matrix()
 		"arona":
 			# 用户 2026-11-12：「打 arona 可以出现电脑里面的阿洛娜」；之后追加
 			# 「不是新开一个界面，而是直接在 arch 右半部分显现，遮住系统，
@@ -1326,7 +1360,68 @@ func _cells(s: String) -> int:
 	return n
 
 
+func _start_matrix() -> void:
+	_matrix_active = true
+	_matrix_speed = 1.0
+	_matrix_frame_t = 0.0
+	_matrix_ensure_size()
+	queue_redraw()
+
+
+func _stop_matrix() -> void:
+	_matrix_active = false
+	_matrix_grid = Vector2i.ZERO
+	_matrix_heads.clear()
+	_matrix_speeds.clear()
+	_matrix_trails.clear()
+	_matrix_chars.clear()
+	queue_redraw()
+
+
+func _matrix_ensure_size() -> void:
+	var grid := Vector2i((size / CELL).ceil())
+	if grid == _matrix_grid:
+		return
+	_matrix_grid = grid
+	_matrix_heads.resize(grid.x)
+	_matrix_speeds.resize(grid.x)
+	_matrix_trails.resize(grid.x)
+	_matrix_chars.resize(grid.x)
+	for x in grid.x:
+		_matrix_heads[x] = _matrix_rng.randf_range(0, grid.y * 1.2)
+		_matrix_speeds[x] = _matrix_rng.randf_range(14, 36)
+		_matrix_trails[x] = maxi(8, roundi(grid.y * _matrix_rng.randf_range(0.6, 1.5)))
+		var chars := PackedStringArray()
+		for i in _matrix_trails[x]:
+			chars.append(MATRIX_CHARS[_matrix_rng.randi_range(0, MATRIX_CHARS.length() - 1)])
+		_matrix_chars[x] = chars
+
+
+func _matrix_step(delta: float) -> void:
+	for x in _matrix_grid.x:
+		_matrix_heads[x] += _matrix_speeds[x] * _matrix_speed * delta
+		if _matrix_heads[x] - _matrix_trails[x] >= _matrix_grid.y:
+			_matrix_heads[x] = 0
+			_matrix_speeds[x] = _matrix_rng.randf_range(14, 36)
+		var i := _matrix_rng.randi_range(0, _matrix_trails[x] - 1)
+		_matrix_chars[x][i] = MATRIX_CHARS[_matrix_rng.randi_range(0, MATRIX_CHARS.length() - 1)]
+
+
 func _draw() -> void:
+	if _matrix_active:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+		for x in _matrix_grid.x:
+			var head := floori(_matrix_heads[x])
+			var trail := _matrix_trails[x]
+			for y in range(maxi(0, head - trail + 1), mini(head + 1, _matrix_grid.y)):
+				var distance := head - y
+				var glow := 1.0 - float(distance) / trail
+				var color := Color(0.04 * glow, glow, 0.16 * glow)
+				if distance == 0:
+					color = Color(0.82, 1.0, 0.87)
+				draw_char(_font, Vector2(x * CELL.x, (y + 1) * CELL.y - 3),
+						_matrix_chars[x][distance], FONT_SIZE, color)
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), background_color)
 	var f := _font
 	var fs := FONT_SIZE

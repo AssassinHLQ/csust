@@ -182,8 +182,30 @@ func _run() -> void:
 	_check(landed, "输入确实落在了提示符那行（`alice@arisu:~$ls`）")
 
 	await _shot("help_scrolled")
+	_term.queue_free()
+	var ubuntu := preload("res://scripts/ubuntu_terminal.gd").new()
+	_term = ubuntu
+	root.add_child(ubuntu)
+	ubuntu.size = Vector2(VP)
+	await _type("hack")
+	_check(ubuntu._matrix_active, "Ubuntu accepts hack")
+	if ubuntu._matrix_active:
+		var head := ubuntu._matrix_heads[0]
+		ubuntu._process(0.05)
+		_check(ubuntu._matrix_heads[0] != head, "Rain columns move")
+		var key := InputEventKey.new()
+		key.pressed = true
+		key.unicode = 43
+		ubuntu.feed(key)
+		_check(ubuntu._matrix_speed > 1.0, "Rain speed increases")
+		key.keycode = KEY_ESCAPE
+		key.unicode = 0
+		ubuntu.feed(key)
+		_check(not ubuntu._matrix_active, "Escape restores the shell")
+		await _type("whoami")
+		_check(ubuntu._text[-2].strip_edges() == "arisu", "Shell accepts input after rain")
 	_summary()
-	quit(0)
+	quit(1 if _fail else 0)
 
 
 ## 发一个鼠标滚轮事件（`feed()` 认 `InputEventMouseButton`）

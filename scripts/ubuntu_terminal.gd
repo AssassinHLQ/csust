@@ -79,6 +79,7 @@ const FILES: Dictionary = {
 }
 const DIRECTORIES: Array[String] = ["/", "/home", HOME, HOME + "/Documents", HOME + "/Downloads"]
 const HELP: Dictionary = {
+	"hack": "Matrix rain (+/- speed, Esc to stop)",
 	"help": "Show available commands",
 	"pwd": "Print the working directory",
 	"ls": "List files and directories",
@@ -234,7 +235,7 @@ func _run(cmd: String) -> void:
 		"free":
 			_say("               total       used       free")
 			_say("Mem:           256Gi      8.0Gi      248Gi")
-		"date", "history", "exit", "logout":
+		"hack", "date", "history", "exit", "logout":
 			super._run(cmd)
 		"clear":
 			_text.clear()
