@@ -15,16 +15,6 @@ class VisualBoss extends "res://scripts/yuuka_horror_boss.gd":
 	func _ready() -> void: pass
 	func _physics_process(_delta: float) -> void: pass
 
-class VisualClone extends "res://scripts/horror_clone.gd":
-	func _ready() -> void:
-		# Reuse imported geometry, but never run Boss._build_model(), which tints
-		# source materials. Only this preview instance receives ghost overrides.
-		if not ResourceLoader.exists(model_path): return
-		model = (load(model_path) as PackedScene).instantiate()
-		add_child(model)
-		_apply_ghost_skin()
-	func _physics_process(_delta: float) -> void: pass
-
 var finished := false
 
 func start(source_world: World3D, source_viewport: Viewport = null, source_weapon: Node3D = null) -> void:
@@ -86,13 +76,6 @@ func start(source_world: World3D, source_viewport: Viewport = null, source_weapo
 	FX.burst(world, Vector3.ZERO, Color(1, .18, .25), 26, 1.4, 12, .5, -3)
 	FX.ring(world, Vector3.ZERO, Color(1, .2, .3, .9), 7, .55)
 	await RenderingServer.frame_post_draw
-	var clone := VisualClone.new()
-	world.add_child(clone)
-	clone.position.x = 2
-	await RenderingServer.frame_post_draw
-	# Keep skin variants alive without animation or repeated rendering. The
-	# entire private world is freed with the arena's resource warmup owner.
-	clone.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().create_timer(1.3).timeout
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	finished = true

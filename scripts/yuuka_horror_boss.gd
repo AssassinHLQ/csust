@@ -194,12 +194,6 @@ const PIG_SCRIPT := preload("res://scripts/flying_pig_yuuka.gd")
 const PIG_COUNT := 3
 const SUMMON_REGEN_PER_SECOND := 100.0
 
-## 分身：10 个假身围住玩家，**只有本体放技能**，分身只会追着普攻
-const CLONE_SCRIPT := preload("res://scripts/horror_clone.gd")
-const CLONE_COUNT := 10
-const CLONE_RING := 10.0
-const CLONE_CD := 34.0
-
 ## 追击：离得远就走过去（用户 2026-11-13「现在一动不动 boss 需要追击」）
 const CHASE_SPEED := 4.5
 const CHASE_FAR := 17.0
@@ -287,10 +281,7 @@ var _shield_cd := 0.0
 var _shield_fx: Array[Node3D] = []
 ## 召唤出来的飞猪（挂在 ArenaLock 下，不是 BOSS 的子节点 —— 否则会跟着转身绕圈）
 var _pigs: Array[Node3D] = []
-## 分身（同上，挂在 ArenaLock 下）
-var _clones: Array[Node3D] = []
-var _clone_cd := 0.0
-var _clone_generation := 0
+var _summon_generation := 0
 var _blink_cd := 9.0
 var _blinks := 0
 var _chase_blocked := 0
@@ -656,8 +647,6 @@ func _physics_process(delta: float) -> void:
 	if not _reviving and not _busy:
 		_chase(delta)
 		_tick_blink(delta)
-	if _clone_cd > 0.0:
-		_clone_cd = maxf(_clone_cd - delta, 0.0)
 	if _reviving:
 		# 用户 2026-11-13：「一阶段结束无敌 20 秒，先 3 秒复活回复到一半血量，
 		# 复活完 boss 直接开始攻击」——前 3 s 回血，回完立刻开打，
@@ -672,7 +661,7 @@ func _physics_process(delta: float) -> void:
 				_start_phase2()
 		if _revive_t <= 0.0:
 			_end_invuln()
-	if _heal_t <= 0.0 and health < max_health and (_alive_pigs() > 0 or _alive_clones() > 0):
+	if _heal_t <= 0.0 and health < max_health and _alive_pigs() > 0:
 		health = minf(max_health, health + SUMMON_REGEN_PER_SECOND * delta)
 		health_changed.emit(health, max_health)
 	if not _boss_attack_enabled():
@@ -1835,23 +1824,20 @@ func _beam_hit(dir: Vector3) -> void:
 # ── 15 召唤（呼号 → 一群幻影）──
 
 func _skill_summon(pc: Vector3) -> void:
-	var generation := _clone_generation
+	var generation := _summon_generation
 	_play_once("Normal_Callsign", 0.15)
 	Sfx.play("ui_open", -5.0)
 	await get_tree().create_timer(0.6).timeout
-	if _dead or generation != _clone_generation:
+	if _dead or generation != _summon_generation:
 		return
 	var n := SUMMON_COUNT + (1 if _phase >= 2 else 0)
-	var player := _find_player()
 	for i in n:
-		if _dead or generation != _clone_generation:
+		if _dead or generation != _summon_generation:
 			return
 		var ang := TAU * float(i) / float(n)
 		var off := Vector3(cos(ang), 0.0, sin(ang)) * 5.0
 		var tgt := pc + Vector3(cos(ang * 2.0), 0.0, sin(ang * 2.0)) * 3.0
 		_spawn_ghost(global_position + off, tgt, "summon")
-		if is_instance_valid(player) and _alive_clones() < CLONE_COUNT:
-			_spawn_clone(_clone_landing_for(global_position, ang), player)
 		_spawn_rune_burst(global_position + off + Vector3.UP * 0.12,
 			Color(0.80, 0.06, 0.25), 3.0, 6)
 		await get_tree().create_timer(0.1).timeout
@@ -1896,11 +1882,11 @@ func _skill_rapid(pc: Vector3) -> void:
 ## 最多同场 3 只；已经 3 只时这一招只做"呼号"动作，不叠加。
 
 func _skill_pigs() -> void:
-	var generation := _clone_generation
+	var generation := _summon_generation
 	_play_once("Normal_Callsign", 0.15)
 	Sfx.play("ui_open", -3.0)
 	await get_tree().create_timer(0.5).timeout
-	if _dead or generation != _clone_generation:
+	if _dead or generation != _summon_generation:
 		return
 	# 先清掉已经死了的引用
 	var alive: Array[Node3D] = []
@@ -1915,7 +1901,7 @@ func _skill_pigs() -> void:
 	var host := get_parent() if get_parent() != null else get_tree().root
 	var who := _find_player()
 	for i in need:
-		if _dead or generation != _clone_generation:
+		if _dead or generation != _summon_generation:
 			return
 		var ang := TAU * float(i) / float(maxi(need, 1)) + randf_range(-0.2, 0.2)
 		var at := global_position + Vector3(cos(ang), 0.0, sin(ang)) * 10.0 \
@@ -1942,6 +1928,7 @@ func _skill_pigs() -> void:
 
 ## 飞猪离场（BOSS 真死时把召唤物一起收掉）
 func _expire_pigs() -> void:
+	_summon_generation += 1
 	for pg in _pigs:
 		if is_instance_valid(pg) and pg.has_method("expire"):
 			pg.call("expire")
@@ -2247,8 +2234,8 @@ func _flash_shield() -> void:
 func take_damage(amount: float, hit_pos := Vector3.ZERO, hit_dir := Vector3.ZERO) -> void:
 	if _dead:
 		return
-	if _invuln:
-		# 复活演出的 20 s：枪打得再准也不掉血
+	if _invuln or _alive_pigs() > 0:
+		# 复活演出期间，或飞猪优香仍存活时，攻击都无法伤到本体。
 		_flash_shield()
 		return
 	# ── EX 护盾：先按闪避率骰一次，再吃护盾，最后才扣血 ──
@@ -2382,7 +2369,6 @@ func _real_death(by_damage: float) -> void:
 			n5.queue_free()
 	_phantoms.clear()
 	_expire_pigs()
-	_expire_clones()
 	Vfx.big_burst(self, global_position + Vector3.UP * height * 0.45,
 		Color(1.0, 0.15, 0.10), 3.0)
 	Vfx.flash(Color(1.0, 0.25, 0.2), 0.55, 0.8)
@@ -2448,8 +2434,6 @@ func status() -> Dictionary:
 		"pigs": _alive_pigs(),
 		"pig_min_alt": _pig_min_alt(),
 		"pig_hits": _pig_hits(),
-		"clones": _alive_clones(),
-		"clone_hits": _clone_hits(),
 		"blink_cd": _blink_cd,
 		"blinks": _blinks,
 		"chase_blocked": _chase_blocked,
@@ -2457,7 +2441,7 @@ func status() -> Dictionary:
 
 
 ## 探针用：清掉场上所有特效残骸、把计数归零（招式之间互不干扰）
-# ────────────────────────── 追击 / 闪现 / 分身 ──────────────────────────
+# ────────────────────────── 追击 / 闪现 ──────────────────────────
 
 ## 追玩家：只用"地面射线跟脚 + 前方 3 m 探墙"，不做完整寻路。
 ## 校园碰撞是烘焙 trimesh，真正的寻路要 NavMesh；这里只求"会走过来"。
@@ -2630,25 +2614,6 @@ func _blink_landing_for(center: Vector3, facing: Vector3) -> Vector3:
 	return Vector3(NAN, NAN, NAN)
 
 
-func _clone_landing_for(center: Vector3, angle: float) -> Vector3:
-	for radius in [CLONE_RING, 8.0, 12.0, 6.0, 14.0, 18.0, 23.0, 28.0]:
-		for turn in [0.0, 0.16, -0.16, 0.32, -0.32, 0.65, -0.65, 1.0, -1.0, 1.5, -1.5, PI]:
-			var at := center + Vector3(cos(angle + float(turn)), 0,
-				sin(angle + float(turn))) * float(radius)
-			var gy := _sample_ground(at.x, at.z)
-			if is_nan(gy):
-				continue
-			var occupied := false
-			for clone in _clones:
-				if is_instance_valid(clone) and Vector2(clone.global_position.x - at.x,
-						clone.global_position.z - at.z).length() < 2.0:
-					occupied = true
-					break
-			if not occupied and preload("res://scripts/boss_terrain_guard.gd").is_clear(self, Vector3(at.x, gy + 0.05, at.z), 10.0):
-				return Vector3(at.x, gy + 0.05, at.z)
-	return Vector3(NAN, NAN, NAN)
-
-
 ## 闪现：长冷却；玩家跑远了她直接出现在**背后**
 func _tick_blink(delta: float) -> void:
 	_blink_cd = maxf(_blink_cd - delta, 0.0)
@@ -2693,90 +2658,6 @@ func _do_blink(p: Node3D) -> bool:
 	_t_skill = minf(_t_skill, 0.4)
 	print("[YuukaHorror] 闪现到玩家身后：%s（第 %d 次）" % [str(at.snappedf(0.1)), _blinks])
 	return true
-
-
-## 召唤 10 个分身围住玩家；只有本体放技能，分身只会普攻
-func _skill_clones() -> void:
-	var generation := _clone_generation
-	_play_once("Normal_Callsign", 0.15)
-	Sfx.play("ui_open", -3.0)
-	await get_tree().create_timer(0.5).timeout
-	if _dead or not is_instance_valid(self) or generation != _clone_generation:
-		return
-	_prune_clones()
-	var need := CLONE_COUNT - _clones.size()
-	if need <= 0:
-		return
-	if _clone_cd > 0.0:
-		print("[YuukaHorror] 分身冷却中（剩 %.1f s），这轮不召唤" % _clone_cd)
-		return
-	_clone_cd = CLONE_CD
-	var p := _find_player()
-	if p == null:
-		return
-	var center := p.global_position
-	var spawned := 0
-	_spawn_rune_burst(center + Vector3.UP * 0.12, Color(0.84, 0.035, 0.10),
-		CLONE_RING * 1.3, 20)
-	# 一次召唤只闪一次，避免 10 只分身的加色粒子叠成白紫色光墙。
-	Vfx.flash(Color(0.75, 0.04, 0.10), 0.10, 0.16)
-	for i in need:
-		if _dead or not is_instance_valid(self) or generation != _clone_generation:
-			return
-		var ang := TAU * float(i) / float(need)
-		var at := _clone_landing_for(center, ang)
-		if is_instance_valid(p) and _spawn_clone(at, p):
-			spawned += 1
-		# Spread ten model/skeleton instantiations across rendered frames.
-		# Physics frames can catch up within a single render frame after a stall.
-		if i + 1 < need:
-			await get_tree().process_frame
-	print("[YuukaHorror] 分身 ×%d 围住玩家（只有本体放技能）" % spawned)
-
-
-func _spawn_clone(at: Vector3, player: Node3D) -> bool:
-	if is_nan(at.y) or _alive_clones() >= CLONE_COUNT:
-		return false
-	var clone := CLONE_SCRIPT.new() as Boss
-	get_parent().add_child(clone)
-	clone.global_position = at
-	clone.call("setup", player)
-	_clones.append(clone)
-	summon_spawned.emit(clone)
-	_spawn_rune_burst(at + Vector3.UP * 0.12, Color(0.92, 0.035, 0.09), 3.0, 8)
-	Vfx.ring(self, at + Vector3.UP * 0.05, Color(1.0, 0.22, 0.34, 0.72), 5.5, 0.5)
-	Vfx.burst(self, at + Vector3.UP * 1.2, Color(1.0, 0.24, 0.38), 22, 0.85,
-		9.0, 0.45, -1.0)
-	return true
-
-
-func _prune_clones() -> void:
-	var alive: Array[Node3D] = []
-	for c in _clones:
-		if is_instance_valid(c) and not bool(c.get("_dead")):
-			alive.append(c)
-	_clones = alive
-
-
-func _expire_clones() -> void:
-	_clone_generation += 1
-	for c in _clones:
-		if is_instance_valid(c) and c.has_method("expire"):
-			c.call("expire")
-	_clones.clear()
-
-
-func _alive_clones() -> int:
-	_prune_clones()
-	return _clones.size()
-
-
-func _clone_hits() -> int:
-	var n := 0
-	for c in _clones:
-		if is_instance_valid(c):
-			n += int(c.call("status").get("hits", 0))
-	return n
 
 
 ## 探针用：把闪现冷却清零，下一帧就会闪
@@ -2873,10 +2754,9 @@ func debug_reset() -> void:
 			n5.queue_free()
 	_phantoms.clear()
 	_free_marks()
-	# 召唤物也要清：抽袋随机后「飞猪 / 分身」可能在开场几招就出来，
+	# 召唤物也要清：飞猪可能在开场几招就出来，
 	# 不清的话它们会一直追着被打测试的玩家啃（探针实测：冲击波 40 m 外反而掉 24 血）。
 	_expire_pigs()
-	_expire_clones()
 	for k in _hits.keys():
 		_hits[k] = 0
 

@@ -85,13 +85,6 @@ func _run() -> void:
 		"legitimate leap visual remains intact over grounded root")
 	await create_timer(2.0).timeout
 	_check(absf(visual.position.y - rest_y) < 0.01, "leap visual returns to rest height")
-	await boss.call("debug_cast", "clones")
-	var clones: Array = boss.get("_clones")
-	_check(clones.size() == 10, "airborne player still receives ten grounded clone summons", clones.size())
-	var airborne := 0
-	for clone in clones:
-		if clone.global_position.y > street.y + 8.0: airborne += 1
-	_check(airborne == 0, "clone summons never inherit aircraft altitude", airborne)
 	boss.call("debug_reset")
 	boss.global_position = Vector3(-42, 4.09, -140)
 	player.global_position = Vector3(-82, 4.69, -140)

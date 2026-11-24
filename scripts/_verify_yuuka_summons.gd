@@ -35,21 +35,21 @@ func _run() -> void:
 	boss.debug_cast("summon")
 	await create_timer(1.25).timeout
 	var bars := hud.get_node_or_null("SummonBars")
-	if not _check(boss._alive_pigs() == 3 and boss._alive_clones() == 4
-			and bars != null and bars.get_child_count() == 7, "spawn and HUD"):
+	if not _check(boss._alive_pigs() == 3
+			and bars != null and bars.get_child_count() == 3, "spawn and HUD"):
 		return
 	var pig := boss._pigs[0] as Boss
-	var clone := boss._clones[0] as Boss
 	pig.set_physics_process(false)
-	clone.set_physics_process(false)
 	pig.call("_physics_process", 46.0)
-	clone.call("_physics_process", 46.0)
-	if not _check(boss._alive_pigs() == 3 and boss._alive_clones() == 4
-			and not bool(pig.get("_dying")) and not bool(clone.get("_dying")), "permanent summons"):
+	if not _check(boss._alive_pigs() == 3 and not bool(pig.get("_dying")), "permanent summons"):
 		return
 	var bar := bars.get_child(0).get_child(1) as ProgressBar
 	pig.take_damage(50.0)
 	if not _check(is_equal_approx(bar.value, pig.health), "independent HP"):
+		return
+	var protected_hp := boss.health
+	boss.take_damage(200.0)
+	if not _check(is_equal_approx(boss.health, protected_hp), "pigs protect boss"):
 		return
 	boss.health -= 500.0
 	var hp := boss.health
@@ -61,9 +61,15 @@ func _run() -> void:
 	boss._physics_process(1.0 / 60.0)
 	if not _check(boss.health == boss.max_health, "heal cap"):
 		return
-	for summon in boss._pigs + boss._clones:
+	for summon in boss._pigs:
 		summon.take_damage(1000000.0)
 	await process_frame
+	if not _check(boss._alive_pigs() == 0, "all pigs defeated"):
+		return
+	protected_hp = boss.health
+	boss.take_damage(200.0)
+	if not _check(boss.health < protected_hp, "boss vulnerable after pigs defeated"):
+		return
 	boss.health -= 500.0
 	hp = boss.health
 	boss._physics_process(1.0 / 60.0)

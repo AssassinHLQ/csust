@@ -112,26 +112,15 @@ func _run() -> void:
 		await _sample_battle("phase1_" + kind, 4.0)
 	_boss.call("debug_reset")
 	await create_timer(1.0).timeout
-	_boss.call("debug_cast", "clones")
-	await _sample_battle("clone_spawn", _battle_seconds)
-	_check(int(_battle_results.clone_spawn.peak_clone_count) == 10, "all ten clones spawn before companions defeat them")
-	var clones: Array = _boss.get("_clones")
-	for clone in clones:
-		if is_instance_valid(clone): (clone.get("model") as Node3D).visible = false
-	await _sample_battle("clones_render_hidden", 4.0)
-	for clone in clones:
-		if is_instance_valid(clone): (clone.get("model") as Node3D).visible = true
-	await _sample_battle("clones_render_restored", 4.0)
 	_boss.call("debug_cast", "pigs")
-	await _sample_battle("pigs_and_clones", _battle_seconds)
+	await _sample_battle("pigs", _battle_seconds)
 	_boss.call("debug_reset")
 	await create_timer(1.0).timeout
 	_boss.call("take_damage", 1.0e12)
 	await _sample_battle("phase2_revive", 4.0)
 	_boss.call("debug_finish_revive")
 	_check(int(_boss.call("status").phase) == 2, "boss enters second phase")
-	for kind in ["clones", "pigs", "rapid", "meteor", "shock", "beam"]:
-		if kind == "clones": _boss.set("_clone_cd", 0.0)
+	for kind in ["pigs", "rapid", "meteor", "shock", "beam"]:
 		_boss.call("debug_cast", kind)
 		await _sample_battle("phase2_" + kind, 4.0)
 	_walking = true
@@ -204,7 +193,6 @@ func _sample_battle(label: String, seconds: float) -> void:
 	var start := Time.get_ticks_usec()
 	var previous := start
 	var player_health: float = _player.get("health")
-	var peak_clone_count := 0
 	var min_resident_splats := 9223372036854775807
 	var min_player_y := INF
 	var max_route_offset := 0.0
@@ -220,7 +208,6 @@ func _sample_battle(label: String, seconds: float) -> void:
 		if frames.back() > 40.0 and spikes.size() < 12:
 			spikes.append({"ms": frames.back(), "second": (now - start) / 1.0e6,
 				"pipelines": _pipeline_counts(), "orbs": int(_boss.call("status").orbs)})
-		peak_clone_count = maxi(peak_clone_count, (_boss.get("_clones") as Array).size())
 		min_resident_splats = mini(min_resident_splats, int(_campus.call("debug_state").resident_splats))
 		min_player_y = minf(min_player_y, _player.global_position.y)
 		var closest := Geometry3D.get_closest_point_to_segment(_player.global_position, _walk_points[0], _walk_points[1])
@@ -238,7 +225,7 @@ func _sample_battle(label: String, seconds: float) -> void:
 		_check(int(count.culled) < int(count.culled_capacity), label + " final visible sample has no capacity clipping")
 	var result := {"frames": _statistics(frames), "cpu_ms": _statistics(cpu), "physics_ms": _statistics(physics),
 		"draw_calls": _statistics(calls), "primitives": _statistics(primitives), "gpu_ms": _stage_statistics(),
-		"boss": _boss.call("status"), "peak_clone_count": peak_clone_count, "damage_received": player_health - float(_player.get("health")),
+		"boss": _boss.call("status"), "damage_received": player_health - float(_player.get("health")),
 		"min_resident_splats": min_resident_splats, "player_position": str(_player.global_position), "camera_position": str(_camera.global_position)}
 	result["min_player_y"] = min_player_y
 	result["gpu_counts_at_end"] = _counts.duplicate(true)
