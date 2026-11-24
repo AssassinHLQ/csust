@@ -63,6 +63,7 @@ func _init() -> void:
 	sub.gui_disable_input = true
 	get_root().add_child(sub)
 	sub.add_child(_tank)
+	_tank.set_process(false)
 	_run.call_deferred()
 
 
@@ -256,6 +257,18 @@ func _run() -> void:
 		and is_equal_approx(float(_tank.call("ai_movement_scale", 3)), 1.0)
 		and is_equal_approx(float(_tank.call("ai_movement_scale", 4)), 1.0),
 		"普通局四台 AI 线速度倍率均为 1 倍")
+	var speed_test_tanks: Array = _tank.get("tanks")
+	(_tank.get("walls") as Array).clear()
+	var speed_test_positions: Array[Vector2] = []
+	for i in speed_test_tanks.size():
+		speed_test_tanks[i].pos = Vector2(180.0 + float(i) * 120.0, 400.0)
+		speed_test_positions.append(speed_test_tanks[i].pos)
+		_tank.call("move_tank_direct", i, Vector2.RIGHT, 0.1)
+	var equal_movement_speed := true
+	for i in speed_test_tanks.size():
+		equal_movement_speed = equal_movement_speed and is_equal_approx(
+			Vector2(speed_test_tanks[i].pos).distance_to(speed_test_positions[i]), 12.0)
+	_check(equal_movement_speed, "五名角色的实测移动速度均为 120 px/s")
 	_check(is_equal_approx(float(_tank.call("ai_laser_skill", 2)), 0.72) and is_equal_approx(float(_tank.call("ai_laser_skill", 4)), 1.0), "凯伊激光瞄准精度提升到 100%（仍保留慢转向）")
 	battle[4].kei_rage = true
 	_check(is_equal_approx(float(_tank.call("ai_skill", 4)), 0.90)
@@ -557,6 +570,10 @@ func _run() -> void:
 	_tank.get("bullets").clear()
 	for i in 5: _tank.call("update_weapon_bursts", 0.1)
 	_check((_tank.get("bullets") as Array).size() == 5 and int(_tank.call("normal_bullet_count", 1)) == 5 and not (_tank.get("bullets")[0] as Dictionary).has("life"), "小绿普通五连发计入上限并按反弹次数保留")
+	var equal_bullet_speed := true
+	for projectile: Dictionary in _tank.get("bullets"):
+		equal_bullet_speed = equal_bullet_speed and is_equal_approx(Vector2(projectile.vel).length(), 200.0)
+	_check(equal_bullet_speed, "小绿五连发与其他普通弹统一为 200 px/s")
 	var persistent_bullet: Dictionary = _tank.get("bullets")[0]
 	persistent_bullet.pos = Vector2(500, 700)
 	persistent_bullet.vel = Vector2.ZERO
@@ -650,7 +667,7 @@ func _run() -> void:
 	battle[4].angle = 0.0
 	battle[4].cooldown = 10.0
 	_tank.call("update_ai", 4, 0.05)
-	_check(absf((float(battle[4].pos.x) - 400.0) - normal_distance * 2.0) < 0.01, "无限火力期间凯伊移动速度翻倍")
+	_check(absf((float(battle[4].pos.x) - 400.0) - normal_distance) < 0.01, "无限火力期间凯伊移动速度保持一致")
 	battle[4].cooldown = 0.0
 	battle[4].danger_velocity = Vector2.UP
 	_tank.call("update_ai", 4, 0.05)
@@ -668,8 +685,8 @@ func _run() -> void:
 	_tank.get("walls").append(Rect2(450, 300, 5, 200))
 	battle[4].pos = Vector2(400, 400)
 	battle[4].angle = 0.0
-	_tank.call("move_tank_direct", 4, Vector2.RIGHT, 0.5, 300.0)
-	_check(float(battle[4].pos.x) < 450.0 and not bool(_tank.call("tank_hits_wall", battle[4].pos, battle[4].angle)), "强化凯伊大步移动不会穿过墙壁")
+	_tank.call("move_tank_direct", 4, Vector2.RIGHT, 0.5)
+	_check(float(battle[4].pos.x) < 450.0 and not bool(_tank.call("tank_hits_wall", battle[4].pos, battle[4].angle)), "凯伊以统一速度移动时不会穿过墙壁")
 	var corner := CornerProbe.new()
 	_tank.get_parent().add_child(corner)
 	corner.set_process(false)
@@ -802,8 +819,8 @@ func _run() -> void:
 	_check(bool(_tank.get("momoi_cheat_active")) and str(powered_round[3].weapon) == "laser"
 		and int(powered_round[3].ammo) == -1, "下一局桃井开场拥有无限弹药激光")
 	_check(is_equal_approx(float(_tank.call("ai_skill", 3)), 1.0)
-		and is_equal_approx(float(_tank.call("ai_movement_scale", 3)), 4.0),
-		"强化局桃井反应与瞄准恢复标准水平，移速提高至 4 倍")
+		and is_equal_approx(float(_tank.call("ai_movement_scale", 3)), 1.0),
+		"强化局桃井保留技能效果，移动速度仍与其他角色一致")
 	var ex_skill_playing := false
 	for child in _tank.get_children():
 		if child is AudioStreamPlayer and child.stream == ex_skill and child.playing:
@@ -858,6 +875,7 @@ func _run() -> void:
 	key.physical_keycode = KEY_W
 	key.pressed = true
 	_tank.call("feed", key)
+	_tank.set_process(true)
 	_stage = 1
 	_frames = 0
 

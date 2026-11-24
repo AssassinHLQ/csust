@@ -89,6 +89,8 @@ const TANK_R := 12.0
 const TANK_WIDTH := 20.0
 const TANK_LENGTH := 28.0
 const MUZZLE_OFFSET := TANK_LENGTH / 2.0 + 2.0
+const TANK_MOVE_SPEED := 120.0
+const TANK_BULLET_SPEED := 200.0
 const WALL_T := 6.0
 const BULLET_R := 2.5
 const PORTRAIT_YUZU: Texture2D = preload("res://assets/tank_turmoil/characters/yuzu.png")
@@ -182,14 +184,13 @@ const BOSS_DANGER_INTERVAL := 0.075
 const BOSS_EVADE_DIRECTIONS := 12
 const BOSS_EVADE_STEPS := 36
 ## 优香的移动 / 开火数值（原版散落在 `update_ai()` / `move_tank_direct()` 里）。
-const BOSS_SPEED_CHASE := 120.0
-const BOSS_SPEED_EVADE := 142.0
-const BOSS_SPEED_PATH := 124.0
+const BOSS_SPEED_CHASE := TANK_MOVE_SPEED
+const BOSS_SPEED_EVADE := TANK_MOVE_SPEED
+const BOSS_SPEED_PATH := TANK_MOVE_SPEED
 const BOSS_FIRE_TOLERANCE := 0.022
 ## 优香的一小段「机关枪」连射节拍（原版 `t.cooldown = 0.08`）。
 const BOSS_MINIGUN_COOLDOWN := 0.08
 const MOMOI_CHEAT_TRIGGER_LOSSES := 5
-const MOMOI_CHEAT_MOVEMENT_SCALE := 4.0
 const MOMOI_CHEAT_LASER_WIDTH_SCALE := 3.0
 enum MomoiCheat { NONE, LASER, REFLECTION, WALL_PIERCE }
 const MOMOI_REFLECTION_LIMIT: int = 20
@@ -927,7 +928,7 @@ func update_human(index: int, delta: float) -> void:
 	if just_pressed("fire", player) and not blocked_space:
 		fire(index)
 
-func move_tank_direct(index: int, stick: Vector2, delta: float, max_speed := 120.0) -> void:
+func move_tank_direct(index: int, stick: Vector2, delta: float) -> void:
 	if not tanks[index].alive or stick.length() < 0.08: return
 	var t := tanks[index]
 	var strength := minf(stick.length(), 1.0)
@@ -936,7 +937,7 @@ func move_tank_direct(index: int, stick: Vector2, delta: float, max_speed := 120
 	var old_angle: float = float(t.angle)
 	t.angle = lerp_angle(float(t.angle), desired_angle, minf(1.0, delta * 13.0))
 	if tank_hits_wall(t.pos, float(t.angle)) or tank_hits_other_tank(index, t.pos, float(t.angle)): t.angle = old_angle
-	var motion := direction * strength * max_speed * delta
+	var motion := direction * strength * TANK_MOVE_SPEED * delta
 	var p: Vector2 = t.pos
 	var steps := maxi(1, ceili(motion.length() / 4.0))
 	var step := motion / float(steps)
@@ -948,14 +949,14 @@ func move_tank_direct(index: int, stick: Vector2, delta: float, max_speed := 120
 	t.pos = p
 	tanks[index] = t
 
-func move_tank(index: int, drive: float, turn: float, delta: float, max_speed := 120.0) -> void:
+func move_tank(index: int, drive: float, turn: float, delta: float) -> void:
 	if not tanks[index].alive: return
 	var t := tanks[index]
 	var direction: float = 1.0 if absf(drive) < 0.05 or drive > 0.0 else -1.0
 	var old_angle: float = float(t.angle)
 	t.angle += turn * 2.7 * delta * direction
 	if tank_hits_wall(t.pos, float(t.angle)) or tank_hits_other_tank(index, t.pos, float(t.angle)): t.angle = old_angle
-	var motion := Vector2.from_angle(t.angle) * drive * max_speed * delta
+	var motion := Vector2.from_angle(t.angle) * drive * TANK_MOVE_SPEED * delta
 	var p: Vector2 = t.pos
 	var candidate_x := Vector2(p.x + motion.x, p.y)
 	if not tank_hits_wall(candidate_x, float(t.angle)) and not tank_hits_other_tank(index, candidate_x, float(t.angle)): p.x += motion.x
@@ -972,10 +973,8 @@ func ai_skill(index: int) -> float:
 		"凯伊": return 0.70
 	return 1.0
 
-func ai_movement_scale(index: int) -> float:
-	var ai: Dictionary = tanks[index]
-	if str(ai.name) == "才羽桃井" and momoi_cheat_active: return MOMOI_CHEAT_MOVEMENT_SCALE
-	return 2.0 if bool(ai.get("kei_rage", false)) else 1.0
+func ai_movement_scale(_index: int) -> float:
+	return 1.0
 
 func ai_laser_skill(index: int) -> float:
 	match str(tanks[index].name):
@@ -994,7 +993,6 @@ func update_ai(index: int, delta: float) -> void:
 	var has_shared_laser := (is_midori or is_kei) and str(ai.weapon) == "laser"
 	var has_precision_laser := has_shared_laser
 	var kei_rage := bool(ai.get("kei_rage", false))
-	var movement_scale := ai_movement_scale(index)
 	var skill := ai_skill(index)
 	var target_index := _stable_ai_target(index, ai.pos)
 	if is_momoi_powered and str(ai.weapon) == "laser":
@@ -1065,12 +1063,12 @@ func update_ai(index: int, delta: float) -> void:
 	var evade_direction: Vector2 = ai.danger_velocity
 	if evade_direction.length_squared() > 0.0:
 		tanks[index] = ai
-		move_tank_direct(index, evade_direction, delta, ai_speed_evade * movement_scale * (1.25 if has_yuzu_evasion else 1.0))
+		move_tank_direct(index, evade_direction, delta)
 		return
 	if float(ai.reposition_timer) > 0.0:
 		ai.reposition_timer = maxf(0.0, float(ai.reposition_timer) - delta)
 		tanks[index] = ai
-		move_tank_direct(index, ai.reposition_direction, delta, ai_speed_path * movement_scale)
+		move_tank_direct(index, ai.reposition_direction, delta)
 		return
 	ai.ai_timer -= delta
 	var has_sight: bool = clear_line(ai.pos, opponent.pos)
@@ -1170,9 +1168,8 @@ func update_ai(index: int, delta: float) -> void:
 	tanks[index] = ai
 	if (wants_pickup or not has_sight) and is_nan(float(ai.attack_angle)):
 		# Omnidirectional path following prevents rectangular tanks wedging at corners.
-		move_tank_direct(index, (target - ai.pos).normalized(), delta, ai_speed_path * movement_scale)
+		move_tank_direct(index, (target - ai.pos).normalized(), delta)
 	else:
-		# 巡航速度取 chase / evade 的中间值（优香 120 / 142 ⇒ 136；原版普通 AI 是 120）
 		# move_tank reverses steering while backing up; compensate when aiming.
 		var steering := -turn if drive < -0.05 else turn
 		var turn_scale := 1.0
@@ -1181,7 +1178,7 @@ func update_ai(index: int, delta: float) -> void:
 				turn_scale = 0.48
 			elif is_kei and not kei_rage:
 				turn_scale = 0.80
-		move_tank(index, drive, steering * turn_skill * turn_scale, delta, (ai_speed_chase + ai_speed_evade) * 0.5 * movement_scale)
+		move_tank(index, drive, steering * turn_skill * turn_scale, delta)
 	ai = tanks[index]
 	var player_angle: float = (ai.pos as Vector2).angle_to_point(opponent.pos as Vector2) + float(ai.get("aim_bias", 0.0))
 	var firing_angle: float = player_angle if has_sight else float(ai.attack_angle)
@@ -1212,7 +1209,7 @@ func _update_momoi_laser_ai(index: int, target: int, delta: float) -> void:
 	var origin: Vector2 = ai.pos
 	ai.target_index = target
 	if not bullets.is_empty() and not Vector2(ai.danger_velocity).is_zero_approx():
-		move_tank_direct(index, ai.danger_velocity, delta, ai_speed_evade * MOMOI_CHEAT_MOVEMENT_SCALE * 1.25)
+		move_tank_direct(index, ai.danger_velocity, delta)
 		if Vector2(ai.pos).distance_squared_to(origin) > 0.01:
 			return
 
@@ -1230,11 +1227,11 @@ func _update_momoi_laser_ai(index: int, target: int, delta: float) -> void:
 		var next_center: Vector2 = cell_center(ai.ai_path[1])
 		var travel: Vector2 = center.direction_to(next_center)
 		waypoint = center if absf((origin - center).cross(travel)) > 3.5 else next_center
-	var speed: float = ai_speed_path * MOMOI_CHEAT_MOVEMENT_SCALE
+	var speed: float = TANK_MOVE_SPEED
 	var motion: Vector2 = (waypoint - origin) / maxf(speed * delta, 0.001)
-	move_tank_direct(index, motion, delta, speed)
+	move_tank_direct(index, motion, delta)
 	if Vector2(ai.pos).distance_squared_to(origin) < 0.01 and origin.distance_to(center) > 2.0:
-		move_tank_direct(index, (center - origin) / maxf(speed * delta, 0.001), delta, speed)
+		move_tank_direct(index, (center - origin) / maxf(speed * delta, 0.001), delta)
 
 	if float(ai.cooldown) > 0.0:
 		return
@@ -1810,14 +1807,14 @@ func fire(index: int, shot_angle: float = NAN) -> void:
 		tanks[index] = t
 		return
 	var shots := [0.0]
-	var speed := 200.0
+	var speed := TANK_BULLET_SPEED
 	var homing := false
 	var skill_bullet := weapon != "normal" or kei_rage
 	var skill_life := 0.0
 	if kei_rage: skill_life = 2.4
-	if weapon == "shotgun": shots = [-0.24, -0.12, 0.0, 0.12, 0.24]; speed = 185.0; skill_life = 3.2
-	elif weapon == "minigun": speed = 250.0; skill_life = 2.4
-	elif weapon == "homing": speed = 165.0; skill_life = 9.0; homing = true
+	if weapon == "shotgun": shots = [-0.24, -0.12, 0.0, 0.12, 0.24]; skill_life = 3.2
+	elif weapon == "minigun": skill_life = 2.4
+	elif weapon == "homing": skill_life = 9.0; homing = true
 	for spread in shots:
 		var a: float = t.angle + float(spread)
 		var bullet := {"pos": t.pos + Vector2.from_angle(a) * MUZZLE_OFFSET,
@@ -1869,7 +1866,7 @@ func update_weapon_bursts(delta: float) -> void:
 				angle = adjusted + spread
 			var burst_is_skill := bool(t.get("burst_is_skill", false))
 			var burst_bullet := {"pos": t.pos + Vector2.from_angle(angle) * MUZZLE_OFFSET,
-				"vel": Vector2.from_angle(angle) * 250.0, "owner": index,
+				"vel": Vector2.from_angle(angle) * TANK_BULLET_SPEED, "owner": index,
 				"grace": 0.24, "homing": false, "weapon": "minigun", "bounces": 0,
 				"kei_rage": bool(t.get("kei_rage", false)), "skill": burst_is_skill}
 			if burst_is_skill: burst_bullet["life"] = 2.4
