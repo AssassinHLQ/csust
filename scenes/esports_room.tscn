@@ -43,6 +43,9 @@ size = Vector3(0.22, 0.1, 17.717501)
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_inner_e"]
 size = Vector3(0.22, 0.1, 17.717501)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_napg0"]
+size = Vector3(14.4037, 7.2083807, 20.8375)
+
 [node name="EsportsRoom" type="Node3D" unique_id=1923525531]
 script = ExtResource("2_col")
 
@@ -109,4 +112,13 @@ shape = SubResource("BoxShape3D_step_inner_w")
 
 [node name="Step2_E" type="CollisionShape3D" parent="BaseSteps" unique_id=1254817621]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75185, 3.52109, -1e-06)
+
+[node name="MusicZone" type="Area3D" parent="." unique_id=1045786189]
+collision_layer = 0
+monitorable = false
+
+[node name="Bounds" type="CollisionShape3D" parent="MusicZone" unique_id=1876411283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7689945, 0)
+shape = SubResource("BoxShape3D_napg0")
+debug_color = Color(0.27058825, 0.9019608, 0.7058824, 0.41960785)
 shape = SubResource("BoxShape3D_step_inner_e")
