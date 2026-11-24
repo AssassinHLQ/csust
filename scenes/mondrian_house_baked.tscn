@@ -278,9 +278,6 @@ size = Vector3(0.12, 0.95, 8.180489)
 left_to_right = 1.0
 size = Vector3(7.02, 4.2, 0.14)
 
-[sub_resource type="BoxMesh" id="BoxMesh_ung3o"]
-size = Vector3(2, 0.7, 0.05)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nvogm"]
 albedo_color = Color(0.855, 0.098, 0.086, 1)
 roughness = 0.62
@@ -847,20 +844,20 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -6.0
 material_override = SubResource("StandardMaterial3D_5hbkj")
 mesh = SubResource("PrismMesh_ed0wy")
 
-[node name="StairSignWood" parent="Decor" instance=ExtResource("4_cherry_sign")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.0, 2.65)
+[node name="StairSignWood" parent="Decor" unique_id=644547017 instance=ExtResource("4_cherry_sign")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1, 2.65)
 
 [node name="StairSign" type="Label3D" parent="Decor" unique_id=1704236429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.70)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 1.9, 2.7)
 pixel_size = 0.035
+double_sided = false
 alpha_cut = 1
 texture_filter = 2
 modulate = Color(0.95, 0.93, 0.86, 1)
 text = "楼梯 →"
 font = ExtResource("2_flfyl")
 font_size = 12
-outline_size = 2
-no_depth_test = true
+outline_size = 0
 
 [node name="RampRed" type="MeshInstance3D" parent="Decor" unique_id=943306330]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.148, 0.4, -3.45)
