@@ -420,9 +420,9 @@ func _build_aura() -> void:
 
 	_aura_light = OmniLight3D.new()
 	_aura_light.name = "AuraLight"
-	_aura_light.light_color = Color(1.0, 0.16, 0.10)
-	_aura_light.light_energy = 1.15
-	_aura_light.omni_range = height * 1.6
+	_aura_light.light_color = Color(0.86, 0.18, 0.30)
+	_aura_light.light_energy = 0.55
+	_aura_light.omni_range = height * 0.95
 	_aura_light.omni_attenuation = 1.3
 	_aura_light.position = Vector3(0.0, height * 0.55, 0.0)
 	add_child(_aura_light)
@@ -441,7 +441,7 @@ func _build_aura() -> void:
 		tm.rings = 72
 		tm.ring_segments = 5
 		ring.mesh = tm
-		ring.material_override = _additive(Color(0.95, 0.055, 0.035, 0.20))
+		ring.material_override = _additive(Color(0.72, 0.12, 0.23, 0.28))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, float(s["y"]) * height, 0.0)
 		var r := float(s["r"]) * height
@@ -461,37 +461,39 @@ func _build_aura() -> void:
 	domain.mesh = plane
 	_domain_mat = ShaderMaterial.new()
 	_domain_mat.shader = DOMAIN_SHADER
-	_domain_mat.set_shader_parameter("phase_strength", 0.72)
+	_domain_mat.set_shader_parameter("phase_strength", 0.58)
+	_domain_mat.set_shader_parameter("core_color", Color(0.20, 0.025, 0.12, 1.0))
+	_domain_mat.set_shader_parameter("accent_color", Color(1.0, 0.68, 0.44, 1.0))
 	domain.material_override = _domain_mat
 	domain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	domain.position = Vector3(0.0, 0.20, 0.0)
-	domain.scale = Vector3(11.0, 1.0, 11.0)
+	domain.scale = Vector3(13.0, 1.0, 13.0)
 	add_child(domain)
 
 	# 向上流动的侵蚀粒子，保持角色五官和身形可读。
 	_aura_particles = GPUParticles3D.new()
 	_aura_particles.name = "RisingEmbers"
-	_aura_particles.amount = 64
-	_aura_particles.lifetime = 1.8
+	_aura_particles.amount = 42
+	_aura_particles.lifetime = 1.55
 	_aura_particles.explosiveness = 0.0
 	_aura_particles.emitting = true
 	_aura_particles.visibility_aabb = AABB(Vector3(-18.0, -1.0, -18.0), Vector3(36.0, height + 8.0, 36.0))
 	var particle_mat := ParticleProcessMaterial.new()
 	particle_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	particle_mat.emission_box_extents = Vector3(10.0, 0.35, 10.0)
+	particle_mat.emission_box_extents = Vector3(7.5, 0.25, 7.5)
 	particle_mat.direction = Vector3.UP
-	particle_mat.spread = 22.0
-	particle_mat.initial_velocity_min = 2.0
-	particle_mat.initial_velocity_max = 5.0
-	particle_mat.gravity = Vector3(0.0, 1.2, 0.0)
+	particle_mat.spread = 16.0
+	particle_mat.initial_velocity_min = 1.5
+	particle_mat.initial_velocity_max = 3.6
+	particle_mat.gravity = Vector3(0.0, 0.8, 0.0)
 	particle_mat.damping_min = 0.2
 	particle_mat.damping_max = 1.1
-	particle_mat.scale_min = 0.055
-	particle_mat.scale_max = 0.20
+	particle_mat.scale_min = 0.035
+	particle_mat.scale_max = 0.12
 	var ember_gradient := Gradient.new()
-	ember_gradient.set_color(0, Color(1.0, 0.22, 0.10, 0.82))
-	ember_gradient.add_point(0.72, Color(0.75, 0.035, 0.025, 0.48))
-	ember_gradient.set_color(2, Color(0.22, 0.008, 0.018, 0.0))
+	ember_gradient.set_color(0, Color(1.0, 0.76, 0.54, 0.76))
+	ember_gradient.add_point(0.55, Color(0.92, 0.20, 0.32, 0.46))
+	ember_gradient.set_color(2, Color(0.28, 0.025, 0.18, 0.0))
 	var ember_ramp := GradientTexture1D.new()
 	ember_ramp.gradient = ember_gradient
 	particle_mat.color_ramp = ember_ramp
@@ -696,19 +698,25 @@ func _spin_rings(delta: float) -> void:
 		node.rotation.y += float(r["spin"]) * delta
 	# 呼吸：二阶段更急、更亮；无敌期间再亮一档
 	var t := float(Time.get_ticks_msec()) * 0.001
-	var amp := 0.85 if _phase >= 2 else 0.45
+	var amp := 0.72 if _phase >= 2 else 0.38
 	if _invuln:
 		amp = 1.2
 	_pulse = (0.5 + 0.5 * sin(t * (2.6 if _phase >= 2 else 1.5))) * amp
 	if _domain_mat != null:
-		_domain_mat.set_shader_parameter("phase_strength", 0.72 + float(_phase - 1) * 0.46 + (0.30 if _invuln else 0.0))
+		var second_phase := _phase >= 2
+		_domain_mat.set_shader_parameter("phase_strength", 0.58 + (0.22 if second_phase else 0.0)
+			+ (0.18 if _invuln else 0.0))
+		_domain_mat.set_shader_parameter("core_color", Color(0.20, 0.025, 0.12, 1.0)
+			if not second_phase else Color(0.12, 0.025, 0.20, 1.0))
+		_domain_mat.set_shader_parameter("accent_color", Color(1.0, 0.68, 0.44, 1.0)
+			if not second_phase else Color(0.80, 0.58, 1.0, 1.0))
 	for m in _skin_mats:
 		if is_instance_valid(m):
 			m.set_shader_parameter("pulse", _pulse)
 	if _aura_light != null and is_instance_valid(_aura_light):
-		var base := 0.9 + 0.2 * sin(t * 1.4)
-		_aura_light.light_energy = base + (1.3 if _phase >= 2 else 0.0) \
-			+ (1.6 if _invuln else 0.0)
+		var base := 0.48 + 0.12 * sin(t * 1.4)
+		_aura_light.light_energy = base + (0.32 if _phase >= 2 else 0.0) \
+			+ (0.78 if _invuln else 0.0)
 	_shield_t = maxf(_shield_t - delta, 0.0)
 
 
@@ -1594,15 +1602,23 @@ func _build_shield_fx() -> void:
 	sm.radial_segments = 32
 	sm.rings = 16
 	ball.mesh = sm
-	ball.material_override = _additive(Color(0.72, 0.035, 0.055, 0.035))
+	var shield_color := Color(0.78, 0.38, 0.50) if _phase < 2 else Color(0.58, 0.38, 0.88)
+	var shell_material := StandardMaterial3D.new()
+	shell_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_material.albedo_color = Color(shield_color.r, shield_color.g, shield_color.b, 0.045)
+	shell_material.emission_enabled = true
+	shell_material.emission = shield_color * 0.32
+	shell_material.emission_energy_multiplier = 0.38
+	ball.material_override = shell_material
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.position = Vector3(0.0, height * 0.42, 0.0)
 	add_child(ball)
 	_shield_fx.append(ball)
 	var shield_orbits := [
-		{"tilt": Vector3(0.0, 0.0, 0.0), "scale": Vector3(11.0, 2.0, 11.0)},
-		{"tilt": Vector3(PI * 0.5, 0.0, 0.0), "scale": Vector3(11.0, 2.0, 11.0)},
-		{"tilt": Vector3(0.72, 0.55, 0.38), "scale": Vector3(11.6, 1.35, 11.6)},
+		{"tilt": Vector3(0.0, 0.0, 0.0), "scale": Vector3(9.8, 0.55, 9.8)},
+		{"tilt": Vector3(PI * 0.5, 0.0, 0.0), "scale": Vector3(9.8, 0.55, 9.8)},
+		{"tilt": Vector3(0.72, 0.55, 0.38), "scale": Vector3(10.2, 0.42, 10.2)},
 	]
 	for i in shield_orbits.size():
 		var ring := MeshInstance3D.new()
@@ -1613,7 +1629,8 @@ func _build_shield_fx() -> void:
 		tm.rings = 96
 		tm.ring_segments = 4
 		ring.mesh = tm
-		ring.material_override = _additive(Color(1.0, 0.12 + i * 0.06, 0.045, 0.24))
+		ring.material_override = _additive(Color(shield_color.r, shield_color.g,
+			shield_color.b, 0.17 if i == 0 else 0.12))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, height * 0.42, 0.0)
 		ring.rotation = shield_orbits[i]["tilt"]
@@ -1673,9 +1690,9 @@ func _shield_hit_fx() -> void:
 		var m := mi.material_override as StandardMaterial3D
 		if m == null:
 			continue
-		m.albedo_color.a = 0.55
+		m.albedo_color.a = 0.32
 		var tw := create_tween()
-		tw.tween_property(m, "albedo_color:a", 0.12, 0.25)
+		tw.tween_property(m, "albedo_color:a", 0.10, 0.25)
 
 
 ## 闪避：一声轻响 + 身上闪一下
@@ -2304,7 +2321,7 @@ func _start_phase2() -> void:
 	_phase2_live = true
 	_phase = 2
 	if _aura_particles != null and is_instance_valid(_aura_particles):
-		_aura_particles.amount = 96
+		_aura_particles.amount = 68
 	health = max_health * REVIVE_TO
 	health_changed.emit(health, max_health)
 	_t_skill = 0.8          # 回血一结束就出招，不留空档
