@@ -1220,11 +1220,11 @@ func _is_word_char(ch: String) -> bool:
 ##    而 `_rewrite_input()` 永远改写最后一行。同伴 7 秒自己说一句，
 ##    如果正好撞上玩家在敲字，台词就把玩家那行顶掉、接着他敲的字全被打进台词里。
 ##    所以说话前把输入行**摘下来**，说完再带着原来的 `_typing` 原样放回去。
-func _comp_push(segments: Array) -> void:
+func _comp_push(segments: Array, prompt_prefix: String = "%s@%s:" % [USER, HOST]) -> void:
 	var bar := _typing
 	var last := _text.size() - 1
 	var has_bar := last >= 0 and _cursor_row == last \
-		and _text[last].begins_with("%s@%s:" % [USER, HOST])
+		and _text[last].begins_with(prompt_prefix)
 	if has_bar:
 		_text.remove_at(last)
 		_cols.remove_at(last)

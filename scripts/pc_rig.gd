@@ -82,7 +82,7 @@ func set_power_prompt_suppressed(suppressed: bool) -> void:
 
 func _update_power_visuals() -> void:
 	var powered_on: bool = is_powered_on()
-	light.light_energy = 1.6 if powered_on else 0.0
+	light.light_energy = 1.6 if powered_on and _gpu_fan_lights.is_empty() else 0.0
 	for ring: Node3D in _gpu_fan_lights:
 		ring.visible = powered_on
 	if not powered_on:

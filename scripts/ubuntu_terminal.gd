@@ -1,7 +1,9 @@
 extends "res://scripts/arch_terminal.gd"
 ## Ubuntu-themed command interpreter for the in-game workstation.
 
-const HOME: String = "/home/alice"
+const LOGIN: String = "arisu"
+const HOME: String = "/home/" + LOGIN
+const PROMPT_HOST: String = LOGIN + "@esports"
 const DISTRO: String = "Ubuntu 24.04 LTS"
 const ORANGE: Color = Color("#ff8b5c")
 const UBUNTU_RED: Color = Color("#e95420")
@@ -45,6 +47,12 @@ const UBUNTU_SWATCHES: Array[Color] = [
 	Color("#716671"), UBUNTU_RED, Color("#26a269"), Color("#e5a50a"),
 	Color("#3476c5"), Color("#a347ba"), Color("#28a8bb"), Color("#f6f5f4"),
 ]
+const G_BIBLE_ALIAS: String = "G-Bible.7z"
+const G_BIBLE_ARCHIVE: String = HOME + "/G-Bible-拯救世界的密码.7z"
+const G_BIBLE_NOTE_NAME: String = "message.txt"
+const G_BIBLE_NOTE: String = "如果你看到这个文件,说明压缩包已经被解密了.这个压缩包的密码能够带领我们通往需要被拯救的世界,希望你可以打败魔王,拯救世界!"
+const RECOVERY_SECONDS: int = 20
+const RECOVERY_UPDATE_SECONDS: int = 5
 const FILES: Dictionary = {
 	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
 	HOME + "/Documents/build.txt": "Workstation assembly complete.",
@@ -67,17 +75,44 @@ const HELP: Dictionary = {
 	"history": "Show command history",
 	"clear": "Clear the terminal",
 	"7z --help": "Use 7-Zip with the virtual files",
-	"hashcat --help": "Inspect the Hashcat demo",
+	"hashcat --help": "Show the story archive recovery commands",
 	"exit": "Close the terminal",
 }
 
 var _cwd: String = HOME
 var _files: Dictionary = FILES.duplicate()
-var _archives: Dictionary = {HOME + "/sample.7z": {"readme.txt": FILES[HOME + "/readme.txt"]}}
+var _archives: Dictionary = {
+	HOME + "/sample.7z": {"readme.txt": FILES[HOME + "/readme.txt"]},
+	G_BIBLE_ARCHIVE: {G_BIBLE_NOTE_NAME: G_BIBLE_NOTE},
+}
+var _recovery_elapsed: float = -1.0
+var _next_recovery_update: int = RECOVERY_UPDATE_SECONDS
+var _g_bible_recovered: bool = false
 
 
 func _init() -> void:
 	background_color = Color("#251023")
+
+
+func reset() -> void:
+	_recovery_elapsed = -1.0
+	super.reset()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _recovery_elapsed < 0.0:
+		return
+	_recovery_elapsed += delta
+	while _next_recovery_update < RECOVERY_SECONDS and _recovery_elapsed >= _next_recovery_update:
+		var percent: int = roundi(100.0 * _next_recovery_update / RECOVERY_SECONDS)
+		_comp_push([["Hashcat progress: %d%%" % percent, DIM]], PROMPT_HOST + ":")
+		_next_recovery_update += RECOVERY_UPDATE_SECONDS
+	if _recovery_elapsed >= RECOVERY_SECONDS:
+		_recovery_elapsed = -1.0
+		_g_bible_recovered = true
+		_comp_push([["Hashcat progress: 100%  |  Recovered password: ", GREEN],
+			[ScenePasswordGate.PASSWORD, FG]], PROMPT_HOST + ":")
 
 
 func _banner() -> void:
@@ -88,7 +123,7 @@ func _banner() -> void:
 
 func _neofetch() -> void:
 	var keys: Array = UBUNTU_INFO.keys()
-	var heading: String = "alice@esports"
+	var heading: String = PROMPT_HOST
 	for line: int in UBUNTU_LOGO.size():
 		var row: Array = []
 		var parts: PackedStringArray = UBUNTU_LOGO[line].split("|")
@@ -119,7 +154,7 @@ func _neofetch() -> void:
 func _prompt_line() -> void:
 	_typing = ""
 	var path: String = "~" + _cwd.trim_prefix(HOME) if _cwd.begins_with(HOME) else _cwd
-	_push_line([["alice@esports", GREEN], [":", FG], [path, ORANGE], ["$ ", FG]])
+	_push_line([[PROMPT_HOST, GREEN], [":", FG], [path, ORANGE], ["$ ", FG]])
 	_cursor_col += 1
 	queue_redraw()
 
@@ -148,11 +183,11 @@ func _run(cmd: String) -> void:
 				_say("cat: %s: No such file" % arg)
 				return
 			for line: String in String(_files[path]).split("\n"):
-				_say(line)
+				_say_wrapped(line)
 		"echo":
 			_say(arg)
 		"whoami":
-			_say("alice")
+			_say(LOGIN)
 		"uname":
 			_say("Linux" if arg.is_empty() else "Linux esports 6.8.0-generic x86_64 GNU/Linux")
 		"lsb_release":
@@ -195,7 +230,25 @@ func _list_files() -> void:
 			names.append(path.get_file())
 	names.sort()
 	for name: String in names:
-		_say(name)
+		_say(name + "  [" + G_BIBLE_ALIAS + "]" if name == G_BIBLE_ARCHIVE.get_file() else name)
+
+
+func _say_wrapped(line: String) -> void:
+	var start: int = 0
+	var width: int = 0
+	for index: int in line.length():
+		var cells: int = _char_cells(line[index])
+		if width + cells > COLS:
+			_say(line.substr(start, index - start))
+			start = index
+			width = 0
+		width += cells
+	_say(line.substr(start))
+
+
+func _archive_path(filename: String) -> String:
+	var archive: String = _resolve(filename)
+	return G_BIBLE_ARCHIVE if archive == HOME.path_join(G_BIBLE_ALIAS) else archive
 
 
 func _seven_zip(args: PackedStringArray) -> void:
@@ -206,11 +259,20 @@ func _seven_zip(args: PackedStringArray) -> void:
 		_say("7z t <archive.7z>            Test the archive")
 		_say("7z x <archive.7z>            Extract to this directory")
 		_say("Try: 7z l sample.7z")
+		_say("7z x G-Bible.7z -pPASSWORD   Extract the protected story archive")
 		return
 	if args.size() < 2 or not args[1].ends_with(".7z"):
 		_say("7z: specify an archive ending in .7z")
 		return
-	var archive: String = _resolve(args[1])
+	var archive: String = _archive_path(args[1])
+	if archive == G_BIBLE_ARCHIVE:
+		if args[0] == "a":
+			_say("7z: the story archive is read-only")
+			return
+		if args[0] in ["l", "t", "x", "e"] and (args.size() != 3 or args[2] != "-p" + ScenePasswordGate.PASSWORD):
+			_say("7z: missing or incorrect password")
+			_say("Recover it with: hashcat solve " + G_BIBLE_ALIAS)
+			return
 	if args[0] == "a":
 		_add_to_archive(archive, args.slice(2))
 		return
@@ -220,7 +282,7 @@ func _seven_zip(args: PackedStringArray) -> void:
 	var entries: Dictionary = _archives[archive]
 	match args[0]:
 		"l":
-			_say("Archive: " + args[1])
+			_say("Archive: " + archive.get_file())
 			for name: String in entries:
 				_say("%7d  %s" % [String(entries[name]).length(), name])
 		"t":
@@ -255,9 +317,10 @@ func _add_to_archive(archive: String, paths: PackedStringArray) -> void:
 func _hashcat(arg: String) -> void:
 	match arg:
 		"", "-h", "--help":
-			_push_line([["Hashcat", ORANGE], ["  |  Device demo", FG]])
+			_push_line([["Hashcat", ORANGE], ["  |  Virtual workstation", FG]])
 			_say("hashcat -I             Show the virtual GPU devices")
 			_say("hashcat --version      Show the demo build")
+			_say("hashcat solve G-Bible.7z    Recover the story archive password")
 		"-I", "--backend-info":
 			_say("Virtual backend: NVIDIA CUDA")
 			for device: int in 8:
@@ -265,4 +328,21 @@ func _hashcat(arg: String) -> void:
 		"-V", "--version":
 			_say("hashcat (in-game demo)")
 		_:
-			_say("hashcat: device demo. Use hashcat --help.")
+			if arg.begins_with("solve ") and _archive_path(arg.trim_prefix("solve ").strip_edges()) == G_BIBLE_ARCHIVE:
+				_start_story_recovery()
+			else:
+				_say("hashcat: use hashcat --help")
+
+
+func _start_story_recovery() -> void:
+	if _g_bible_recovered:
+		_say("Recovered password: " + ScenePasswordGate.PASSWORD)
+		return
+	if _recovery_elapsed >= 0.0:
+		_say("Hashcat progress: %d%%" % floori(100.0 * _recovery_elapsed / RECOVERY_SECONDS))
+		return
+	_recovery_elapsed = 0.0
+	_next_recovery_update = RECOVERY_UPDATE_SECONDS
+	_say("Target: " + G_BIBLE_ARCHIVE.get_file())
+	_say("8 x virtual RTX 5090  |  Estimated time: %d seconds" % RECOVERY_SECONDS)
+	_say("Hashcat progress: 0%")
