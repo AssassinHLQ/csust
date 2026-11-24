@@ -2,10 +2,10 @@ extends RefCounted
 ## Static bosses require volume checks in addition to ground rays.
 static func _query(body: PhysicsBody3D, at: Vector3, stature_override := -1.0) -> PhysicsShapeQueryParameters3D:
 	var stature := stature_override if stature_override > 0.0 else float(body.get("height"))
-	var radius := clampf(stature * 0.14, 0.6, 2.3)
+	var radius := clampf(stature * 0.18, 0.6, 3.2)
 	var key := "terrain_guard_capsule_%d" % roundi(stature * 100.0)
 	var capsule := body.get_meta(key) as CapsuleShape3D if body.has_meta(key) else null
-	var capsule_height := maxf(stature * 0.82, radius * 2.0)
+	var capsule_height := maxf(stature, radius * 2.0)
 	if capsule == null:
 		capsule = CapsuleShape3D.new()
 		body.set_meta(key, capsule)

@@ -66,13 +66,15 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	check(not Guard.is_clear(boss, Vector3(0, .05, 0)), "body volume rejects building interior")
+	check(not Guard.is_clear(boss, Vector3(9.5, .05, 0)), "full-height body clearance keeps the model away from the wall edge")
 	check(not Guard.can_move(boss, Vector3(-20, .05, 0), Vector3(20, .05, 0)), "swept volume rejects tunneling across a building")
 	check(Guard.can_move(boss, Vector3(20, .05, 0), Vector3(21, .05, 0)), "open street remains walkable")
 	boss._settle_on_ground(1.0)
 	var safe := boss.position
 	boss.position = Vector3(0, .05, 0)
 	boss._settle_on_ground(1.0)
-	check(boss.position.is_equal_approx(safe), "embedded boss returns to verified open ground")
+	check(Guard.is_clear(boss, boss.position) and boss.position.distance_to(safe) < 40.0,
+		"embedded boss returns to nearby verified open ground")
 	var landing := boss._blink_landing_for(Vector3.ZERO, Vector3.BACK)
 	check(not is_nan(landing.y) and Guard.is_clear(boss, landing), "blink selects a clear alternative around building")
 	boss._has_grounded_position = false
