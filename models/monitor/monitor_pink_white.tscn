@@ -1,0 +1,5 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/monitor/monitor_pink_white.glb" id="1_monitor"]
+
+[node name="MonitorPinkWhite" instance=ExtResource("1_monitor")]

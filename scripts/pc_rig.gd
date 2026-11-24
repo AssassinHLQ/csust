@@ -2,7 +2,7 @@ class_name PC5090Rig
 extends Node3D
 ## 柴关电脑城买下的八卡 5090 整机：买完后出现（2026-11-04 起放在**电竞房北墙**，
 ## 之前挂在游戏开发部活动室；部室那边已撤掉）。
-## 靠近按 F 开机：风扇转、机箱灯亮、状态牌亮起。
+## 在机箱正面按 F 切换电源。
 ## ⚠️ 买之前 `_set_active(false)` —— 整机隐藏、碰撞也关掉，别让玩家撞到看不见的机箱。
 
 const POWER_BUTTON_RADIUS: float = 1.9
@@ -10,6 +10,10 @@ const POWER_BUTTON_HEIGHT: float = 1.5
 const POWER_BUTTON_FRONT_COS: float = 0.45
 const GPU_FAN_SPEED: float = 34.0
 const GPU_FAN_ACCELERATION: float = 55.0
+const POWER_ON_HINT: String = "按F开机"
+const POWER_OFF_HINT: String = "按F关机"
+
+signal power_changed(powered_on: bool)
 
 @onready var body: StaticBody3D = $Body
 @onready var shape: CollisionShape3D = $Body/Collision
@@ -55,21 +59,28 @@ func _set_active(on: bool) -> void:
 	for cs in body.get_children():
 		if cs is CollisionShape3D:
 			(cs as CollisionShape3D).disabled = not on
-	hint.visible = false
-	status.visible = _booted if on else false
-	light.light_energy = 1.6 if (on and _booted) else 0.0
+	_update_power_visuals()
+	_update_near()
+
+
+func is_powered_on() -> bool:
+	return _booted and is_visible_in_tree()
+
+
+func _update_power_visuals() -> void:
+	var powered_on: bool = is_powered_on()
+	light.light_energy = 1.6 if powered_on else 0.0
 	for ring: Node3D in _gpu_fan_lights:
-		ring.visible = on and _booted
+		ring.visible = powered_on
+	if not powered_on:
+		_gpu_fan_speed = 0.0
 
 
 func _update_near() -> void:
-	if not is_visible_in_tree() or _booted:
-		_near = false
-		hint.visible = false
-		return
 	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
-	_near = player != null and _can_reach_power_button(player.global_position)
-	hint.visible = _near
+	_near = is_visible_in_tree() and player != null and _can_reach_power_button(player.global_position)
+	hint.visible = _near and not _booted
+	status.visible = _near and _booted
 
 
 func _can_reach_power_button(player_position: Vector3) -> bool:
@@ -86,7 +97,7 @@ func _can_reach_power_button(player_position: Vector3) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _booted:
+	if not is_visible_in_tree():
 		return
 	var k: InputEventKey = event as InputEventKey
 	if k == null or not k.pressed or k.echo or k.keycode != KEY_F:
@@ -94,10 +105,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	_update_near()
 	if not _near:
 		return
-	_booted = true
-	hint.visible = false
-	status.visible = true
-	light.light_energy = 1.6
-	for ring: Node3D in _gpu_fan_lights:
-		ring.show()
+	_booted = not _booted
+	hint.text = POWER_ON_HINT
+	status.text = POWER_OFF_HINT
+	_update_power_visuals()
+	_update_near()
+	power_changed.emit(_booted)
 	get_viewport().set_input_as_handled()
