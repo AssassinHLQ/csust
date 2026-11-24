@@ -4,6 +4,47 @@ extends "res://scripts/arch_terminal.gd"
 const HOME: String = "/home/alice"
 const DISTRO: String = "Ubuntu 24.04 LTS"
 const ORANGE: Color = Color("#ff8b5c")
+const UBUNTU_RED: Color = Color("#e95420")
+const UBUNTU_LOGO_WIDTH: int = 39
+# Pipes delimit the three light-colored heads in the Circle of Friends.
+const UBUNTU_LOGO: Array[String] = [
+	"",
+	"                  |oooo|",
+	"                 |oooooo|",
+	"               + |oooooo| +",
+	"            +ssss      ssss+",
+	"          +ssssss      ssssss+",
+	"        +ssssss          ssssss+",
+	"       +sssss              sssss+",
+	"       +ssss                ssss+",
+	"       sssss                sssss",
+	"       sssss                sssss",
+	"       +                        +",
+	"      |oooo|                    |oooo|",
+	"     |oooooo|   s          s   |oooooo|",
+	"     |oooooo| ssssssssssssssss |oooooo|",
+	"            +ssssssssssssss+",
+	"               ++ssssss++",
+]
+const UBUNTU_INFO: Dictionary = {
+	"OS": DISTRO + " x86_64",
+	"Host": "Esports Workstation",
+	"Kernel": "6.8.0-generic",
+	"Shell": "bash 5.2",
+	"DE": "GNOME",
+	"WM": "Mutter",
+	"Theme": "Yaru",
+	"Icons": "Yaru",
+	"Terminal": "gnome-terminal",
+	"CPU": "AMD Ryzen Threadripper PRO 9995WX",
+	"GPU": "8 x NVIDIA GeForce RTX 5090",
+	"Memory": "8 GiB / 256 GiB",
+	"Disk": "240 GiB / 1.8 TiB",
+}
+const UBUNTU_SWATCHES: Array[Color] = [
+	Color("#716671"), UBUNTU_RED, Color("#26a269"), Color("#e5a50a"),
+	Color("#3476c5"), Color("#a347ba"), Color("#28a8bb"), Color("#f6f5f4"),
+]
 const FILES: Dictionary = {
 	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
 	HOME + "/Documents/build.txt": "Workstation assembly complete.",
@@ -19,7 +60,7 @@ const HELP: Dictionary = {
 	"whoami": "Print the current user",
 	"uname [-a]": "Show kernel information",
 	"lsb_release -a": "Show the Ubuntu release",
-	"fastfetch": "Show the workstation specs",
+	"neofetch / fastfetch": "Show the Ubuntu logo and workstation specs",
 	"df -h": "Show disk usage",
 	"free -h": "Show memory usage",
 	"date": "Print the date and time",
@@ -41,7 +82,37 @@ func _init() -> void:
 
 func _banner() -> void:
 	_push_line([["Ubuntu", ORANGE], ["  |  Esports Workstation", FG]])
-	_say(DISTRO + " (in-game shell)")
+	_push_line([])
+	_neofetch()
+
+
+func _neofetch() -> void:
+	var keys: Array = UBUNTU_INFO.keys()
+	var heading: String = "alice@esports"
+	for line: int in UBUNTU_LOGO.size():
+		var row: Array = []
+		var parts: PackedStringArray = UBUNTU_LOGO[line].split("|")
+		var logo_width: int = 0
+		for index: int in parts.size():
+			row.append([parts[index], UBUNTU_RED if index % 2 == 0 else FG])
+			logo_width += parts[index].length()
+		row.append([" ".repeat(UBUNTU_LOGO_WIDTH - logo_width), FG])
+		match line:
+			0:
+				row.append([heading, ORANGE])
+			1:
+				row.append(["-".repeat(heading.length()), DIM])
+			_:
+				var info_index: int = line - 2
+				if info_index < keys.size():
+					var key: String = keys[info_index]
+					row.append([key + ": ", ORANGE])
+					row.append([UBUNTU_INFO[key], FG])
+		_push_line(row)
+	var swatches: Array = [[" ".repeat(UBUNTU_LOGO_WIDTH), FG]]
+	for color: Color in UBUNTU_SWATCHES:
+		swatches.append(["###", color])
+	_push_line(swatches)
 	_push_line([])
 
 
@@ -88,9 +159,7 @@ func _run(cmd: String) -> void:
 			_say("Description:  " + DISTRO)
 			_say("Codename:     noble")
 		"fastfetch", "neofetch":
-			_say("OS:  " + DISTRO)
-			_say("CPU: AMD Ryzen Threadripper Pro 9995WX")
-			_say("GPU: 8 x NVIDIA GeForce RTX 5090")
+			_neofetch()
 		"df":
 			_say("Filesystem      Size  Used Avail Use% Mounted on")
 			_say("/dev/nvme0n1p2  1.8T  240G  1.6T  14% /")

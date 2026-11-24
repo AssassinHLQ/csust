@@ -40,6 +40,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_sync_power()
 	_hint.visible = _can_use(_current_player()) and not _using
+	_rig.set_power_prompt_suppressed(_using or _hint.visible)
 
 
 func _on_power_changed(_powered_on: bool) -> void:
@@ -194,3 +195,5 @@ func _close() -> void:
 
 func _exit_tree() -> void:
 	_close()
+	if is_instance_valid(_rig) and _rig.is_inside_tree():
+		_rig.set_power_prompt_suppressed(false)

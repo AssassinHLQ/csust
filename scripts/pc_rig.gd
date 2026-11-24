@@ -7,7 +7,6 @@ extends Node3D
 
 const POWER_BUTTON_RADIUS: float = 1.9
 const POWER_BUTTON_HEIGHT: float = 1.5
-const POWER_BUTTON_FRONT_COS: float = 0.45
 const GPU_FAN_SPEED: float = 34.0
 const GPU_FAN_ACCELERATION: float = 55.0
 const POWER_ON_HINT: String = "按F开机"
@@ -15,7 +14,11 @@ const POWER_OFF_HINT: String = "按F关机"
 
 signal power_changed(powered_on: bool)
 
-@export_range(0.2, 3.0, 0.05) var power_button_radius: float = POWER_BUTTON_RADIUS
+@export_group("Power Button")
+## Maximum horizontal distance from the power button in world meters.
+@export_range(0.2, 3.0, 0.05, "suffix:m") var power_button_radius: float = POWER_BUTTON_RADIUS
+## Maximum angle to either side of the case's forward direction.
+@export_range(15.0, 90.0, 1.0, "degrees") var power_button_front_angle_degrees: float = 82.0
 
 @onready var body: StaticBody3D = $Body
 @onready var shape: CollisionShape3D = $Body/Collision
@@ -27,6 +30,7 @@ signal power_changed(powered_on: bool)
 
 var _booted: bool = false
 var _near: bool = false
+var _power_prompt_suppressed: bool = false
 var _gpu_fan_speed: float = 0.0
 var _gpu_rotors: Array[Node3D] = []
 var _gpu_fan_lights: Array[Node3D] = []
@@ -69,6 +73,13 @@ func is_powered_on() -> bool:
 	return _booted and is_visible_in_tree()
 
 
+func set_power_prompt_suppressed(suppressed: bool) -> void:
+	if _power_prompt_suppressed == suppressed:
+		return
+	_power_prompt_suppressed = suppressed
+	_update_near()
+
+
 func _update_power_visuals() -> void:
 	var powered_on: bool = is_powered_on()
 	light.light_energy = 1.6 if powered_on else 0.0
@@ -81,8 +92,8 @@ func _update_power_visuals() -> void:
 func _update_near() -> void:
 	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
 	_near = is_visible_in_tree() and player != null and _can_reach_power_button(player.global_position)
-	hint.visible = _near and not _booted
-	status.visible = _near and _booted
+	hint.visible = _near and not _power_prompt_suppressed and not _booted
+	status.visible = _near and not _power_prompt_suppressed and _booted
 
 
 func _can_reach_power_button(player_position: Vector3) -> bool:
@@ -95,7 +106,8 @@ func _can_reach_power_button(player_position: Vector3) -> bool:
 	# The button cylinder's local +Y axis faces out of the case.
 	var normal: Vector3 = power_button.global_basis.y
 	var front: Vector2 = Vector2(normal.x, normal.z).normalized()
-	return horizontal.dot(front) > POWER_BUTTON_FRONT_COS * horizontal.length()
+	var front_cos: float = cos(deg_to_rad(power_button_front_angle_degrees))
+	return horizontal.dot(front) > front_cos * horizontal.length()
 
 
 func _unhandled_input(event: InputEvent) -> void:
