@@ -52,7 +52,9 @@ const G_BIBLE_ARCHIVE: String = HOME + "/G-Bible-拯救世界的密码.7z"
 const G_BIBLE_NOTE_NAME: String = "message.txt"
 const G_BIBLE_NOTE: String = "如果你看到这个文件,说明压缩包已经被解密了.这个压缩包的密码能够带领我们通往需要被拯救的世界,希望你可以打败魔王,拯救世界!"
 const RECOVERY_SECONDS: int = 20
-const RECOVERY_UPDATE_SECONDS: int = 5
+const RECOVERY_BAR_WIDTH: int = 25
+const RECOVERY_BAR_PREFIX: String = "Hashcat ["
+const CODEX_NOTES: String = HOME + "/codex_notes.txt"
 const FILES: Dictionary = {
 	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
 	HOME + "/Documents/build.txt": "Workstation assembly complete.",
@@ -76,6 +78,7 @@ const HELP: Dictionary = {
 	"clear": "Clear the terminal",
 	"7z --help": "Use 7-Zip with the virtual files",
 	"hashcat --help": "Show the story archive recovery commands",
+	"codex": "Open Codex IDE",
 	"exit": "Close the terminal",
 }
 
@@ -86,8 +89,12 @@ var _archives: Dictionary = {
 	G_BIBLE_ARCHIVE: {G_BIBLE_NOTE_NAME: G_BIBLE_NOTE},
 }
 var _recovery_elapsed: float = -1.0
-var _next_recovery_update: int = RECOVERY_UPDATE_SECONDS
+var _recovery_percent: int = 0
 var _g_bible_recovered: bool = false
+var _codex_panel: ColorRect
+var _codex_editor: CodeEdit
+var _codex_status: Label
+var _codex_previous_gui_disabled: bool = false
 
 
 func _init() -> void:
@@ -96,6 +103,8 @@ func _init() -> void:
 
 func reset() -> void:
 	_recovery_elapsed = -1.0
+	_recovery_percent = 0
+	_close_codex()
 	super.reset()
 
 
@@ -104,15 +113,20 @@ func _process(delta: float) -> void:
 	if _recovery_elapsed < 0.0:
 		return
 	_recovery_elapsed += delta
-	while _next_recovery_update < RECOVERY_SECONDS and _recovery_elapsed >= _next_recovery_update:
-		var percent: int = roundi(100.0 * _next_recovery_update / RECOVERY_SECONDS)
-		_comp_push([["Hashcat progress: %d%%" % percent, DIM]], PROMPT_HOST + ":")
-		_next_recovery_update += RECOVERY_UPDATE_SECONDS
+	var percent: int = clampi(floori(100.0 * _recovery_elapsed / RECOVERY_SECONDS), 1, 100)
+	if percent != _recovery_percent:
+		_recovery_percent = percent
+		_update_recovery_bar()
 	if _recovery_elapsed >= RECOVERY_SECONDS:
 		_recovery_elapsed = -1.0
 		_g_bible_recovered = true
-		_comp_push([["Hashcat progress: 100%  |  Recovered password: ", GREEN],
-			[ScenePasswordGate.PASSWORD, FG]], PROMPT_HOST + ":")
+		var top: int = _view_top
+		var old_size: int = _text.size()
+		var following: bool = _at_bottom()
+		_comp_push(_recovery_result(), PROMPT_HOST + ":")
+		if not following:
+			_view_top = maxi(0, top - maxi(0, old_size + 1 - HISTORY_MAX))
+		queue_redraw()
 
 
 func _banner() -> void:
@@ -207,12 +221,19 @@ func _run(cmd: String) -> void:
 			_text.clear()
 			_cols.clear()
 			_view_top = 0
+			if _recovery_elapsed >= 0.0:
+				_push_line([[_recovery_bar_text(), GREEN]])
 		"7z", "7zz", "7zip":
 			_seven_zip(parts.slice(1))
 		"hashcat":
 			_hashcat(arg)
+		"codex", "codexide":
+			_open_codex()
 		_:
-			_push_line([["bash: %s: command not found" % name, RED]])
+			if _g_bible_recovered and cmd.trim_prefix("-") == ScenePasswordGate.PASSWORD:
+				_seven_zip(PackedStringArray(["x", HOME.path_join(G_BIBLE_ALIAS), cmd]))
+			else:
+				_push_line([["bash: %s: command not found" % name, RED]])
 
 
 func _resolve(path: String) -> String:
@@ -259,7 +280,7 @@ func _seven_zip(args: PackedStringArray) -> void:
 		_say("7z t <archive.7z>            Test the archive")
 		_say("7z x <archive.7z>            Extract to this directory")
 		_say("Try: 7z l sample.7z")
-		_say("7z x G-Bible.7z -pPASSWORD   Extract the protected story archive")
+		_say("7z x G-Bible.7z PASSWORD     Extract the protected story archive")
 		return
 	if args.size() < 2 or not args[1].ends_with(".7z"):
 		_say("7z: specify an archive ending in .7z")
@@ -269,9 +290,13 @@ func _seven_zip(args: PackedStringArray) -> void:
 		if args[0] == "a":
 			_say("7z: the story archive is read-only")
 			return
-		if args[0] in ["l", "t", "x", "e"] and (args.size() != 3 or args[2] != "-p" + ScenePasswordGate.PASSWORD):
+		if args[0] in ["l", "t", "x", "e"] and not _valid_story_password(args.slice(2)):
 			_say("7z: missing or incorrect password")
-			_say("Recover it with: hashcat solve " + G_BIBLE_ALIAS)
+			if _g_bible_recovered:
+				_push_line(_recovery_result())
+			else:
+				_say("Recover it with: hashcat solve " + G_BIBLE_ALIAS)
+				_say("Then run: 7z x " + G_BIBLE_ALIAS + " PASSWORD")
 			return
 	if args[0] == "a":
 		_add_to_archive(archive, args.slice(2))
@@ -295,8 +320,17 @@ func _seven_zip(args: PackedStringArray) -> void:
 					continue
 				_files[destination] = entries[name]
 				_say("Extracted: " + name)
+			if archive == G_BIBLE_ARCHIVE:
+				_say("Read the note: cat " + G_BIBLE_NOTE_NAME)
 		_:
 			_say("7z: unknown operation. Use 7z --help.")
+
+
+func _valid_story_password(args: PackedStringArray) -> bool:
+	var password: String = ScenePasswordGate.PASSWORD
+	if args.size() == 1:
+		return args[0] in [password, "-p" + password, "-" + password]
+	return args.size() == 2 and args[0] == "-p" and args[1] == password
 
 
 func _add_to_archive(archive: String, paths: PackedStringArray) -> void:
@@ -336,13 +370,105 @@ func _hashcat(arg: String) -> void:
 
 func _start_story_recovery() -> void:
 	if _g_bible_recovered:
-		_say("Recovered password: " + ScenePasswordGate.PASSWORD)
+		_push_line(_recovery_result())
 		return
 	if _recovery_elapsed >= 0.0:
-		_say("Hashcat progress: %d%%" % floori(100.0 * _recovery_elapsed / RECOVERY_SECONDS))
 		return
 	_recovery_elapsed = 0.0
-	_next_recovery_update = RECOVERY_UPDATE_SECONDS
+	_recovery_percent = 1
 	_say("Target: " + G_BIBLE_ARCHIVE.get_file())
 	_say("8 x virtual RTX 5090  |  Estimated time: %d seconds" % RECOVERY_SECONDS)
-	_say("Hashcat progress: 0%")
+	_push_line([[_recovery_bar_text(), GREEN]])
+
+
+func _recovery_bar_text() -> String:
+	var filled: int = ceili(_recovery_percent * RECOVERY_BAR_WIDTH / 100.0)
+	return RECOVERY_BAR_PREFIX + "#".repeat(filled) + "-".repeat(RECOVERY_BAR_WIDTH - filled) \
+		+ "] %3d%%" % _recovery_percent
+
+
+func _update_recovery_bar() -> void:
+	for row: int in range(_text.size() - 1, -1, -1):
+		if _text[row].begins_with(RECOVERY_BAR_PREFIX):
+			_text[row] = _recovery_bar_text().rpad(COLS)
+			queue_redraw()
+			return
+	# The progress row can age out if enough commands fill the scrollback.
+	if _recovery_percent == 100:
+		_comp_push([[_recovery_bar_text(), GREEN]], PROMPT_HOST + ":")
+
+
+func _recovery_result() -> Array:
+	var password: String = ScenePasswordGate.PASSWORD
+	return [["Recovered password: ", GREEN], [password, FG],
+		["  |  Run: ", DIM], ["7z x " + G_BIBLE_ALIAS + " " + password, FG]]
+
+
+func feed(event: InputEvent) -> bool:
+	if _codex_panel == null or not _codex_panel.visible:
+		return super.feed(event)
+	var key: InputEventKey = event as InputEventKey
+	if key == null:
+		return true
+	if key.pressed and not key.echo:
+		if key.keycode == KEY_ESCAPE:
+			_close_codex()
+			return true
+		if key.ctrl_pressed and key.keycode == KEY_S:
+			_files[CODEX_NOTES] = _codex_editor.text
+			_codex_status.text = "Saved"
+			return true
+	get_viewport().push_input(key, true)
+	return true
+
+
+func _open_codex() -> void:
+	if _codex_panel == null:
+		_build_codex()
+	_codex_panel.show()
+	_codex_previous_gui_disabled = get_viewport().gui_disable_input
+	get_viewport().gui_disable_input = false
+	_codex_editor.grab_focus()
+
+
+func _close_codex() -> void:
+	if _codex_panel == null or not _codex_panel.visible:
+		return
+	_codex_editor.release_focus()
+	_codex_panel.hide()
+	get_viewport().gui_disable_input = _codex_previous_gui_disabled
+
+
+func _build_codex() -> void:
+	_codex_panel = ColorRect.new()
+	_codex_panel.name = "CodexIDE"
+	_codex_panel.color = Color("#171b22")
+	add_child(_codex_panel)
+	_codex_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var margin: MarginContainer = MarginContainer.new()
+	for side: String in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	_codex_panel.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var layout: VBoxContainer = VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 12)
+	margin.add_child(layout)
+	var title: Label = Label.new()
+	title.text = "Codex IDE  /  " + CODEX_NOTES.get_file()
+	title.add_theme_font_size_override("font_size", 22)
+	layout.add_child(title)
+
+	_codex_editor = CodeEdit.new()
+	_codex_editor.gutters_draw_line_numbers = true
+	_codex_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_codex_editor.add_theme_font_override("font", terminal_font())
+	_codex_editor.add_theme_font_size_override("font_size", 20)
+	_codex_editor.text = _files.get(CODEX_NOTES, "# Esports workstation\n\n")
+	layout.add_child(_codex_editor)
+
+	_codex_status = Label.new()
+	_codex_status.text = "Local workspace"
+	layout.add_child(_codex_status)
+	_codex_editor.text_changed.connect(func() -> void: _codex_status.text = "Unsaved")
