@@ -8,6 +8,7 @@ const DISTRO: String = "Ubuntu 24.04 LTS"
 const ORANGE: Color = Color("#ff8b5c")
 const UBUNTU_RED: Color = Color("#e95420")
 const UBUNTU_LOGO_WIDTH: int = 39
+const DISK_CAPACITY: String = "10 TB"
 # Pipes delimit the three light-colored heads in the Circle of Friends.
 const UBUNTU_LOGO: Array[String] = [
 	"",
@@ -30,7 +31,7 @@ const UBUNTU_LOGO: Array[String] = [
 ]
 const UBUNTU_INFO: Dictionary = {
 	"OS": DISTRO + " x86_64",
-	"Host": "Esports Workstation",
+	"Host": "Rack Workstation",
 	"Kernel": "6.8.0-generic",
 	"Shell": "bash 5.2",
 	"DE": "GNOME",
@@ -41,7 +42,7 @@ const UBUNTU_INFO: Dictionary = {
 	"CPU": "AMD Ryzen Threadripper PRO 9995WX",
 	"GPU": "8 x NVIDIA GeForce RTX 5090",
 	"Memory": "8 GiB / 256 GiB",
-	"Disk": "240 GiB / 1.8 TiB",
+	"Disk": "240 GiB used / " + DISK_CAPACITY + " usable",
 }
 const UBUNTU_SWATCHES: Array[Color] = [
 	Color("#716671"), UBUNTU_RED, Color("#26a269"), Color("#e5a50a"),
@@ -74,7 +75,7 @@ const CODEX_LOGO: PackedStringArray = [
 	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠉⠉⠉⡉⡉⡉⡉⡉⡉⠉⠉⠁⠀⠀⠀⠀⠀⠀⠀",
 ]
 const FILES: Dictionary = {
-	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
+	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090\nStorage: " + DISK_CAPACITY,
 	HOME + "/Documents/build.txt": "Workstation assembly complete.",
 }
 const DIRECTORIES: Array[String] = ["/", "/home", HOME, HOME + "/Documents", HOME + "/Downloads"]
@@ -231,7 +232,9 @@ func _run(cmd: String) -> void:
 			_neofetch()
 		"df":
 			_say("Filesystem      Size  Used Avail Use% Mounted on")
-			_say("/dev/nvme0n1p2  1.8T  240G  1.6T  14% /")
+			_say("/dev/md0        1.8T  240G  1.6T  14% /")
+			_say("/dev/nvme2n1p1  7.3T    0G  7.3T   0% /mnt/data")
+			_say("Usable: 2 TB system + 8 TB data = " + DISK_CAPACITY)
 		"free":
 			_say("               total       used       free")
 			_say("Mem:           256Gi      8.0Gi      248Gi")

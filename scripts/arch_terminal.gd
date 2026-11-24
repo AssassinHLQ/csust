@@ -6,7 +6,7 @@ extends Control
 ## 虚拟的不需要有真实功能」。
 ##
 ## ── 为什么自己「逐字画」，而不是用一个 Label / RichTextLabel 排整行 ──
-## 屏幕内容是 neofetch 那张 ASCII 图：Arch logo 19 行 + 右边 19 行信息，
+## 屏幕内容包括 ASCII 图形和设备信息，
 ## **列必须严格对齐**。`draw_string()` 把一整行交给字体排版，字宽由字体自己定 ——
 ## 项目 UI 用的是 `assets/ui/font.ttf`（CJK 字体，西文字宽不等宽），整行一画立刻歪。
 ## 所以这里按「字符格」画：每个字符的 x 都是 `col * CELL.x` 自己算的，跟字体无关，
@@ -65,72 +65,31 @@ const CURSOR := Color(0.75, 0.92, 1.0, 0.9)
 const MATRIX_CHARS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+-=[]{};:,.<>?/\\\\|~"
 const MATRIX_FPS := 30.0
 
-## neofetch 左边的 Arch logo（原作者 neofetch 的那一份，18 行）
-const LOGO := [
-	"                   -`                   ",
-	"                  .o+`                  ",
-	"                 `ooo/                  ",
-	"                `+oooo:                 ",
-	"               `+oooooo:                ",
-	"               -+oooooo+:               ",
-	"             `/:-:++oooo+:              ",
-	"            `/++++/+++++++:             ",
-	"           `/++++++++++++++:            ",
-	"          `/+++ooooooooooooo/`          ",
-	"         ./ooosssso++osssssso+`         ",
-	"        .oossssso-````/ossssss+`        ",
-	"       -osssssso.      :ssssssso.       ",
-	"      :osssssss/        osssso+++.      ",
-	"     /ossssssss/        +ssssooo/-      ",
-	"   `/ossssso+/:-        -:/+osssso+-    ",
-	"  `+sso+:-`                 `.-/+oso:   ",
-	" `++:.                           `-/+/  ",
+const USER: String = "alice"
+const HOST: String = "shittim"
+const TABLET_NAME: String = "Shittim Chest"
+const TABLET_OS: String = "Arch Linux ARM"
+const TABLET_ARCH: String = "aarch64"
+const TABLET_KERNEL: String = "6.6.42-shittim"
+const TABLET_UPTIME: String = "47 minutes"
+const TABLET_RAM_USED_MIB: int = 2980
+const TABLET_RAM_MIB: int = 3072
+const TABLET_STORAGE: String = "64 GB"
+const TABLET_DISK: String = "nvme0n1"
+const TABLET_DISK_SIZE: String = "59.6 GiB"
+const TABLET_ROOT_SIZE: String = "59.1 GiB"
+const TABLET_INFO: Array = [
+	["Owner", "Sensei"],
+	["Boot", "Patched image / root access enabled"],
+	["OS", TABLET_OS + " (" + TABLET_ARCH + ")"],
+	["Kernel", TABLET_KERNEL],
+	["Session", "Touch console / zsh"],
+	["Chip", "Apple A12 Bionic / 6 cores"],
+	["Graphics", "Apple GPU / patched framebuffer"],
+	["Display", "10.5-inch touch panel / 2224 x 1668"],
+	["Storage", TABLET_STORAGE + " onboard flash"],
+	["Uptime", TABLET_UPTIME],
 ]
-
-## 右边的 neofetch 信息：`[键, 值]`
-## ⚠️ **全英文**。终端是「逐字格」画的：中文字形是 13 px 宽、格子只有 8 px，
-##    一个汉字会压掉右边两个字符 —— 第一版打了中文，整段糊成一团（`欢迎使用` 变
-##    `欢體用`）。中文提示放到覆盖层的普通 Label 里（那边是正常排版）。
-##
-## ── 这台机器的配置单（2026-10-26 用户：「这个 u 和内存配这个显卡不是狗骑吕布嘛」）──
-## 原来写的是 **Intel i5-4210M + 2258MiB / 7844MiB**，配一张 RTX 5090 ——
-## 平台侧把显卡按在地上摩擦。现在按用户点的配置换成**洋垃圾平台**：
-##   CPU  = **E5-2698 v2**：12 核 24 线程 @ 2.40GHz（Ivy Bridge-EP，X79 平台）
-##   RAM  = **64GiB DDR3-1600 ECC REG**（8 × 8GiB，四通道）
-##
-## ⚠️ 版本特意挑 **v2**：2698 的 v3 / v4 是 Haswell-EP / Broadwell-EP，**只吃 DDR4**，
-##    和「DDR3-1600」凑不到一块儿；v2 这一代才正好是 DDR3 四通道 ECC。
-##    （想改成不带版本的「E5-2698」也行 —— 改的就是下面这一行。）
-## ⚠️ 顺手**删掉了原来那行 `GPU: Intel 4th Gen Core Processor`**：那是 i5-4210M 的核显，
-##    换成至强之后机器上**根本没有核显**（E5 全系不带 iGPU）。留着是硬伤，不是梗。
-##
-## 这几行就是这台机器的「当前配置」，以后做「爱丽丝赚钱 → 找芹香买配件 → 升级」
-## 那条线时改的就是这里：升级一档，neofetch 跟着变一行。
-const INFO := [
-	["OS", "Arch Linux x86_64"],
-	["Host", "Arisu-PC (custom build)"],
-	["Kernel", "6.11.5-arch1-1"],
-	["Uptime", "9 hours, 11 mins"],
-	["Packages", "1524 (pacman)"],
-	["Shell", "zsh 5.8"],
-	["Resolution", "1920x1080"],
-	["DE", "Plasma 5.27.9"],
-	["WM", "KWin"],
-	["Theme", "Breeze [Plasma], Breeze [GTK2/3]"],
-	["Icons", "breeze [Plasma], breeze [GTK2/3]"],
-	["Terminal", "konsole"],
-	["Terminal Font", "Hack 10"],
-	["CPU", "Intel Xeon E5-2698 v2 (24) @ 2.400GHz"],
-	["GPU", "NVIDIA GeForce RTX 5090"],
-	["Memory", "7892MiB / 64GiB DDR3-1600 ECC"],
-]
-
-## logo 的固定列宽 —— ⚠️ `LOGO` 里各行的**尾部空格数不一致**，直接接右边那列会让
-## 「CPU: / GPU: / Memory:」这几行整体左右乱跳（第一版就是这样）。统一 rpad 到 42。
-const LOGO_WIDTH := 42
-
-const USER := "alice"
-const HOST := "arisu"
 
 ## `date` / `cal` 用的名字表（`Time` 的 weekday 是 0=周日，这里按周一起排）
 const _WDAY := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -278,7 +237,7 @@ func reset() -> void:
 
 
 func _banner() -> void:
-	_push_line([["ArisuOS", USER_CYAN], ["  ·  Arch Linux (fake, for show)", DIM]])
+	_push_line([[TABLET_NAME, USER_CYAN], ["  /  " + TABLET_OS, DIM]])
 	# 开机横幅要主动告诉玩家「敲 help 看全部命令」—— 用户 2026-11-12 提的第一诉求。
 	# ⚠️ 退出键写 `Esc` 而不是 `F`：**F 已经不能用来退出了**（用户 2026-11-12：
 	#    「不能用 F 取消因为输入不了命令」—— F 会抢在终端前面关掉电脑，
@@ -290,22 +249,12 @@ func _banner() -> void:
 
 
 func _neofetch() -> void:
-	_push_line([[("%s@%s" % [USER, HOST]).rpad(28), USER_CYAN]])
-	_push_line([["-".repeat(24), DIM]])
-	for i in maxi(LOGO.size(), INFO.size()):
-		var logo: String = (LOGO[i] if i < LOGO.size() else "").rpad(LOGO_WIDTH)
-		var row: Array = [[logo, ARCH_BLUE]]
-		if i < INFO.size():
-			row.append(["  %-16s" % (String(INFO[i][0]) + ": "), KEY_CYAN])
-			row.append([String(INFO[i][1]), FG])
-		_push_line(row)
-	# 底部那排色块（neofetch 的调色板）：用 `###` 而不是 `███` —— 方块字符是
-	# 全角宽，8 px 的格子里放不下，会糊成一大条。
-	var swatches := [RED, GREEN, GOLD, ARCH_BLUE, Color(0.6, 0.35, 0.85), KEY_CYAN]
-	var bar: Array = [["  ", DIM]]
-	for col in swatches:
-		bar.append(["###", col])
-	_push_line(bar)
+	_push_line([["  DEVICE STATUS", ARCH_BLUE], ["  /  %s@%s" % [USER, HOST], USER_CYAN]])
+	_push_line([["  " + "-".repeat(52), DIM]])
+	for field: Array in TABLET_INFO:
+		_push_line([["  %-12s" % String(field[0]), KEY_CYAN], [String(field[1]), FG]])
+	_push_line([["  %-12s" % "Memory", KEY_CYAN],
+		["%d / %d MiB" % [TABLET_RAM_USED_MIB, TABLET_RAM_MIB], FG]])
 	_push_line([])
 
 
@@ -670,27 +619,25 @@ func _run(cmd: String) -> void:
 			else:
 				_say("cat: %s: no such file" % arg)
 		"uname":
-			_push_line([["Linux %s 6.11.5-arch1-1 #1 SMP x86_64 GNU/Linux" % HOST, FG]])
+			_push_line([["Linux %s %s #1 SMP %s GNU/Linux" % [HOST, TABLET_KERNEL, TABLET_ARCH], FG]])
 		"whoami":
 			_push_line([[USER, FG]])
 		"df":
 			_push_line([["Filesystem      Size  Used Avail Use% Mounted on", DIM]])
-			_push_line([["/dev/nvme0n1p2  1.8T  641G  1.1T  37% /", FG]])
-			_push_line([["/dev/nvme1n1p1  1.8T  1.2T  510G  71% /mnt/models", FG]])
+			_push_line([["/dev/" + TABLET_DISK + "p2   59G   11G   45G  20% /", FG]])
+			_push_line([["/dev/" + TABLET_DISK + "p1  448M  192M  256M  43% /boot", FG]])
 		# ── 系统 / 硬件 ──（用户 2026-11-13：「命令太少了，ARCHLINUX 还有什么经典命令」）
 		"free":
 			_push_line([["               total        used        free      shared  buff/cache   available", DIM]])
-			_push_line([["Mem:            6.3G        3.1G        1.9G         88M        1.3G        3.0G", FG]])
+			_push_line([["Mem:           2.9Gi      2.9Gi       20Mi        96Mi         0B       24Mi", FG]])
 			_push_line([["Swap:             0B          0B          0B", FG]])
 			_push_line([["  (no swap. Alice wiped the disk, remember?)", DIM]])
 		"lsblk":
 			_push_line([["NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS", DIM]])
-			_push_line([["mmcblk0     179:0    0 238.4G  0 disk", FG]])
-			_push_line([["|-mmcblk0p1 179:1    0   512M  0 part /boot", FG]])
-			_push_line([["`-mmcblk0p2 179:2    0 237.9G  0 part /", FG]])
-			_push_line([["nvme0n1     259:0    0   1.8T  0 disk", FG]])
-			_push_line([["`-nvme0n1p1 259:1    0   1.8T  0 part /mnt/models", FG]])
-			_push_line([["  (no sda anywhere. the desk has no case, remember?)", DIM]])
+			_push_line([["NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS", DIM]])
+			_push_line([[TABLET_DISK + " 259:0    0 " + TABLET_DISK_SIZE + "  0 disk", FG]])
+			_push_line([["|-nvme0n1p1 259:1    0   512M  0 part /boot", FG]])
+			_push_line([["`-nvme0n1p2 259:2    0 " + TABLET_ROOT_SIZE + "  0 part /", FG]])
 		"ps":
 			_push_line([["    PID TTY          TIME CMD", DIM]])
 			for row in [["1042", "00:00:01", "zsh"], ["1187", "00:00:00", "arona"],
@@ -701,18 +648,18 @@ func _run(cmd: String) -> void:
 			# 台词里提过「我在 htop 里看到自己在跑」—— 这里必须真的能看到她
 			_push_line([["  0[||||||||       34.2%]  Tasks: 142; 391 thr; 2 running", KEY_CYAN]])
 			_push_line([["  1[|||             8.1%]  Load average: 0.42 0.51 0.48", KEY_CYAN]])
-			_push_line([["  Mem[||||||||     3.1G/6.3G]  Uptime: 9 hours, 11 mins", KEY_CYAN]])
+			_push_line([["  Mem[|||||||||||||| 2.9G/2.9G] Uptime: " + TABLET_UPTIME, KEY_CYAN]])
 			_push_line([["  Swp[                    0K/0K]", KEY_CYAN]])
 			_push_line([])
 			_push_line([["    PID USER      VIRT   RES  CPU%  MEM%  Command", DIM]])
-			_push_line([["   1042 alice    4821M  612M   1.7   9.5  konsole", FG]])
-			_push_line([["   1187 alice    2104M  188M   0.3   2.9  arona", GOLD]])
-			_push_line([["   1250 alice    1902M  154M   0.1   2.4  plana", Color(0.82, 0.76, 1.0)]])
+			_push_line([["   1042 alice     624M  124M   1.7   4.0  zsh", FG]])
+			_push_line([["   1187 root     2104M 1880M  62.7  61.2  arona", GOLD]])
+			_push_line([["   1250 root      332M  154M   5.1   5.0  plana", Color(0.82, 0.76, 1.0)]])
 			_push_line([["      1 root       28M   12M   0.0   0.2  systemd", DIM]])
 			_push_line([["F1 Help  F2 Setup  F3 Search  F4 Filter  F5 Tree  F9 Kill  F10 Quit", DIM]])
 		"dmesg":
-			_push_line([["[    0.000000] Linux version 6.11.5-arch1-1 (fake log, nothing is real)", DIM]])
-			_push_line([["[    0.312220] mmcblk0: 238.4 GiB -- the tablet IS the computer", FG]])
+			_push_line([["[    0.000000] Linux version " + TABLET_KERNEL + " (" + TABLET_ARCH + ")", DIM]])
+			_push_line([["[    0.312220] Apple A12: tablet flash and 3 GiB RAM initialized", FG]])
 			_push_line([["[    2.884102] arona: mounting /dev/tty0 ... ok", FG]])
 			_push_line([["[    3.001121] systemd[1]: Reached target Multi-User System.", FG]])
 			_push_line([["[    3.001472] systemd[1]: booted in 3.00s (was 40s. thanks, Alice.)", GREEN]])
@@ -727,8 +674,8 @@ func _run(cmd: String) -> void:
 				_push_line([["     Active: active (waiting) since Thu 2026-11-13 07:12:44 CST", DIM]])
 		"uptime":
 			var td := Time.get_datetime_dict_from_system()
-			_push_line([["%02d:%02d:%02d up 9 hours, 11 mins, 1 user, load average: 0.42, 0.51, 0.48"
-				% [int(td["hour"]), int(td["minute"]), int(td["second"])], FG]])
+			_push_line([["%02d:%02d:%02d up %s, 1 user, load average: 0.42, 0.51, 0.48"
+				% [int(td["hour"]), int(td["minute"]), int(td["second"]), TABLET_UPTIME], FG]])
 		"date":
 			var td2 := Time.get_datetime_dict_from_system()
 			_push_line([["%s %s %d %02d:%02d:%02d CST %d" % [

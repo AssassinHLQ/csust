@@ -190,7 +190,7 @@ const SHEET_5090 := {
 		"处理器 · Threadripper PRO 9995WX · 96 核 · 128 条 PCIe 5.0",
 		"内存 · DDR5-5600 ECC 32GB ×8 = 256GB",
 		"系统盘 · PCIe 5.0 NVMe 2TB ×2（RAID 1）",
-		"数据盘 · PCIe 5.0 NVMe 8TB ×4（RAID 0）",
+		"数据盘 · PCIe 5.0 NVMe 8TB ×1",
 		"电源 · 2000W ATX 3.1 ×2 · 2N 冗余",
 		"散热 · 开放式机架 + 工业扇",
 		"显示器 · 27 英寸 4K 160Hz ×2",

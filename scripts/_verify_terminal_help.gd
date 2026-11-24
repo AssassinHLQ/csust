@@ -106,8 +106,8 @@ func _run() -> void:
 		["htop", ["arona", "PID"], "htop 里能看到 arona 在跑（台词彩蛋）"],
 		["cal", ["Mo Tu We Th Fr Sa Su"], "cal 画出了日历（阿洛娜吐槽的那个）"],
 		["date", ["CST"], "date 有日期时区"],
-		["lsblk", ["mmcblk0"], "lsblk 里这台机器是块 mmc"],
-		["dmesg", ["booted in 3.00s"], "dmesg 有开机 3 秒的梗"],
+		["lsblk", ["nvme0n1"], "lsblk 里有平板的板载闪存"],
+		["dmesg", ["A12"], "dmesg 识别到平板芯片"],
 		["systemctl", ["arona.service"], "systemctl 认得 arona.service"],
 		["which bili", ["/usr/local/bin/bilibili"], "which 把别名解析到真命令"],
 		["which frog", ["no frog in"], "which 找不到就明说"],
@@ -174,12 +174,23 @@ func _run() -> void:
 	# ⚠️ 提交一行后历史会 +1，所以重新算「贴底」应该是多少，别拿旧值比
 	_check(int(_term.call("view_top")) == int(_term.call("_max_view_top")),
 		"打字后自动跳回最新")
-	# 刚敲的这条要真的落在提示符那行上（不是被吞掉）
+	# 刚敲的命令要真的落在提示符那行上（不是被吞掉）
 	var landed := false
 	for line in String(_term.call("screen_text")).split("\n"):
-		if line.begins_with("alice@arisu:") and line.contains("ls"):
+		if line.begins_with("alice@shittim:") and line.contains("ls"):
 			landed = true
-	_check(landed, "输入确实落在了提示符那行（`alice@arisu:~$ls`）")
+	_check(landed, "输入确实落在了平板 shell 提示符那行")
+
+	await _type("clear")
+	await _type("neofetch")
+	var tablet_status: String = String(_term.call("screen_text"))
+	_check(tablet_status.contains("Shittim Chest") and tablet_status.contains("Arch Linux ARM")
+		and tablet_status.contains("A12 Bionic") and tablet_status.contains("2224 x 1668")
+		and tablet_status.contains("2980 / 3072 MiB"),
+		"Arch status identifies the rooted A12 tablet")
+	await _type("uname -a")
+	_check(String(_term.call("screen_text")).contains("aarch64"),
+		"uname reports the tablet ARM architecture")
 
 	await _shot("help_scrolled")
 	_term.queue_free()
@@ -204,6 +215,11 @@ func _run() -> void:
 		_check(not ubuntu._matrix_active, "Escape restores the shell")
 		await _type("whoami")
 		_check(ubuntu._text[-2].strip_edges() == "arisu", "Shell accepts input after rain")
+		await _type("df -h")
+		var ubuntu_disk_status: String = String(ubuntu.call("screen_text"))
+		_check(ubuntu_disk_status.contains("7.3T")
+			and ubuntu_disk_status.contains("10 TB") and ubuntu_disk_status.contains("/mnt/data"),
+			"Ubuntu reports both disks in the 10 TB storage configuration")
 	_summary()
 	quit(1 if _fail else 0)
 
