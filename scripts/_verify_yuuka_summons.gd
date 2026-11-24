@@ -30,6 +30,22 @@ func _run() -> void:
 	hud.bind_bosses([boss])
 	boss.summon_spawned.connect(hud.add_summon)
 	await physics_frame
+	boss._raise_shield()
+	var shield_anchor := boss.get_node_or_null("ShieldAnchor") as Node3D
+	if not _check(shield_anchor != null and shield_anchor.has_node("ShieldCinders")
+			and boss._shield_orbits.size() == 7, "shield builds at model center with orbit and cinder FX"):
+		return
+	var model_rest_y: float = boss.model.position.y
+	boss.model.position.y += 8.0
+	boss._tick_shield(0.0)
+	if not _check(is_equal_approx(shield_anchor.position.y,
+			boss.height * 0.5 + boss.model.position.y - model_rest_y),
+			"shield anchor follows the boss leap" ):
+		return
+	boss.model.position.y = model_rest_y
+	boss._clear_shield_fx()
+	boss._shield_hp = 0.0
+	boss._shield_left = 0.0
 	boss.debug_cast("pigs")
 	await create_timer(1.15).timeout
 	boss.debug_cast("summon")

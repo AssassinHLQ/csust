@@ -279,6 +279,9 @@ var _shield_hp := 0.0
 var _shield_left := 0.0
 var _shield_cd := 0.0
 var _shield_fx: Array[Node3D] = []
+var _shield_anchor: Node3D
+var _shield_model_rest_y := 0.0
+var _shield_orbits: Array[Node3D] = []
 ## 召唤出来的飞猪（挂在 ArenaLock 下，不是 BOSS 的子节点 —— 否则会跟着转身绕圈）
 var _pigs: Array[Node3D] = []
 var _summon_generation := 0
@@ -328,6 +331,8 @@ func _ready() -> void:
 		return
 	# 见文件头 ②：不等 BootGate，立刻建模型 + 碰撞
 	_boot()
+	if model != null:
+		_shield_model_rest_y = model.position.y
 	_apply_skin()
 	_setup_anim()
 	_build_aura()
@@ -421,16 +426,17 @@ func _build_aura() -> void:
 	_aura_light = OmniLight3D.new()
 	_aura_light.name = "AuraLight"
 	_aura_light.light_color = Color(0.86, 0.18, 0.30)
-	_aura_light.light_energy = 0.55
-	_aura_light.omni_range = height * 0.95
+	_aura_light.light_energy = 1.15
+	_aura_light.omni_range = height * 1.6
 	_aura_light.omni_attenuation = 1.3
 	_aura_light.position = Vector3(0.0, height * 0.55, 0.0)
 	add_child(_aura_light)
 
-	# 轨道保持克制，轮廓交给角色本体；强视觉焦点放在地面的动态封印阵。
 	var spec := [
-		{"y": 0.24, "r": 0.46, "spin": 0.20, "tilt": 0.0},
-		{"y": 0.76, "r": 0.48, "spin": -0.16, "tilt": 0.0},
+		{"y": 0.18, "r": 0.48, "spin": 0.27, "tilt": 0.0},
+		{"y": 0.46, "r": 0.66, "spin": -0.22, "tilt": PI * 0.5},
+		{"y": 0.72, "r": 0.52, "spin": 0.19, "tilt": 0.0},
+		{"y": 0.92, "r": 0.39, "spin": -0.31, "tilt": 0.0},
 	]
 	for s in spec:
 		var ring := MeshInstance3D.new()
@@ -441,7 +447,7 @@ func _build_aura() -> void:
 		tm.rings = 72
 		tm.ring_segments = 5
 		ring.mesh = tm
-		ring.material_override = _additive(Color(0.72, 0.12, 0.23, 0.28))
+		ring.material_override = _additive(Color(1.0, 0.12, 0.24, 0.46))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(0.0, float(s["y"]) * height, 0.0)
 		var r := float(s["r"]) * height
@@ -461,7 +467,7 @@ func _build_aura() -> void:
 	domain.mesh = plane
 	_domain_mat = ShaderMaterial.new()
 	_domain_mat.shader = DOMAIN_SHADER
-	_domain_mat.set_shader_parameter("phase_strength", 0.58)
+	_domain_mat.set_shader_parameter("phase_strength", 0.92)
 	_domain_mat.set_shader_parameter("core_color", Color(0.20, 0.025, 0.12, 1.0))
 	_domain_mat.set_shader_parameter("accent_color", Color(1.0, 0.68, 0.44, 1.0))
 	domain.material_override = _domain_mat
@@ -473,7 +479,7 @@ func _build_aura() -> void:
 	# 向上流动的侵蚀粒子，保持角色五官和身形可读。
 	_aura_particles = GPUParticles3D.new()
 	_aura_particles.name = "RisingEmbers"
-	_aura_particles.amount = 42
+	_aura_particles.amount = 96
 	_aura_particles.lifetime = 1.55
 	_aura_particles.explosiveness = 0.0
 	_aura_particles.emitting = true
@@ -1594,33 +1600,47 @@ func _evasion() -> float:
 
 func _build_shield_fx() -> void:
 	_clear_shield_fx()
-	# 一层半透明球壳 + 两圈环，挂在 BOSS 身上（跟着她动）
+	# 归一化模型以脚底为原点。护盾锚点放在身高中心并跟随模型跳跃。
+	_shield_anchor = Node3D.new()
+	_shield_anchor.name = "ShieldAnchor"
+	_shield_anchor.position = Vector3(0.0, height * 0.5, 0.0)
+	add_child(_shield_anchor)
+	_shield_orbits.clear()
+	# 球壳、五道交错轨道和环身火花组成持续护盾轮廓。
 	var ball := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 11.0
-	sm.height = 22.0
+	sm.radius = 10.6
+	sm.height = 21.2
 	sm.radial_segments = 32
 	sm.rings = 16
 	ball.mesh = sm
-	var shield_color := Color(0.78, 0.38, 0.50) if _phase < 2 else Color(0.58, 0.38, 0.88)
+	var shield_color := Color(1.0, 0.12, 0.28) if _phase < 2 else Color(0.72, 0.22, 1.0)
 	var shell_material := StandardMaterial3D.new()
 	shell_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell_material.albedo_color = Color(shield_color.r, shield_color.g, shield_color.b, 0.045)
+	shell_material.albedo_color = Color(shield_color.r, shield_color.g, shield_color.b, 0.075)
 	shell_material.emission_enabled = true
-	shell_material.emission = shield_color * 0.32
-	shell_material.emission_energy_multiplier = 0.38
+	shell_material.emission = shield_color * 0.68
+	shell_material.emission_energy_multiplier = 0.72
 	ball.material_override = shell_material
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ball.position = Vector3(0.0, height * 0.42, 0.0)
-	add_child(ball)
+	ball.position = Vector3.ZERO
+	_shield_anchor.add_child(ball)
 	_shield_fx.append(ball)
 	var shield_orbits := [
-		{"tilt": Vector3(0.0, 0.0, 0.0), "scale": Vector3(9.8, 0.55, 9.8)},
-		{"tilt": Vector3(PI * 0.5, 0.0, 0.0), "scale": Vector3(9.8, 0.55, 9.8)},
-		{"tilt": Vector3(0.72, 0.55, 0.38), "scale": Vector3(10.2, 0.42, 10.2)},
+		{"tilt": Vector3.ZERO, "scale": Vector3(10.2, 0.72, 10.2), "color": shield_color, "speed": 0.48},
+		{"tilt": Vector3(PI * 0.5, 0.0, 0.0), "scale": Vector3(9.8, 0.54, 9.8), "color": Color(1.0, 0.48, 0.12), "speed": -0.62},
+		{"tilt": Vector3(0.72, 0.55, 0.38), "scale": Vector3(10.8, 0.42, 10.8), "color": Color(1.0, 0.82, 0.42), "speed": 0.78},
+		{"tilt": Vector3(-0.82, 0.24, 0.92), "scale": Vector3(8.9, 0.36, 8.9), "color": shield_color.lightened(0.3), "speed": -0.92},
+		{"tilt": Vector3(0.22, -0.9, 0.45), "scale": Vector3(11.2, 0.28, 11.2), "color": Color(1.0, 0.28, 0.12), "speed": 0.36},
 	]
 	for i in shield_orbits.size():
+		var orbit := Node3D.new()
+		orbit.name = "ShieldOrbitPivot%d" % i
+		orbit.rotation = shield_orbits[i]["tilt"]
+		orbit.set_meta("spin_speed", float(shield_orbits[i]["speed"]))
+		_shield_anchor.add_child(orbit)
+		_shield_orbits.append(orbit)
 		var ring := MeshInstance3D.new()
 		ring.name = "ShieldOrbit%d" % i
 		var tm := TorusMesh.new()
@@ -1629,21 +1649,89 @@ func _build_shield_fx() -> void:
 		tm.rings = 96
 		tm.ring_segments = 4
 		ring.mesh = tm
-		ring.material_override = _additive(Color(shield_color.r, shield_color.g,
-			shield_color.b, 0.17 if i == 0 else 0.12))
+		var orbit_color: Color = shield_orbits[i]["color"]
+		ring.material_override = _additive(Color(orbit_color.r, orbit_color.g,
+			orbit_color.b, 0.36 if i < 3 else 0.27))
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.position = Vector3(0.0, height * 0.42, 0.0)
-		ring.rotation = shield_orbits[i]["tilt"]
+		ring.position = Vector3.ZERO
 		ring.scale = shield_orbits[i]["scale"]
-		add_child(ring)
+		orbit.add_child(ring)
 		_shield_fx.append(ring)
+
+	var spark_material := _additive(Color(1.0, 0.74, 0.34, 0.95))
+	for orbit_index in 2:
+		var spark_orbit := Node3D.new()
+		spark_orbit.name = "ShieldSparkOrbit%d" % orbit_index
+		spark_orbit.rotation = Vector3(0.35 + orbit_index * 0.8, 0.0, 0.45)
+		spark_orbit.set_meta("spin_speed", 0.72 if orbit_index == 0 else -0.95)
+		_shield_anchor.add_child(spark_orbit)
+		_shield_orbits.append(spark_orbit)
+		for spark_index in 4:
+			var spark := MeshInstance3D.new()
+			var spark_mesh := SphereMesh.new()
+			spark_mesh.radius = 0.24 if orbit_index == 0 else 0.16
+			spark_mesh.height = spark_mesh.radius * 2.0
+			spark_mesh.radial_segments = 8
+			spark_mesh.rings = 4
+			spark.mesh = spark_mesh
+			spark.material_override = spark_material.duplicate()
+			spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var angle := TAU * float(spark_index) / 4.0
+			spark.position = Vector3(cos(angle) * 10.3, 0.0, sin(angle) * 10.3)
+			spark_orbit.add_child(spark)
+			_shield_fx.append(spark)
+
+	var shield_particles := GPUParticles3D.new()
+	shield_particles.name = "ShieldCinders"
+	shield_particles.amount = 150
+	shield_particles.lifetime = 1.35
+	shield_particles.explosiveness = 0.0
+	shield_particles.emitting = true
+	shield_particles.visibility_aabb = AABB(Vector3(-17.0, -17.0, -17.0), Vector3(34.0, 34.0, 34.0))
+	var shield_particle_process := ParticleProcessMaterial.new()
+	shield_particle_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+	shield_particle_process.emission_sphere_radius = 10.3
+	shield_particle_process.direction = Vector3.UP
+	shield_particle_process.spread = 110.0
+	shield_particle_process.initial_velocity_min = 0.6
+	shield_particle_process.initial_velocity_max = 3.2
+	shield_particle_process.gravity = Vector3(0.0, 1.4, 0.0)
+	shield_particle_process.damping_min = 0.1
+	shield_particle_process.damping_max = 0.8
+	shield_particle_process.scale_min = 0.045
+	shield_particle_process.scale_max = 0.16
+	var cinder_gradient := Gradient.new()
+	cinder_gradient.set_color(0, Color(1.0, 0.92, 0.68, 1.0))
+	cinder_gradient.add_point(0.46, Color(1.0, 0.28, 0.12, 0.8))
+	cinder_gradient.set_color(2, Color(0.56, 0.08, 0.34, 0.0))
+	var cinder_ramp := GradientTexture1D.new()
+	cinder_ramp.gradient = cinder_gradient
+	shield_particle_process.color_ramp = cinder_ramp
+	shield_particles.process_material = shield_particle_process
+	var cinder_quad := QuadMesh.new()
+	cinder_quad.size = Vector2(0.10, 0.28)
+	var cinder_material := StandardMaterial3D.new()
+	cinder_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cinder_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cinder_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	cinder_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	cinder_material.vertex_color_use_as_albedo = true
+	cinder_quad.material = cinder_material
+	shield_particles.draw_pass_1 = cinder_quad
+	shield_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shield_anchor.add_child(shield_particles)
 
 
 func _clear_shield_fx() -> void:
-	for n in _shield_fx:
-		if is_instance_valid(n):
-			n.queue_free()
+	if is_instance_valid(_shield_anchor):
+		_shield_anchor.queue_free()
+	else:
+		for n in _shield_fx:
+			if is_instance_valid(n):
+				n.queue_free()
+	_shield_anchor = null
 	_shield_fx.clear()
+	_shield_orbits.clear()
 
 
 func _tick_shield(delta: float) -> void:
@@ -1652,7 +1740,15 @@ func _tick_shield(delta: float) -> void:
 		return
 	_shield_left -= delta
 	var t := float(Time.get_ticks_msec()) * 0.001
-	var a := 0.10 + 0.05 * (0.5 + 0.5 * sin(t * 3.2))
+	var a := 0.18 + 0.12 * (0.5 + 0.5 * sin(t * 3.2))
+	if is_instance_valid(_shield_anchor):
+		var model_offset := model.position.y - _shield_model_rest_y if model != null else 0.0
+		_shield_anchor.position.y = height * 0.5 + model_offset
+		var pulse_scale := 1.0 + 0.012 * sin(t * 4.1)
+		_shield_anchor.scale = Vector3.ONE * pulse_scale
+	for orbit in _shield_orbits:
+		if is_instance_valid(orbit):
+			orbit.rotate_y(delta * float(orbit.get_meta("spin_speed", 0.0)))
 	for i in _shield_fx.size():
 		var n := _shield_fx[i]
 		var mi := n as MeshInstance3D
@@ -1661,8 +1757,6 @@ func _tick_shield(delta: float) -> void:
 		var m := mi.material_override as StandardMaterial3D
 		if m != null:
 			m.albedo_color.a = a + (0.035 * sin(t * 2.1 + float(i) * 2.0) if i > 0 else 0.0)
-		if i > 0:
-			mi.rotate_y(delta * (0.28 if i % 2 == 0 else -0.36))
 	if _shield_left <= 0.0:
 		_break_shield(false, "时间到")
 
@@ -2321,7 +2415,7 @@ func _start_phase2() -> void:
 	_phase2_live = true
 	_phase = 2
 	if _aura_particles != null and is_instance_valid(_aura_particles):
-		_aura_particles.amount = 68
+		_aura_particles.amount = 150
 	health = max_health * REVIVE_TO
 	health_changed.emit(health, max_health)
 	_t_skill = 0.8          # 回血一结束就出招，不留空档

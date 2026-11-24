@@ -40,10 +40,10 @@ void fragment() {
 		+ glyph_band * 0.86 + inner_ring * 0.72 + center_star * 0.4;
 	float pulse = 0.78 + 0.22 * sin(TIME * 2.0 - radius * 8.0);
 	float ink = clamp(marks, 0.0, 1.0);
-	float center_fill = (1.0 - smoothstep(0.12, 0.74, radius)) * 0.006;
-	float alpha = clamp((center_fill + ink * 0.26) * phase_strength * pulse, 0.0, 0.48);
+	float center_fill = (1.0 - smoothstep(0.12, 0.74, radius)) * 0.012;
+	float alpha = clamp((center_fill + ink * 0.38) * phase_strength * pulse, 0.0, 0.62);
 	vec3 color = mix(core_color.rgb, accent_color.rgb, clamp(ticks + glyph_band + center_star, 0.0, 1.0));
-	ALBEDO = color * (0.52 + ink * 0.42);
-	EMISSION = accent_color.rgb * ink * (0.18 + 0.14 * pulse) * phase_strength;
+	ALBEDO = color * (0.68 + ink * 0.60);
+	EMISSION = accent_color.rgb * ink * (0.40 + 0.24 * pulse) * phase_strength;
 	ALPHA = alpha;
 }
