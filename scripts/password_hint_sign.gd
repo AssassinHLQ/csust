@@ -11,4 +11,5 @@ func _ready() -> void:
 
 func _update_visibility() -> void:
 	var gate := get_parent()
-	visible = gate != null and str(gate.get("target_scene")) == PASSWORD_SCENE
+	visible = gate == null or not "target_scene" in gate or str(gate.get("target_scene")) == PASSWORD_SCENE
+	$Solid.collision_layer = 1 if visible else 0
