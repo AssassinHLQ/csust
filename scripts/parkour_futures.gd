@@ -26,8 +26,8 @@ const BankCard := preload("res://scripts/bank_card.gd")
 ##    所以「踩哪一块、什么时候踩」是决策而不是运气；保证金够 11 万就在 `M0`
 ##    解锁「对冲」，之后强平块只扣 35% 不爆仓。
 ##
-## 6. **第 1 段「稳定基金」/ 第 2 段「体育彩票」**（2026-10-19）：这两段的每一块
-##    落脚板都是一次结算 —— 基金固定 **+0.10%**（复利），彩票 **78% 没中
+## 6. **第 1 段「安全基金」/ 第 2 段「体育彩票」**：第一段每块
+##    落脚板结算 **+2.0%**（复利），彩票 **78% 没中
 ##    （−0.4~−1.6%）、22% 中个小奖（+0.2~+0.8%）**。没有牌子，规则写死在
 ##    `FUND_PCT` / `lottery_pct()` 里；见 `_collect_plates()` 的 `kind` 字段。
 ##
@@ -59,25 +59,14 @@ const SCH_UNKNOWN := Color(0.34, 0.30, 0.46)
 ## 对冲之后，强平块只扣当前保证金的这个比例（不再爆仓）
 @export var hedge_cut := 0.35
 
-## ── 第 0 段「起点」/ 第 1 段「稳定基金」/ 第 2 段「体育彩票」──
-##
-## 用户 2026-10-19 原话：「跑酷第一段是稳定基金，每次加百分之 0.1，第二段是体育彩票
-## 大部分输钱小部分赚小钱」。
-##
-## ⚠️ 2026-11-11 用户：「起点不要牌子,也不要加钱0.5」——
-##    所以**第 0 段（起点平台那一段）现在什么都不算**：不结算、不出规则牌。
-##    收益从第 1 段才开始。判据见 `_collect_plates()` 里的 `seg == 0` 直接跳过。
-##    （以前 `seg <= 1` 把第 0 段也当 `fund`，于是玩家还没起跑就先白拿 +0.50%，
-##      起跑点还飘着一块「稳定基金 每踩一块 +0.10%」的牌子 —— 用户觉得出戏。）
-##
-## 剩下两段的规则（仍生效）：
-##   · 稳定基金（第 1 段）：每踩一块 **+0.50%**（按当前保证金复利）；
+## ── 第 1 段「安全基金」/ 第 2 段「体育彩票」──
+##   · 安全基金：第 1 段每踩一块 **+2.0%**（按当前保证金复利）；
 ##   · 体育彩票（第 2 段）：**22% 中奖（+0.20% ~ +0.80%）、78% 没中（−0.40% ~ −1.60%）**。
 ##     「小部分赚小钱」是字面意思：赢的上限只有输的下限的两倍，期望约 −0.67%/注。
 ##
 ## ⚠️ 这两段**没有牌子**（`Pct` Label3D），涨跌幅是这里算出来的，不是读牌子 ——
 ##    所以 `_settle()` 里按 `pl["kind"]` 分流，别再去找 `Pct`。
-const FUND_PCT := 0.50
+const FUND_PCT := 2.0
 const LOT_WIN_P := 0.22
 const LOT_WIN_LO := 0.20
 const LOT_WIN_HI := 0.80
@@ -403,17 +392,19 @@ func _collect_plates() -> void:
 		#      seg=1 站 9-19 = 体育彩票段（站名 `T1` 起）
 		#      seg=2 起      = K 线 / 跳价牌，走下面的 `Pct` 分支
 		if seg == 0:
+			_add_plate(nm, _pk.get_node_or_null(NodePath(String(_pk.route[i]))),
+				_pk.box_at(i), _pk.top_at(i), "fund")
 			continue
 		if seg == 1:
 			_add_plate(nm, _pk.get_node_or_null(NodePath(String(_pk.route[i]))),
 				_pk.box_at(i), _pk.top_at(i), "lottery")
 			continue
 		var is_k_line := nm.begins_with("K") and nm.substr(1).is_valid_int()
-		var is_market := seg == 9 and nm.begins_with("W")
-		if not is_k_line and not is_market:
+		var is_nvidia := seg == 10
+		if not is_k_line and not is_nvidia:
 			continue
 		_add_plate(nm, _pk.get_node_or_null(NodePath(String(_pk.route[i]))), _pk.box_at(i),
-			_pk.top_at(i))
+			_pk.top_at(i), "nvidia" if is_nvidia else "")
 	# 第 4 段三道：牌子会跳，但结算规则一样 —— **踩上去那一刻的牌价就是结算价**
 	for q in quotes:
 		var n := q["node"] as Node3D
@@ -863,13 +854,16 @@ func _settle(pl: Dictionary) -> void:
 	var pct := 0.0
 	var what := String(pl["name"])
 	if kind == "fund":
-		# 第 1 段「稳定基金」：每踩一块 +0.10%，没有别的花样
+		# 第 1 段「安全基金」：每块 +2%，按当前保证金复利。
 		pct = FUND_PCT
-		what = "稳定基金"
+		what = "安全基金"
 	elif kind == "lottery":
 		# 第 2 段「体育彩票」：大部分没中、小部分中个小奖
 		pct = lottery_pct(_lot_rng.randf())
 		what = "体育彩票·中奖" if pct > 0.0 else "体育彩票·未中"
+	elif kind == "nvidia":
+		pct = 30.0
+		what = "Nvidia"
 	else:
 		var lab := node.get_node_or_null("Pct") as Label3D
 		if lab == null:

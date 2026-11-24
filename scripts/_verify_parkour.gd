@@ -481,12 +481,12 @@ func _test_summon_pad() -> void:
 	await _wait(4)
 
 
-# --- 1d. 第 1 段「稳定基金」/ 第 2 段「体育彩票」 --------------------------------
+# --- 1d. 第 1 段「安全基金」/ 第 2 段「体育彩票」 --------------------------------
 
 ## 用户 2026-10-19：「跑酷第一段是稳定基金，每次加百分之 0.1，第二段是体育彩票
 ## 大部分输钱小部分赚小钱」。
 func _test_fund_lottery() -> void:
-	print("\n========== 1d. 第 1 段「稳定基金」/ 第 2 段「体育彩票」==========")
+	print("\n========== 1d. 第 1 段「安全基金」/ 第 2 段「体育彩票」==========")
 	var fut := _pk.get_node_or_null("Futures") as ParkourFutures
 	_check(fut != null, "场景里有 `Futures` 总控（结算都归它）")
 	if fut == null:
@@ -519,10 +519,7 @@ func _test_fund_lottery() -> void:
 	_check(sum / 1000.0 < -0.5,
 		"**大部分输钱**：1000 注均摊 %.2f%%/注，期望为负" % (sum / 1000.0))
 
-	# ② 起点段（站名 `P1` 所在的那一段）= **不结算**
-	# ⚠️ 2026-11-11 用户：「起点不要牌子,也不要加钱0.5」——
-	#    以前这里断言「踩 P1 → 保证金 ×1.005」，现在反过来：**分文不加**。
-	#    （`P1` 实测属于 seg=0「起跳・极限跳」，站 0-8，就是开始平台那一段。）
+	# ② 第一段安全基金：每踩一格复利增长 2%。
 	fut.margin = fut.start_margin
 	fut.settled.clear()
 	fut._settled_pct.clear()
@@ -532,13 +529,10 @@ func _test_fund_lottery() -> void:
 	_put(b1.position.x + b1.size.x * 0.5, _pk.top_at(i1) + 0.05,
 		b1.position.z + b1.size.z * 0.5)
 	await _wait(6)
-	_check(absf(fut.margin - fut.start_margin) < 0.0001,
-		"踩起点段的 P1 → **不光不加钱**（保证金仍是 %.4f 万，起点段已停用结算）"
-		% fut.margin)
+	_check(is_equal_approx(fut.margin, fut.start_margin * 1.02),
+		"踩安全基金第一格 P1 → +2%%（保证金 %.4f 万）" % fut.margin)
 
-	# ③ 起点段的规则牌也已经删掉（用户：「起点不要牌子」）
-	var start_sign := fut.get_node_or_null("RuleSign_S0")
-	_check(start_sign == null, "起点段没有「稳定基金」规则牌（RuleSign_S0 不存在）")
+	# ③ 彩票段规则牌仍然存在。
 	var lottery_sign := fut.get_node_or_null("RuleSign_S1")
 	_check(lottery_sign != null, "彩票段仍然有规则牌（RuleSign_S1）")
 

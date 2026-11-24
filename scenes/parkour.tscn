@@ -2134,15 +2134,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W1"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(0.25, 0.9, 0.45, 1)
-text = "-20.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W2" type="StaticBody3D" parent="Route" unique_id=456228580]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -464.95, 3.45, -1.85)
@@ -2156,15 +2147,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W2"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W3" type="StaticBody3D" parent="Route" unique_id=679181261]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -468, 4.25, -4.9)
@@ -2178,15 +2160,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W3"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W4" type="StaticBody3D" parent="Route" unique_id=1816096831]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -464.95, 5.05, -7.95)
@@ -2200,15 +2173,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W4"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W5" type="StaticBody3D" parent="Route" unique_id=180300735]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -461.9, 5.85, -4.9)
@@ -2222,15 +2186,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W5"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W6" type="StaticBody3D" parent="Route" unique_id=1541912047]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -464.95, 6.65, -1.85)
@@ -2244,15 +2199,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W6"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="W7" type="StaticBody3D" parent="Route" unique_id=1426298885]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -468, 7.45, -4.9)
@@ -2266,15 +2212,6 @@ mesh = SubResource("Box_unit")
 transform = Transform3D(2.35, 0, 0, 0, 0.3, 0, 0, 0, 2.35, 0, 0, 0)
 shape = SubResource("Shape_unit")
 
-[node name="Pct" type="Label3D" parent="Route/W7"]
-position = Vector3(0, 2.8, 0)
-pixel_size = 0.008
-billboard = 1
-alpha_cut = 1
-modulate = Color(1, 0.3, 0.3, 1)
-text = "+30.00%"
-font_size = 56
-outline_size = 14
 
 [node name="C4" type="StaticBody3D" parent="Route" unique_id=522206744]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -464.95, 8.25, -7.9)
@@ -2290,6 +2227,15 @@ shape = SubResource("Shape_unit")
 
 [node name="E1" type="StaticBody3D" parent="Route" unique_id=1831576529]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -471.15, 8.15, -7.9)
+[node name="Pct" type="Label3D" parent="Route/E1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/E1" unique_id=566432947]
 transform = Transform3D(2.8, 0, 0, 0, 0.5, 0, 0, 0, 2.8, 0, 0, 0)
@@ -2302,6 +2248,15 @@ shape = SubResource("Shape_unit")
 
 [node name="Q1" type="StaticBody3D" parent="Route" unique_id=1035250306]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -473.15, 8.15, -7.9)
+[node name="Pct" type="Label3D" parent="Route/Q1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/Q1" unique_id=2146534284]
 transform = Transform3D(1.2, 0, 0, 0, 0.5, 0, 0, 0, 2.5, 0, 0, 0)
@@ -2322,6 +2277,15 @@ shape = SubResource("Shape_unit")
 
 [node name="H1" type="StaticBody3D" parent="Route" unique_id=1212421276]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -478.5, 12.55, -7.9)
+[node name="Pct" type="Label3D" parent="Route/H1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/H1" unique_id=1409438729]
 transform = Transform3D(4.3, 0, 0, 0, 0.5, 0, 0, 0, 4.3, 0, 0, 0)
@@ -2335,6 +2299,15 @@ shape = SubResource("Shape_unit")
 [node name="V1" type="StaticBody3D" parent="Route" unique_id=638024524]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -485.8, 12.6, -7.9)
 script = ExtResource("3_vanish")
+[node name="Pct" type="Label3D" parent="Route/V1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/V1" unique_id=269809399]
 transform = Transform3D(1.9, 0, 0, 0, 0.4, 0, 0, 0, 1.9, 0, 0, 0)
@@ -2355,6 +2328,15 @@ shape = SubResource("Shape_unit")
 [node name="V2" type="StaticBody3D" parent="Route" unique_id=1536640778]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -491.9, 12.6, -7.9)
 script = ExtResource("3_vanish")
+[node name="Pct" type="Label3D" parent="Route/V2"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/V2" unique_id=151713478]
 transform = Transform3D(1.9, 0, 0, 0, 0.4, 0, 0, 0, 1.9, 0, 0, 0)
@@ -2375,6 +2357,15 @@ shape = SubResource("Shape_unit")
 [node name="V3" type="StaticBody3D" parent="Route" unique_id=49687071]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -498, 12.6, -7.9)
 script = ExtResource("3_vanish")
+[node name="Pct" type="Label3D" parent="Route/V3"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/V3" unique_id=893005221]
 transform = Transform3D(1.9, 0, 0, 0, 0.4, 0, 0, 0, 1.9, 0, 0, 0)
@@ -2395,6 +2386,15 @@ shape = SubResource("Shape_unit")
 [node name="V4" type="StaticBody3D" parent="Route" unique_id=1042271243]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -504.1, 12.6, -7.9)
 script = ExtResource("3_vanish")
+[node name="Pct" type="Label3D" parent="Route/V4"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/V4" unique_id=1353188273]
 transform = Transform3D(1.9, 0, 0, 0, 0.4, 0, 0, 0, 1.9, 0, 0, 0)
@@ -2414,6 +2414,15 @@ shape = SubResource("Shape_unit")
 
 [node name="L1" type="StaticBody3D" parent="Route" unique_id=1088681543]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -510.65, 12.55, -7.9)
+[node name="Pct" type="Label3D" parent="Route/L1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/L1" unique_id=115604850]
 transform = Transform3D(2.8, 0, 0, 0, 0.5, 0, 0, 0, 2.8, 0, 0, 0)
@@ -2426,6 +2435,15 @@ shape = SubResource("Shape_unit")
 
 [node name="U1" type="StaticBody3D" parent="Route" unique_id=1661652057]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -513.3, 12.55, -7.9)
+[node name="Pct" type="Label3D" parent="Route/U1"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/U1" unique_id=396086503]
 transform = Transform3D(2.5, 0, 0, 0, 0.5, 0, 0, 0, 2.5, 0, 0, 0)
@@ -2438,6 +2456,15 @@ shape = SubResource("Shape_unit")
 
 [node name="U2" type="StaticBody3D" parent="Route" unique_id=74788421]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -515.8, 17.55, -7.9)
+[node name="Pct" type="Label3D" parent="Route/U2"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/U2" unique_id=2132921243]
 transform = Transform3D(2.5, 0, 0, 0, 0.5, 0, 0, 0, 2.5, 0, 0, 0)
@@ -2450,6 +2477,15 @@ shape = SubResource("Shape_unit")
 
 [node name="Q2" type="StaticBody3D" parent="Route" unique_id=1928139633]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -517.65, 17.55, -7.9)
+[node name="Pct" type="Label3D" parent="Route/Q2"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/Q2" unique_id=1740310631]
 transform = Transform3D(1.2, 0, 0, 0, 0.5, 0, 0, 0, 2.5, 0, 0, 0)
@@ -2470,6 +2506,15 @@ shape = SubResource("Shape_unit")
 
 [node name="H2" type="StaticBody3D" parent="Route" unique_id=1922810489]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -523, 21.95, -7.9)
+[node name="Pct" type="Label3D" parent="Route/H2"]
+position = Vector3(0, 2.8, 0)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+modulate = Color(1, 0.3, 0.3, 1)
+text = "+30.00%"
+font_size = 56
+outline_size = 14
 
 [node name="Mesh" type="MeshInstance3D" parent="Route/H2" unique_id=1078241800]
 transform = Transform3D(4.3, 0, 0, 0, 0.5, 0, 0, 0, 4.3, 0, 0, 0)
