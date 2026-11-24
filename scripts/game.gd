@@ -2139,7 +2139,10 @@ func _update_room_swap() -> void:
 		_room_inside = false
 
 	var ready := _room_scene != null and _room_scene.is_ready()
-	var want_proxy := not _room_inside or not ready
+	# A third-person camera can still be outside when the player spawns inside.
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var camera_inside: bool = camera != null and _room_box.has_point(camera.get_camera_transform().origin)
+	var want_proxy := not (_room_inside and camera_inside and ready)
 	# ③ 只在这一帧真的变了才写 + 打日志（每帧都写会盖掉别的系统，也没法排查）
 	if _room_proxy.visible != want_proxy:
 		_room_proxy.visible = want_proxy
@@ -2149,7 +2152,7 @@ func _update_room_swap() -> void:
 			str(p.snappedf(0.01)), str(_room_inside), str(ready),
 			str(_room_box.size.snappedf(0.01))])
 	if _room_scene != null and _room_scene.splat_node != null:
-		_room_scene.splat_node.visible = _room_inside and ready
+		_room_scene.splat_node.visible = not want_proxy
 
 
 ## 只有 `venue == "room"` 的场地才和方盒地板共面（校园那份在平台下方 12 m）。

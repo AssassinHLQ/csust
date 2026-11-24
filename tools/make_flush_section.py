@@ -619,7 +619,7 @@ SECTIONS = [
     # ⚠️ 用户 2026-10-19：「比纳不能一开始就加载，得进入黑市才加载」→
     #    这里不再摆 `DarkBoss` 节点，只摆一个空的 `DarkGate`（dark_gate.gd）；
     #    玩家跑到闸门处才由它 `instantiate` 出比纳（见 build_section_nodes 末尾）。
-    dict(name="暗网黑市交易", z=-1.70, boss=True, mat="m_spot_dark",
+    dict(name="Anthropic", z=-1.70, boss=True, mat="m_spot_dark",
          plates=[
              dict(nm="DK1", kind="spot", seq="1.00", period=0.0, top=2.00,
                   width=3.4, depth=3.0, gap=3.00),
@@ -1051,7 +1051,7 @@ def is_branch_node(nd) -> bool:
 SECTION_NODE = re.compile(r"^(OPT|AS|FX|DK)\d+$")
 SECTION_NAMES = tuple(sec["name"] for sec in SECTIONS)
 SECTION_HOSTS = tuple("Beacon_%s" % n for n in SECTION_NAMES) \
-    + tuple("Rule_%s" % n for n in SECTION_NAMES)
+    + tuple("Rule_%s" % n for n in SECTION_NAMES) + ("Beacon_暗网黑市交易",)
 ## 会被重新生成 / 已经废弃的节点（`DarkBoss` 是旧版直接摆进场景的比纳，
 ## 现在是 `DarkGate` 运行时生成；两个名字都要清掉，生成器才可重入）
 SECTION_SCRAP = ("DarkBoss", "DarkGate", "RamMarket", "ReadyZone")
