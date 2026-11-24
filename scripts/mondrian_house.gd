@@ -423,6 +423,20 @@ func _build_stairs() -> void:
 	# ── ② 碰撞：旋转盒。中心沿法线往下半个厚度 ⇒ 顶面严格落在斜面上。
 	_collide("RampShape", mid - normal * (RAMP_THICKNESS * 0.5),
 		Vector3(STAIR_W, RAMP_THICKNESS, slope_len), tilt)
+	var underfill := CollisionShape3D.new()
+	underfill.name = "StairUnderfillShape"
+	var underfill_shape := ConvexPolygonShape3D.new()
+	var x_west := cx - STAIR_W * 0.5
+	var x_east := cx + STAIR_W * 0.5
+	var z_high := z0 + run
+	underfill_shape.points = PackedVector3Array([
+		Vector3(x_west, 0.0, z0), Vector3(x_east, 0.0, z0),
+		Vector3(x_west, 0.0, z_high), Vector3(x_east, 0.0, z_high),
+		Vector3(x_west, rise, z_high), Vector3(x_east, rise, z_high),
+	])
+	underfill.shape = underfill_shape
+	_body.add_child(underfill)
+	solid_count += 1
 
 	# ── ③ 东侧斜栏板：底面贴斜面，垂直坡面往上 0.95 m
 	# 护栏放在楼梯**外侧**（原来缩进 0.06，1.6 m 宽的楼梯只剩 0.94 m 可走，

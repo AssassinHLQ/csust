@@ -136,6 +136,9 @@ size = Vector3(1.6, 0.25, 3.05)
 [sub_resource type="BoxShape3D" id="BoxShape3D_10vs7"]
 size = Vector3(1.6, 0.24, 8.180489)
 
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_stair_underfill"]
+points = PackedVector3Array(-7.75, 0, -4.3, -6.15, 0, -4.3, -7.75, 0, 2.72, -6.15, 0, 2.72, -7.75, 4.2, 2.72, -6.15, 4.2, 2.72)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_u5c4m"]
 size = Vector3(0.12, 0.95, 8.180489)
 
@@ -663,6 +666,8 @@ shape = SubResource("BoxShape3D_h5idu")
 transform = Transform3D(1, 0, 0, 0, 0.8581394, 0.5134167, 0, -0.5134167, 0.8581394, -6.95, 1.9970232, -0.72839004)
 shape = SubResource("BoxShape3D_10vs7")
 
+[node name="StairUnderfillShape" type="CollisionShape3D" parent="Body" unique_id=2317714502]
+shape = SubResource("ConvexPolygonShape3D_stair_underfill")
 [node name="GuardShape" type="CollisionShape3D" parent="Body" unique_id=87505409]
 transform = Transform3D(1, 0, 0, 0, 0.8581394, 0.5134167, 0, -0.5134167, 0.8581394, -6.09, 2.507616, -1.033873)
 shape = SubResource("BoxShape3D_u5c4m")
