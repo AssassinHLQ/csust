@@ -13,10 +13,8 @@ const SPEED := 5.5
 const MELEE_RANGE := 3.4
 const MELEE_DAMAGE := 6.0
 const MELEE_CD := 2.0
-const LIFE := 20.0
 const STEP_MAX := 2.5
 
-var _life_t := LIFE
 var _melee_cd := 0.8
 var _target: Node3D
 var _ground_y := 0.0
@@ -98,10 +96,6 @@ func _physics_process(delta: float) -> void:
 	# ⚠️ Boss 的骨骼 / 碰撞盒同步
 	super._physics_process(delta)
 	if _dead or _dying:
-		return
-	_life_t -= delta
-	if _life_t <= 0.0:
-		expire()
 		return
 	var p := _find_target()
 	if p == null:
@@ -190,6 +184,7 @@ func expire() -> void:
 		return
 	_dying = true
 	_disable_collisions()
+	health_changed.emit(0.0, max_health)
 	var tw := create_tween()
 	tw.set_parallel(true)
 	if model != null:
@@ -251,5 +246,4 @@ func status() -> Dictionary:
 		"health": health,
 		"strikes": _strikes,
 		"hits": _hits,
-		"life": _life_t,
 	}

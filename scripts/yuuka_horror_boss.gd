@@ -60,6 +60,7 @@ extends Boss
 signal phase_changed(phase: int)
 ## 血量打空、开始"回血 + 无敌"的复活演出
 signal revive_started
+signal summon_spawned(summon: Boss)
 
 const SKIN_SHADER := preload("res://shaders/horror_skin.gdshader")
 const DOMAIN_SHADER := preload("res://shaders/boss_domain.gdshader")
@@ -121,7 +122,7 @@ const METEOR_COUNT := 5
 const METEOR_RADIUS := 4.5
 const METEOR_WARN := 1.3
 const METEOR_FALL := 0.45
-const METEOR_DAMAGE := 28.0
+const METEOR_DAMAGE := 34.0
 const METEOR_KNOCK := 12.0
 
 ## 血刺
@@ -130,7 +131,7 @@ const SPIKE_GAP := 4.5
 const SPIKE_FIRST := 5.0
 const SPIKE_HIT_R := 2.6
 const SPIKE_WARN := 0.9
-const SPIKE_DAMAGE := 24.0
+const SPIKE_DAMAGE := 29.0
 
 ## 近身爆震
 const NOVA_RADIUS := 16.0
@@ -191,6 +192,7 @@ const RAPID_SIZE := 0.42
 ## 召唤：3 只会飞的飞猪优香（用户 2026-11-13「召唤 3 飞猪优香，这次真的是飞的」）
 const PIG_SCRIPT := preload("res://scripts/flying_pig_yuuka.gd")
 const PIG_COUNT := 3
+const SUMMON_REGEN_PER_SECOND := 100.0
 
 ## 分身：10 个假身围住玩家，**只有本体放技能**，分身只会追着普攻
 const CLONE_SCRIPT := preload("res://scripts/horror_clone.gd")
@@ -670,6 +672,9 @@ func _physics_process(delta: float) -> void:
 				_start_phase2()
 		if _revive_t <= 0.0:
 			_end_invuln()
+	if _heal_t <= 0.0 and health < max_health and (_alive_pigs() > 0 or _alive_clones() > 0):
+		health = minf(max_health, health + SUMMON_REGEN_PER_SECOND * delta)
+		health_changed.emit(health, max_health)
 	if not _boss_attack_enabled():
 		return
 	_t_skill -= delta
@@ -1129,6 +1134,8 @@ func _skill_meteor(pc: Vector3) -> void:
 
 
 func _spawn_meteor(at: Vector3) -> void:
+	Vfx.ring(self, at + Vector3.UP * 0.08, Color(1.0, 0.38, 0.12, 0.7),
+		METEOR_RADIUS, METEOR_WARN)
 	var disc := _make_disc(at, METEOR_RADIUS, Color(1.0, 0.14, 0.06, 0.38), 2)
 	_slam_marks.append(disc)
 	var tw := create_tween()
@@ -1184,6 +1191,8 @@ func _spawn_meteor(at: Vector3) -> void:
 	_spawn_rune_burst(at + Vector3.UP * 0.12, Color(1.0, 0.32, 0.06),
 		METEOR_RADIUS, 10)
 	Vfx.burst(self, at + Vector3.UP * 0.8, Color(1.0, 0.42, 0.12), 34, 1.0, 12.0, 0.55, -5.0)
+	Vfx.ring(self, at + Vector3.UP * 0.16, Color(1.0, 0.83, 0.42, 0.9),
+		METEOR_RADIUS * 1.5, 0.55)
 	_hit_area(at, METEOR_RADIUS, _dmg(METEOR_DAMAGE), METEOR_KNOCK, "meteor")
 	Sfx.play("ui_close", -3.0)
 	_flash_mark(disc, 1.35, 0.28)
@@ -1216,6 +1225,8 @@ func _skill_spikes(pc: Vector3) -> void:
 ## 而站在地上的玩家仍然要被地面那一截打到。
 func _spawn_spike(at: Vector3) -> void:
 	var gy := _ground_below(at)
+	_spawn_rune_burst(Vector3(at.x, gy + 0.14, at.z), Color(1.0, 0.16, 0.32),
+		SPIKE_HIT_R, 6)
 	var top := maxf(gy + 9.0, at.y + 4.0)
 	var disc := _make_disc(Vector3(at.x, gy, at.z), SPIKE_HIT_R,
 		Color(1.0, 0.10, 0.12, 0.42), 3)
@@ -1824,19 +1835,23 @@ func _beam_hit(dir: Vector3) -> void:
 # ── 15 召唤（呼号 → 一群幻影）──
 
 func _skill_summon(pc: Vector3) -> void:
+	var generation := _clone_generation
 	_play_once("Normal_Callsign", 0.15)
 	Sfx.play("ui_open", -5.0)
 	await get_tree().create_timer(0.6).timeout
-	if _dead or not is_instance_valid(self):
+	if _dead or generation != _clone_generation:
 		return
 	var n := SUMMON_COUNT + (1 if _phase >= 2 else 0)
+	var player := _find_player()
 	for i in n:
-		if _dead or not is_instance_valid(self):
+		if _dead or generation != _clone_generation:
 			return
 		var ang := TAU * float(i) / float(n)
 		var off := Vector3(cos(ang), 0.0, sin(ang)) * 5.0
 		var tgt := pc + Vector3(cos(ang * 2.0), 0.0, sin(ang * 2.0)) * 3.0
 		_spawn_ghost(global_position + off, tgt, "summon")
+		if is_instance_valid(player) and _alive_clones() < CLONE_COUNT:
+			_spawn_clone(_clone_landing_for(global_position, ang), player)
 		_spawn_rune_burst(global_position + off + Vector3.UP * 0.12,
 			Color(0.80, 0.06, 0.25), 3.0, 6)
 		await get_tree().create_timer(0.1).timeout
@@ -1881,10 +1896,11 @@ func _skill_rapid(pc: Vector3) -> void:
 ## 最多同场 3 只；已经 3 只时这一招只做"呼号"动作，不叠加。
 
 func _skill_pigs() -> void:
+	var generation := _clone_generation
 	_play_once("Normal_Callsign", 0.15)
 	Sfx.play("ui_open", -3.0)
 	await get_tree().create_timer(0.5).timeout
-	if _dead or not is_instance_valid(self):
+	if _dead or generation != _clone_generation:
 		return
 	# 先清掉已经死了的引用
 	var alive: Array[Node3D] = []
@@ -1899,7 +1915,7 @@ func _skill_pigs() -> void:
 	var host := get_parent() if get_parent() != null else get_tree().root
 	var who := _find_player()
 	for i in need:
-		if _dead or not is_instance_valid(self):
+		if _dead or generation != _clone_generation:
 			return
 		var ang := TAU * float(i) / float(maxi(need, 1)) + randf_range(-0.2, 0.2)
 		var at := global_position + Vector3(cos(ang), 0.0, sin(ang)) * 10.0 \
@@ -1912,11 +1928,13 @@ func _skill_pigs() -> void:
 		if pig.has_method("setup"):
 			pig.call("setup", who)
 		_pigs.append(pig)
+		summon_spawned.emit(pig as Boss)
 		_spawn_rune_burst(Vector3(at.x, at.y - height * 0.7 + 0.12, at.z),
 			Color(0.74, 0.22, 1.0), 4.4, 8)
 		Vfx.ring(self, Vector3(at.x, at.y - height * 0.7 + 0.1, at.z),
 			Color(0.85, 0.35, 1.0, 0.9), 8.0, 0.6)
 		Vfx.burst(self, at, Color(0.85, 0.3, 1.0), 30, 1.6, 14.0, 0.5, -2.0)
+		Vfx.ring(self, at, Color(1.0, 0.72, 0.95, 0.85), 4.5, 0.42)
 		Sfx.play("ui_toggle", -8.0)
 		await get_tree().create_timer(0.15).timeout
 	print("[YuukaHorror] 召唤飞猪优香 %d 只（在场 %d）" % [need, _pigs.size()])
@@ -2686,6 +2704,9 @@ func _skill_clones() -> void:
 	if _dead or not is_instance_valid(self) or generation != _clone_generation:
 		return
 	_prune_clones()
+	var need := CLONE_COUNT - _clones.size()
+	if need <= 0:
+		return
 	if _clone_cd > 0.0:
 		print("[YuukaHorror] 分身冷却中（剩 %.1f s），这轮不召唤" % _clone_cd)
 		return
@@ -2693,38 +2714,40 @@ func _skill_clones() -> void:
 	var p := _find_player()
 	if p == null:
 		return
-	var host := get_parent() if get_parent() != null else get_tree().root
 	var center := p.global_position
 	var spawned := 0
 	_spawn_rune_burst(center + Vector3.UP * 0.12, Color(0.84, 0.035, 0.10),
 		CLONE_RING * 1.3, 20)
 	# 一次召唤只闪一次，避免 10 只分身的加色粒子叠成白紫色光墙。
 	Vfx.flash(Color(0.75, 0.04, 0.10), 0.10, 0.16)
-	for i in CLONE_COUNT:
+	for i in need:
 		if _dead or not is_instance_valid(self) or generation != _clone_generation:
 			return
-		var ang := TAU * float(i) / float(CLONE_COUNT)
+		var ang := TAU * float(i) / float(need)
 		var at := _clone_landing_for(center, ang)
-		if is_nan(at.y):
-			continue
-		var clone := CLONE_SCRIPT.new() as Node3D
-		if clone == null:
-			continue
-		host.add_child(clone)
-		clone.global_position = at
-		if clone.has_method("setup"):
-			clone.call("setup", p)
-		_clones.append(clone)
-		spawned += 1
-		_spawn_rune_burst(at + Vector3.UP * 0.12, Color(0.92, 0.035, 0.09), 3.0, 6)
-		Vfx.ring(self, at + Vector3.UP * 0.05, Color(1.0, 0.08, 0.14, 0.62), 5.5, 0.42)
-		Vfx.burst(self, at + Vector3.UP * 1.2, Color(0.92, 0.06, 0.12), 14, 0.72,
-			8.0, 0.35, -1.0)
+		if is_instance_valid(p) and _spawn_clone(at, p):
+			spawned += 1
 		# Spread ten model/skeleton instantiations across rendered frames.
 		# Physics frames can catch up within a single render frame after a stall.
-		if i + 1 < CLONE_COUNT:
+		if i + 1 < need:
 			await get_tree().process_frame
 	print("[YuukaHorror] 分身 ×%d 围住玩家（只有本体放技能）" % spawned)
+
+
+func _spawn_clone(at: Vector3, player: Node3D) -> bool:
+	if is_nan(at.y) or _alive_clones() >= CLONE_COUNT:
+		return false
+	var clone := CLONE_SCRIPT.new() as Boss
+	get_parent().add_child(clone)
+	clone.global_position = at
+	clone.call("setup", player)
+	_clones.append(clone)
+	summon_spawned.emit(clone)
+	_spawn_rune_burst(at + Vector3.UP * 0.12, Color(0.92, 0.035, 0.09), 3.0, 8)
+	Vfx.ring(self, at + Vector3.UP * 0.05, Color(1.0, 0.22, 0.34, 0.72), 5.5, 0.5)
+	Vfx.burst(self, at + Vector3.UP * 1.2, Color(1.0, 0.24, 0.38), 22, 0.85,
+		9.0, 0.45, -1.0)
+	return true
 
 
 func _prune_clones() -> void:

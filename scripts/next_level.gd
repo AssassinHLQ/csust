@@ -622,6 +622,8 @@ func _on_final_boss_spawned(boss: Node3D) -> void:
 	_spawn_party(boss)
 	if _hud != null and _hud.has_method("bind_bosses"):
 		_hud.bind_bosses([b])
+		if boss.has_signal("summon_spawned"):
+			boss.connect("summon_spawned", _hud.add_summon)
 		print("[ConstructivistLevel] Boss 血条 → 优香-恐怖")
 	_show_message("优香-恐怖 登场", 5.0)
 	# 打空第一条血 → 20 s 无敌 + 回血；这段时间枪打不动，必须**当场告诉玩家**，

@@ -7,7 +7,7 @@ extends Boss
 ## 和场景里站桩那只 `pig_boss.gd` 的区别：
 ##   · 那只贴地、只会原地预警圈拍人；这只是**真飞**——悬停、绕圈、俯冲；
 ##   · 自带 3 个技能：俯冲撞击 / 三连飞弹 / 俯冲轰炸；
-##   · 血少（900）、有寿命（45 s），到期自己化掉，不会一直堆在场上。
+##   · 900 HP，持续作战到被击败或战斗清场。
 ##
 ## 三个坑：
 ## ① 它是 `Boss` 的子类，`Boss._ready()` 会 `add_to_group("bosses")` —— 这没问题：
@@ -20,8 +20,7 @@ extends Boss
 const HOVER_RADIUS := 17.0
 const HOVER_ALT := 9.0
 const FLY_SPEED := 10.0
-const LIFE := 45.0
-const ATTACK_INTERVAL := 3.6
+const ATTACK_INTERVAL := 3.0
 const ATTACK_START := 1.6
 const TURN_SPEED := 220.0
 
@@ -43,7 +42,6 @@ const BOMB_DAMAGE := 16.0
 const BOMB_FALL := 0.55
 
 var _target: Node3D
-var _life_t := LIFE
 var _attack_t := ATTACK_START
 var _skill_i := 0
 var _bob_t := 0.0
@@ -120,10 +118,6 @@ func _physics_process(delta: float) -> void:
 	# ⚠️ Boss 的骨骼碰撞盒要靠它同步
 	super._physics_process(delta)
 	if _dead or _dying:
-		return
-	_life_t -= delta
-	if _life_t <= 0.0:
-		expire()
 		return
 	_fly(delta)
 	_tick_orbs(delta)
@@ -389,12 +383,13 @@ func _hit(center: Vector3, radius: float, dmg: float, kind: String) -> void:
 
 # ────────────────────────── 收场 ──────────────────────────
 
-## 寿命到了：淡出并消失（不结算掉落）
+## 战斗清场：淡出并消失（不结算掉落）。
 func expire() -> void:
 	if _dying or _dead:
 		return
 	_dying = true
 	_disable_collisions()
+	health_changed.emit(0.0, max_health)
 	var tw := create_tween()
 	tw.set_parallel(true)
 	if model != null:
@@ -402,7 +397,6 @@ func expire() -> void:
 	tw.tween_property(self, "global_position",
 		global_position + Vector3.UP * 6.0, 0.45)
 	tw.chain().tween_callback(queue_free)
-	print("[飞猪] 到时间退场")
 
 
 func _die(by_damage: float) -> void:
@@ -462,7 +456,6 @@ func status() -> Dictionary:
 		"altitude": global_position.y - _ground_y,
 		"hits": _hits.duplicate(),
 		"casts": _casts.duplicate(),
-		"life": _life_t,
 	}
 
 

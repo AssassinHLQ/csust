@@ -140,6 +140,7 @@ const BOSS_ROW_HEIGHT := 46.0
 ## ⚠️ 必须 ≥ `BOSS_NAME_HEIGHT + BOSS_NAME_GAP`，否则**第一行的名字会被顶出画面**。
 ##    （MC 敢用 y = 12 是因为它的名字只有 9 px 高，本工程的字模更高。）
 const BOSS_TOP := 30.0
+var _summon_bars: GridContainer
 
 # --- 左上角泼溅加载状态行 ---
 ## **一份场地一行**，贴在血量面板下沿（不挡住血量）。
@@ -387,6 +388,10 @@ func _refresh_cost() -> void:
 # --- 顶部：Boss 血条组 --------------------------------------------------------
 
 func bind_bosses(bosses: Array) -> void:
+	if is_instance_valid(_summon_bars):
+		remove_child(_summon_bars)
+		_summon_bars.queue_free()
+		_summon_bars = null
 	_clear_boss_rows()
 	for b in bosses:
 		var boss := b as Boss
@@ -402,6 +407,53 @@ func add_boss(boss: Boss) -> void:
 		return
 	_attach_boss(boss)
 	_after_boss_rows_changed()
+
+
+func add_summon(summon: Boss) -> void:
+	if not is_instance_valid(_summon_bars):
+		_summon_bars = GridContainer.new()
+		_summon_bars.name = "SummonBars"
+		_summon_bars.columns = 3
+		_summon_bars.add_theme_constant_override("h_separation", 8)
+		_place_centered(_summon_bars, Rect2(-273, 48, 546, 0))
+		add_child(_summon_bars)
+	var row := VBoxContainer.new()
+	row.custom_minimum_size.x = 176
+	row.add_theme_constant_override("separation", 1)
+	_summon_bars.add_child(row)
+	var label := Label.new()
+	label.text = summon.display_name
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	row.add_child(label)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.step = 0.0
+	bar.max_value = summon.max_health
+	bar.value = summon.health
+	bar.custom_minimum_size.y = 7
+	var tint := UiSkin.mc_color("pink")
+	var cap := UiSkin.mc_bar_cap_px(176.0)
+	bar.add_theme_stylebox_override("background", UiSkin.mc_bar_style(tint, false, cap))
+	bar.add_theme_stylebox_override("fill", UiSkin.mc_bar_style(tint, true, cap))
+	row.add_child(bar)
+	var row_ref := weakref(row)
+	var bar_ref := weakref(bar)
+	var remove_row := func() -> void:
+		var entry := row_ref.get_ref() as Control
+		if entry != null and not entry.is_queued_for_deletion():
+			entry.hide()
+			entry.queue_free()
+	summon.health_changed.connect(func(current: float, maximum: float) -> void:
+		var health_bar := bar_ref.get_ref() as ProgressBar
+		if health_bar != null:
+			health_bar.max_value = maximum
+			health_bar.value = current
+		if current <= 0.0:
+			remove_row.call())
+	summon.tree_exiting.connect(remove_row, CONNECT_ONE_SHOT)
 
 
 ## 只接一位 Boss 的旧写法（保留，自检里还在用）
