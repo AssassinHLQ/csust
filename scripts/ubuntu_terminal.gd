@@ -54,7 +54,25 @@ const G_BIBLE_NOTE: String = "如果你看到这个文件,说明压缩包已经�
 const RECOVERY_SECONDS: int = 20
 const RECOVERY_BAR_WIDTH: int = 25
 const RECOVERY_BAR_PREFIX: String = "Hashcat ["
-const CODEX_NOTES: String = HOME + "/codex_notes.txt"
+const CODEX_REPLY: String = "Your account has been disabled after an automatic review of your recent activities."
+const CODEX_LOGO: PackedStringArray = [
+	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⡀⡀⡀⡉⡉⡉⡀⡀⡀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⡀⡈⡉⡉⡉⠉⠉⠉⠉⡉⡉⡉⡉⡉⡉⡉⡉⡉⡀⡀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⡀⡉⡉⡉⠉⠀⠀⡀⡀⡉⡉⡉⡉⠉⠉⠉⠉⠉⠉⡉⡉⡁⡀⠀⠀⠀",
+	"⠀⠀⠀⡀⡀⡀⡉⡉⡉⠀⠀⡀⡉⡉⡉⠉⠉⠁⠀⡀⡀⡀⡀⡀⠀⠉⡉⡉⡉⡀⠀⠀",
+	"⠀⠀⡀⡉⡉⡉⡉⡉⡁⠀⠈⡉⡉⠉⠀⡀⡀⡈⡉⡉⡉⡉⡉⡉⡀⡀⡈⡉⡉⡁⠀⠀",
+	"⠀⡈⡉⡉⠉⠉⡉⡉⡁⠀⠈⡉⡉⡀⡉⡉⡉⡉⡉⡁⡀⠈⠉⠉⡉⡉⡉⡉⡉⡉⠀⠀",
+	"⡈⡉⡉⡁⠀⠈⡉⡉⡁⠀⠈⡉⡉⡉⠉⠉⠉⠉⠉⡉⡉⡁⡀⡀⠀⠉⠉⠉⡉⡉⡀⠀",
+	"⠉⡉⡉⡀⠀⠈⡉⡉⡁⡀⠈⡉⡉⠀⠀⠀⠀⠀⠀⠈⡉⡉⡉⡉⡉⡀⡀⠈⠉⡉⡉⡁",
+	"⠈⡉⡉⡁⡀⠈⠉⡉⡉⡉⡉⡉⡉⠀⠀⠀⠀⠀⠀⠈⡉⡉⠈⠉⡉⡉⡁⠀⠀⡉⡉⡉",
+	"⠀⠉⡉⡉⡉⡀⡀⡀⠉⠉⠉⡉⡉⡁⡀⡀⡀⡀⡈⡉⡉⡉⠀⠀⡉⡉⡁⠀⠀⡉⡉⡉",
+	"⠀⠀⠈⡉⡉⡉⡉⡉⡀⡀⡀⠈⠉⡉⡉⡉⡉⡉⡉⠉⡉⡉⠀⠀⡉⡉⡁⠀⡈⡉⡉⡉",
+	"⠀⠀⠈⡉⡉⡉⠉⠉⡉⡉⡉⡈⡉⡉⡉⠉⠉⠁⠀⡈⡉⡉⠀⠀⡉⡉⡉⡉⡉⡉⠉⠀",
+	"⠀⠀⠀⡉⡉⡉⡀⠀⠀⠉⠉⠉⠉⠉⠀⡀⡀⡈⡉⡉⡉⠉⠀⠀⡉⡉⡉⡉⠉⠁⠀⠀",
+	"⠀⠀⠀⠈⠉⡉⡉⡉⡀⡀⡀⡀⡀⡀⡉⡉⡉⡉⠉⠉⠁⠀⠀⡈⡉⡉⠁⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠉⠉⠉⡉⡉⡉⡉⡉⡉⡉⡉⡁⡀⡀⡀⡀⡈⡉⡉⡉⠁⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠉⠉⠉⡉⡉⡉⡉⡉⡉⠉⠉⠁⠀⠀⠀⠀⠀⠀⠀",
+]
 const FILES: Dictionary = {
 	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
 	HOME + "/Documents/build.txt": "Workstation assembly complete.",
@@ -78,7 +96,7 @@ const HELP: Dictionary = {
 	"clear": "Clear the terminal",
 	"7z --help": "Use 7-Zip with the virtual files",
 	"hashcat --help": "Show the story archive recovery commands",
-	"codex": "Open Codex IDE",
+	"codex": "Open Codex",
 	"exit": "Close the terminal",
 }
 
@@ -92,8 +110,9 @@ var _recovery_elapsed: float = -1.0
 var _recovery_percent: int = 0
 var _g_bible_recovered: bool = false
 var _codex_panel: ColorRect
-var _codex_editor: CodeEdit
-var _codex_status: Label
+var _codex_input: LineEdit
+var _codex_log: RichTextLabel
+var _codex_logo: Label
 var _codex_previous_gui_disabled: bool = false
 
 
@@ -351,12 +370,12 @@ func _add_to_archive(archive: String, paths: PackedStringArray) -> void:
 func _hashcat(arg: String) -> void:
 	match arg:
 		"", "-h", "--help":
-			_push_line([["Hashcat", ORANGE], ["  |  Virtual workstation", FG]])
-			_say("hashcat -I             Show the virtual GPU devices")
+			_push_line([["Hashcat", ORANGE], ["  |  Esports workstation", FG]])
+			_say("hashcat -I             Show GPU devices")
 			_say("hashcat --version      Show the demo build")
 			_say("hashcat solve G-Bible.7z    Recover the story archive password")
 		"-I", "--backend-info":
-			_say("Virtual backend: NVIDIA CUDA")
+			_say("Backend: NVIDIA CUDA")
 			for device: int in 8:
 				_say("Device #%d: NVIDIA GeForce RTX 5090" % (device + 1))
 		"-V", "--version":
@@ -377,7 +396,7 @@ func _start_story_recovery() -> void:
 	_recovery_elapsed = 0.0
 	_recovery_percent = 1
 	_say("Target: " + G_BIBLE_ARCHIVE.get_file())
-	_say("8 x virtual RTX 5090  |  Estimated time: %d seconds" % RECOVERY_SECONDS)
+	_say("8 x RTX 5090  |  Estimated time: %d seconds" % RECOVERY_SECONDS)
 	_push_line([[_recovery_bar_text(), GREEN]])
 
 
@@ -414,9 +433,8 @@ func feed(event: InputEvent) -> bool:
 		if key.keycode == KEY_ESCAPE:
 			_close_codex()
 			return true
-		if key.ctrl_pressed and key.keycode == KEY_S:
-			_files[CODEX_NOTES] = _codex_editor.text
-			_codex_status.text = "Saved"
+		if key.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			_submit_codex(_codex_input.text)
 			return true
 	get_viewport().push_input(key, true)
 	return true
@@ -428,21 +446,25 @@ func _open_codex() -> void:
 	_codex_panel.show()
 	_codex_previous_gui_disabled = get_viewport().gui_disable_input
 	get_viewport().gui_disable_input = false
-	_codex_editor.grab_focus()
+	_codex_input.grab_focus()
 
 
 func _close_codex() -> void:
 	if _codex_panel == null or not _codex_panel.visible:
 		return
-	_codex_editor.release_focus()
+	_codex_input.release_focus()
+	_codex_input.clear()
+	_codex_log.clear()
+	_codex_log.hide()
+	_codex_logo.show()
 	_codex_panel.hide()
 	get_viewport().gui_disable_input = _codex_previous_gui_disabled
 
 
 func _build_codex() -> void:
 	_codex_panel = ColorRect.new()
-	_codex_panel.name = "CodexIDE"
-	_codex_panel.color = Color("#171b22")
+	_codex_panel.name = "Codex"
+	_codex_panel.color = Color("#0e0e0e")
 	add_child(_codex_panel)
 	_codex_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -453,22 +475,60 @@ func _build_codex() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var layout: VBoxContainer = VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 12)
+	layout.add_theme_constant_override("separation", 6)
 	margin.add_child(layout)
-	var title: Label = Label.new()
-	title.text = "Codex IDE  /  " + CODEX_NOTES.get_file()
-	title.add_theme_font_size_override("font_size", 22)
+	var theme: Theme = Theme.new()
+	theme.default_font = terminal_font()
+	theme.default_font_size = 19
+	layout.theme = theme
+
+	var title: RichTextLabel = RichTextLabel.new()
+	title.fit_content = true
+	title.push_color(Color("#62afff"))
+	title.add_text(">_ ")
+	title.pop()
+	title.add_text("OpenAI Codex ")
+	title.push_color(Color("#767676"))
+	title.add_text("(v0.169.1)\n   " + _cwd)
+	title.pop()
 	layout.add_child(title)
 
-	_codex_editor = CodeEdit.new()
-	_codex_editor.gutters_draw_line_numbers = true
-	_codex_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_codex_editor.add_theme_font_override("font", terminal_font())
-	_codex_editor.add_theme_font_size_override("font_size", 20)
-	_codex_editor.text = _files.get(CODEX_NOTES, "# Esports workstation\n\n")
-	layout.add_child(_codex_editor)
+	_codex_logo = Label.new()
+	_codex_logo.text = "\n".join(CODEX_LOGO)
+	_codex_logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_codex_logo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_codex_logo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_codex_logo.add_theme_color_override("font_color", Color("#696969"))
+	_codex_logo.add_theme_font_size_override("font_size", 13)
+	_codex_logo.add_theme_constant_override("line_spacing", 0)
+	layout.add_child(_codex_logo)
 
-	_codex_status = Label.new()
-	_codex_status.text = "Local workspace"
-	layout.add_child(_codex_status)
-	_codex_editor.text_changed.connect(func() -> void: _codex_status.text = "Unsaved")
+	_codex_log = RichTextLabel.new()
+	_codex_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_codex_log.scroll_following = true
+	layout.add_child(_codex_log)
+	_codex_log.hide()
+
+	var prompt: HBoxContainer = HBoxContainer.new()
+	layout.add_child(prompt)
+	var chevron: Label = Label.new()
+	chevron.text = "›"
+	prompt.add_child(chevron)
+	_codex_input = LineEdit.new()
+	_codex_input.flat = true
+	_codex_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_codex_input.placeholder_text = "Ask Codex to do anything"
+	_codex_input.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	prompt.add_child(_codex_input)
+
+
+func _submit_codex(question: String) -> void:
+	if question.strip_edges().is_empty():
+		return
+	_codex_logo.hide()
+	_codex_log.show()
+	_codex_log.add_text("\n› " + question + "\n\n")
+	_codex_log.push_color(RED)
+	_codex_log.add_text(CODEX_REPLY + "\n")
+	_codex_log.pop()
+	_codex_input.clear()
