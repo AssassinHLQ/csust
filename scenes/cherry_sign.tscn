@@ -3,6 +3,7 @@
 [ext_resource type="Texture2D" path="res://assets/props/cherry_sign_texture.png" id="1_wood"]
 
 [sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(1, 0.78, 0.84, 1)
 albedo_texture = ExtResource("1_wood")
 roughness = 0.9
 texture_filter = 0
