@@ -20,6 +20,10 @@ signal reload_started()
 signal reload_finished()
 signal hit_confirmed(collider: Object, position: Vector3)
 
+const UPWARD_BOSS_SHOT_MIN_Y := 0.1
+const PLATFORM_UNDERSIDE_NORMAL_Y := -0.8
+const MAX_UPWARD_PLATFORM_SKIPS := 8
+
 # --- 数值 ---
 @export var damage := 9.0
 ## 连发间隔（秒）。**2026-11-11 用户：「加快攻速，至少要两倍，但是削弱伤害」**：
@@ -424,7 +428,7 @@ func _fire_raycast() -> void:
 	#    玩家会一直打在自己人背上（这一段是加同伴时补的）。
 	q.collision_mask = 0xFFFFFFFF & ~Companion.LAYER
 	q.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit := _raycast_upward_through_platforms_to_boss(space, q, dir)
 
 	var impact := end
 	var normal := -dir
@@ -486,6 +490,49 @@ func _fire_raycast() -> void:
 	_spawn_tracer(fx_from, impact)
 	_muzzle_flash(fx_from)
 	_schedule_impact(impact, normal, fx_from.distance_to(impact) / maxf(tracer_speed, 1.0))
+
+
+func _raycast_upward_through_platforms_to_boss(
+		space: PhysicsDirectSpaceState3D,
+		query: PhysicsRayQueryParameters3D,
+		direction: Vector3) -> Dictionary:
+	var first_hit := space.intersect_ray(query)
+	if first_hit.is_empty() or direction.y <= UPWARD_BOSS_SHOT_MIN_Y or _is_boss_hit(first_hit):
+		return first_hit
+
+	# 只略过朝下的水平底面；后续射线必须实际碰到 Boss 才改变命中结果。
+	var excluded_rids: Array[RID] = []
+	excluded_rids.assign(query.exclude)
+	var current_hit := first_hit
+	for _i in range(MAX_UPWARD_PLATFORM_SKIPS):
+		var normal: Vector3 = current_hit["normal"]
+		if normal.y > PLATFORM_UNDERSIDE_NORMAL_Y:
+			break
+
+		var blocker := current_hit.get("collider") as CollisionObject3D
+		if blocker == null:
+			break
+		excluded_rids.append(blocker.get_rid())
+		query.exclude = excluded_rids
+
+		var next_hit := space.intersect_ray(query)
+		if next_hit.is_empty():
+			break
+		if _is_boss_hit(next_hit):
+			return next_hit
+		current_hit = next_hit
+
+	return first_hit
+
+
+func _is_boss_hit(hit: Dictionary) -> bool:
+	var collider := hit.get("collider") as Node
+	if collider == null:
+		return false
+	if collider.is_in_group("bosses"):
+		return true
+	var parent := collider.get_parent()
+	return parent != null and parent.is_in_group("bosses")
 
 
 ## 结算命中（单枪口 / 双炮共用）。抽出来是为了别让两种路径各写一遍伤害逻辑
