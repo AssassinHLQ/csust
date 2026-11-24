@@ -1,0 +1,199 @@
+extends "res://scripts/arch_terminal.gd"
+## Ubuntu-themed command interpreter for the in-game workstation.
+
+const HOME: String = "/home/alice"
+const DISTRO: String = "Ubuntu 24.04 LTS"
+const ORANGE: Color = Color("#ff8b5c")
+const FILES: Dictionary = {
+	HOME + "/readme.txt": "Esports workstation\nAMD Threadripper Pro 9995WX | 8 x RTX 5090",
+	HOME + "/Documents/build.txt": "Workstation assembly complete.",
+}
+const DIRECTORIES: Array[String] = ["/", "/home", HOME, HOME + "/Documents", HOME + "/Downloads"]
+const HELP: Dictionary = {
+	"help": "Show available commands",
+	"pwd": "Print the working directory",
+	"ls": "List files and directories",
+	"cd [dir]": "Change directory",
+	"cat <file>": "Read a file",
+	"echo <text>": "Print text",
+	"whoami": "Print the current user",
+	"uname [-a]": "Show kernel information",
+	"lsb_release -a": "Show the Ubuntu release",
+	"fastfetch": "Show the workstation specs",
+	"df -h": "Show disk usage",
+	"free -h": "Show memory usage",
+	"date": "Print the date and time",
+	"history": "Show command history",
+	"clear": "Clear the terminal",
+	"7z --help": "Use 7-Zip with the virtual files",
+	"hashcat --help": "Inspect the Hashcat demo",
+	"exit": "Close the terminal",
+}
+
+var _cwd: String = HOME
+var _files: Dictionary = FILES.duplicate()
+var _archives: Dictionary = {HOME + "/sample.7z": {"readme.txt": FILES[HOME + "/readme.txt"]}}
+
+
+func _init() -> void:
+	background_color = Color("#251023")
+
+
+func _banner() -> void:
+	_push_line([["Ubuntu", ORANGE], ["  |  Esports Workstation", FG]])
+	_say(DISTRO + " (in-game shell)")
+	_push_line([])
+
+
+func _prompt_line() -> void:
+	_typing = ""
+	var path: String = "~" + _cwd.trim_prefix(HOME) if _cwd.begins_with(HOME) else _cwd
+	_push_line([["alice@esports", GREEN], [":", FG], [path, ORANGE], ["$ ", FG]])
+	_cursor_col += 1
+	queue_redraw()
+
+
+func _run(cmd: String) -> void:
+	var parts: PackedStringArray = cmd.split(" ", false)
+	var name: String = parts[0]
+	var arg: String = cmd.substr(name.length()).strip_edges()
+	match name:
+		"help":
+			for usage: String in HELP:
+				_push_line([[usage.rpad(22), ORANGE], [HELP[usage], FG]])
+		"pwd":
+			_say(_cwd)
+		"ls":
+			_list_files()
+		"cd":
+			var destination: String = _resolve(arg) if not arg.is_empty() else HOME
+			if destination in DIRECTORIES:
+				_cwd = destination
+			else:
+				_say("bash: cd: %s: No such directory" % arg)
+		"cat":
+			var path: String = _resolve(arg)
+			if not _files.has(path):
+				_say("cat: %s: No such file" % arg)
+				return
+			for line: String in String(_files[path]).split("\n"):
+				_say(line)
+		"echo":
+			_say(arg)
+		"whoami":
+			_say("alice")
+		"uname":
+			_say("Linux" if arg.is_empty() else "Linux esports 6.8.0-generic x86_64 GNU/Linux")
+		"lsb_release":
+			_say("Description:  " + DISTRO)
+			_say("Codename:     noble")
+		"fastfetch", "neofetch":
+			_say("OS:  " + DISTRO)
+			_say("CPU: AMD Ryzen Threadripper Pro 9995WX")
+			_say("GPU: 8 x NVIDIA GeForce RTX 5090")
+		"df":
+			_say("Filesystem      Size  Used Avail Use% Mounted on")
+			_say("/dev/nvme0n1p2  1.8T  240G  1.6T  14% /")
+		"free":
+			_say("               total       used       free")
+			_say("Mem:           256Gi      8.0Gi      248Gi")
+		"date", "history", "exit", "logout":
+			super._run(cmd)
+		"clear":
+			_text.clear()
+			_cols.clear()
+			_view_top = 0
+		"7z", "7zz", "7zip":
+			_seven_zip(parts.slice(1))
+		"hashcat":
+			_hashcat(arg)
+		_:
+			_push_line([["bash: %s: command not found" % name, RED]])
+
+
+func _resolve(path: String) -> String:
+	if path == "~" or path.begins_with("~/"):
+		return (HOME + path.substr(1)).simplify_path()
+	if path.begins_with("/"):
+		return path.simplify_path()
+	return _cwd.path_join(path).simplify_path()
+
+
+func _list_files() -> void:
+	var names: PackedStringArray = []
+	for path: String in DIRECTORIES + _files.keys() + _archives.keys():
+		if path != _cwd and path.get_base_dir() == _cwd:
+			names.append(path.get_file())
+	names.sort()
+	for name: String in names:
+		_say(name)
+
+
+func _seven_zip(args: PackedStringArray) -> void:
+	if args.is_empty() or args[0] in ["-h", "--help"]:
+		_push_line([["7-Zip", ORANGE], ["  |  Virtual filesystem", FG]])
+		_say("7z a <archive.7z> <file>...  Add virtual files")
+		_say("7z l <archive.7z>            List archive contents")
+		_say("7z t <archive.7z>            Test the archive")
+		_say("7z x <archive.7z>            Extract to this directory")
+		_say("Try: 7z l sample.7z")
+		return
+	if args.size() < 2 or not args[1].ends_with(".7z"):
+		_say("7z: specify an archive ending in .7z")
+		return
+	var archive: String = _resolve(args[1])
+	if args[0] == "a":
+		_add_to_archive(archive, args.slice(2))
+		return
+	if not _archives.has(archive):
+		_say("7z: %s: No such archive" % args[1])
+		return
+	var entries: Dictionary = _archives[archive]
+	match args[0]:
+		"l":
+			_say("Archive: " + args[1])
+			for name: String in entries:
+				_say("%7d  %s" % [String(entries[name]).length(), name])
+		"t":
+			_say("Everything is Ok  |  %d file(s)" % entries.size())
+		"x", "e":
+			for name: String in entries:
+				var destination: String = _cwd.path_join(name)
+				if _files.has(destination):
+					_say("Skipping existing file: " + name)
+					continue
+				_files[destination] = entries[name]
+				_say("Extracted: " + name)
+		_:
+			_say("7z: unknown operation. Use 7z --help.")
+
+
+func _add_to_archive(archive: String, paths: PackedStringArray) -> void:
+	if paths.is_empty() or archive.get_base_dir() not in DIRECTORIES or _files.has(archive):
+		_say("7z: specify an archive path and at least one virtual file")
+		return
+	var entries: Dictionary = _archives.get(archive, {}).duplicate()
+	for input: String in paths:
+		var path: String = _resolve(input)
+		if not _files.has(path):
+			_say("7z: %s: No such file" % input)
+			return
+		entries[path.get_file()] = _files[path]
+	_archives[archive] = entries
+	_say("Everything is Ok  |  %d file(s)" % entries.size())
+
+
+func _hashcat(arg: String) -> void:
+	match arg:
+		"", "-h", "--help":
+			_push_line([["Hashcat", ORANGE], ["  |  Device demo", FG]])
+			_say("hashcat -I             Show the virtual GPU devices")
+			_say("hashcat --version      Show the demo build")
+		"-I", "--backend-info":
+			_say("Virtual backend: NVIDIA CUDA")
+			for device: int in 8:
+				_say("Device #%d: NVIDIA GeForce RTX 5090" % (device + 1))
+		"-V", "--version":
+			_say("hashcat (in-game demo)")
+		_:
+			_say("hashcat: device demo. Use hashcat --help.")

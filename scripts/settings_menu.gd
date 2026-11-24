@@ -106,6 +106,8 @@ func _input(event: InputEvent) -> void:
 	var pc := get_tree().get_first_node_in_group("hut_computer") as HutComputer
 	if pc != null and pc.is_using():
 		return
+	if get_tree().has_group(&"computer_terminal_active"):
+		return
 	# 致谢面板开着时，Esc 先关它（不然一按就直接退出整个设置界面）
 	if _credits_root != null and _credits_root.visible:
 		close_credits()

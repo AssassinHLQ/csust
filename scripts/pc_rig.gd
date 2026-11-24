@@ -15,6 +15,8 @@ const POWER_OFF_HINT: String = "按F关机"
 
 signal power_changed(powered_on: bool)
 
+@export_range(0.2, 3.0, 0.05) var power_button_radius: float = POWER_BUTTON_RADIUS
+
 @onready var body: StaticBody3D = $Body
 @onready var shape: CollisionShape3D = $Body/Collision
 @onready var power_button: Node3D = get_node_or_null("PowerButton") as Node3D
@@ -88,7 +90,7 @@ func _can_reach_power_button(player_position: Vector3) -> bool:
 		return global_position.distance_to(player_position) < 2.6
 	var offset: Vector3 = player_position - power_button.global_position
 	var horizontal: Vector2 = Vector2(offset.x, offset.z)
-	if absf(offset.y) > POWER_BUTTON_HEIGHT or horizontal.length_squared() > POWER_BUTTON_RADIUS * POWER_BUTTON_RADIUS:
+	if absf(offset.y) > POWER_BUTTON_HEIGHT or horizontal.length_squared() > power_button_radius * power_button_radius:
 		return false
 	# The button cylinder's local +Y axis faces out of the case.
 	var normal: Vector3 = power_button.global_basis.y

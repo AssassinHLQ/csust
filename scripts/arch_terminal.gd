@@ -151,6 +151,7 @@ var _blink_t := 0.0
 var _font: Font
 ## 汉字用的字体（等宽字体里**没有汉字字形**，必须按字换字体，见 `_draw()`）
 var _cjk_font: Font
+var background_color: Color = BG
 
 
 ## 等宽字体候选。**真正等宽的排第一**（用户 2026-11-12：
@@ -1326,7 +1327,7 @@ func _cells(s: String) -> int:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	draw_rect(Rect2(Vector2.ZERO, size), background_color)
 	var f := _font
 	var fs := FONT_SIZE
 	# 只画**视口里那一段**（`_view_top` 起 ROWS 行）。历史可以比一屏长得多
