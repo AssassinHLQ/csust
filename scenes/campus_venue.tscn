@@ -8,6 +8,7 @@
 ; 以下 SOG 摆放参数供 --campus-renderer=gdgs 回退时使用。
 [node name="CampusVenue" type="Node3D"]
 script = ExtResource("1_splat")
+stream_budget_nodes = 96
 sog_path = "res://splatdata/school_playable.sogdata"
 display_name = "校园"
 venue = "campus"
