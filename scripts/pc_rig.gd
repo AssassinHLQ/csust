@@ -7,8 +7,9 @@ extends Node3D
 
 @onready var body: StaticBody3D = $Body
 @onready var shape: CollisionShape3D = $Body/Collision
-@onready var hint: Label3D = $Hint
-@onready var status: Label3D = $Status
+@onready var power_button: Node3D = get_node_or_null("PowerButton") as Node3D
+@onready var hint: Label3D = $Hint if power_button == null else power_button.get_node("Hint") as Label3D
+@onready var status: Label3D = $Status if power_button == null else power_button.get_node("Status") as Label3D
 @onready var fans: Node3D = $Fans
 @onready var light: OmniLight3D = $Light
 
@@ -24,7 +25,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible and ShopClerk.is_bought():
 		_set_active(true)
-	if _booted:
+	if _booted and fans.visible:
 		for f in fans.get_children():
 			f.rotate_y(delta * 22.0)
 	_update_near()
@@ -45,8 +46,9 @@ func _set_active(on: bool) -> void:
 func _update_near() -> void:
 	if not visible:
 		return
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	_near = p != null and global_position.distance_to(p.global_position) < 2.6
+	var p: Node3D = get_tree().get_first_node_in_group("player") as Node3D
+	var interaction_position: Vector3 = global_position if power_button == null else power_button.global_position
+	_near = p != null and interaction_position.distance_to(p.global_position) < 2.6
 	hint.visible = _near and not _booted
 
 
