@@ -8,6 +8,7 @@
 [node name="TownModel" parent="." instance=ExtResource("1_town")]
 
 [node name="TownCollision" type="StaticBody3D" parent="."]
+collision_layer = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TownCollision"]
 shape = ExtResource("2_collision")

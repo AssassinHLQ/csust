@@ -106,6 +106,13 @@ size = Vector3(575.6, 80, 0.6)
 [sub_resource type="BoxShape3D" id="Shape_campus_floor"]
 size = Vector3(575.6, 80, 483.4)
 
+[sub_resource type="BoxMesh" id="Mesh_campus_ground"]
+size = Vector3(575.6, 0.08, 483.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_campus_ground"]
+albedo_color = Color(0.42, 0.4, 0.38, 1)
+roughness = 0.98
+
 [sub_resource type="BoxShape3D" id="Shape_fall"]
 size = Vector3(1400, 4, 1400)
 
@@ -253,6 +260,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -316.7)
 shape = SubResource("Shape_campus_floor")
 disabled = true
 
+[node name="CampusGround" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, -316.7)
+cast_shadow = 0
+mesh = SubResource("Mesh_campus_ground")
+surface_material_override/0 = SubResource("Mat_campus_ground")
+
 [node name="CampusPlinth2" type="MeshInstance3D" parent="." unique_id=949021841]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -560.15265)
 cast_shadow = 0
@@ -316,6 +329,7 @@ respawn_on_death = false
 
 [node name="Scoreboard" type="Label3D" parent="." unique_id=482871532]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 4.1, 7.6)
+visible = false
 pixel_size = 0.008
 modulate = Color(0.08, 0.07, 0.06, 1)
 outline_modulate = Color(0.72, 0.12, 0.1, 1)

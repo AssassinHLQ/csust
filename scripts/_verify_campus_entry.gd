@@ -40,6 +40,15 @@ func _run() -> void:
 	root.add_child(world)
 	_player = world.get_node("Player") as CharacterBody3D
 	await _tick(8)
+	var scoreboard := world.get_node_or_null("Scoreboard") as Label3D
+	_check(scoreboard != null and not scoreboard.visible, "target count label hidden")
+	var ground := world.get_node_or_null("CampusGround") as MeshInstance3D
+	var ground_mesh := ground.mesh as BoxMesh if ground != null else null
+	_check(ground_mesh != null and ground_mesh.size.is_equal_approx(Vector3(575.6, 0.08, 483.4)),
+		"continuous campus ground covers the arena footprint")
+	var town_collision := world.get_node_or_null("RenaissanceTown/TownCollision") as StaticBody3D
+	_check(town_collision != null and town_collision.collision_layer == 0,
+		"imported town collision cannot block the bridge")
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
 	var points: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
 	for p in meta["access"]["bridge_points"]:
