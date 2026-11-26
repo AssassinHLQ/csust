@@ -47,8 +47,23 @@ func _run() -> void:
 	_check(ground_mesh != null and ground_mesh.size.is_equal_approx(Vector3(575.6, 0.08, 483.4)),
 		"continuous campus ground covers the arena footprint")
 	var town_collision := world.get_node_or_null("RenaissanceTown/TownCollision") as StaticBody3D
-	_check(town_collision != null and town_collision.collision_layer == 0,
-		"imported town collision cannot block the bridge")
+	_check(town_collision != null and town_collision.collision_layer == 1,
+		"town collision is enabled")
+	var town_hit := false
+	var town_hit_point := Vector3.ZERO
+	if town_collision != null:
+		for x in range(-80, 81, 8):
+			for z in range(-110, 71, 8):
+				var query := PhysicsRayQueryParameters3D.create(
+					Vector3(x, 60.0, z), Vector3(x, -5.0, z), 1)
+				var hit := world.get_world_3d().direct_space_state.intersect_ray(query)
+				if hit.get("collider") == town_collision:
+					town_hit = true
+					town_hit_point = hit["position"]
+					break
+			if town_hit:
+				break
+	_check(town_hit, "city building blocks a ray outside the bridge", town_hit_point)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
 	var points: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
 	for p in meta["access"]["bridge_points"]:
