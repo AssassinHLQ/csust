@@ -228,6 +228,8 @@ static func _fallback_tint(path: String) -> Color:
 static func _has_real_pixels(img: Image) -> bool:
 	if img == null:
 		return false
+	if img.is_compressed():
+		return false
 	var w := img.get_width()
 	var h := img.get_height()
 	if w <= 0 or h <= 0:

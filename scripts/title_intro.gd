@@ -26,7 +26,7 @@ extends Node
 ## `ready` 为真的那一刻，进度条强制满格并弹出「开始游戏」。
 ##
 ## ── 正片优先级（先有谁用谁）──
-##   ① `res://_arisu_captures/_shots/*.png` ← 本地截图（按文件名排序循环）
+##   ① `res://assets/cg/pv/*`              ← 本地 PV 图片（按文件名排序循环）
 ##   ② `res://assets/cg/opening.ogv`    ← 整段 CG（没有 PV 图时用）
 ##   ③ `res://assets/cg/opening/*.png`  ← 帧序列（当 PV 图一样逐张平移）
 ##   ④ 都没有                            ← 渐变深蓝底 + 标题（缺素材也不耽误启动）
@@ -41,7 +41,7 @@ extends Node
 
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
-const PV_DIR := "res://_arisu_captures/_shots"
+const PV_DIR := "res://assets/cg/pv"
 const CG_VIDEO := "res://assets/cg/opening.ogv"
 const CG_FRAMES_DIR := "res://assets/cg/opening"
 const PV_MUSIC := "res://assets/music/pv_theme.mp3"
@@ -282,13 +282,9 @@ func _pick_kind() -> String:
 	return "fallback"
 
 
-## 直接播放截图目录中的 PNG；元数据、其他格式和旧 PV/HD 图片不参与。
+## 直接播放 PV 目录中的图片；HD 备份目录和非图片文件不参与。
 func _pv_slides() -> Array[String]:
-	var out: Array[String] = []
-	for p in _list_images(PV_DIR):
-		if p.get_extension().to_lower() == "png":
-			out.append(p)
-	return out
+	return _list_images(PV_DIR)
 
 
 ## 目录里的图片，按文件名排序、去重。`xxx.png` 与 `xxx.png.import` 两种列法都认 ——
