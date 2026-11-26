@@ -394,12 +394,13 @@ python tools/run_godot_private_desktop.py --godot $gd --project . --script res:/
 python tools/run_godot_private_desktop.py --godot $gd --project . --script res://scripts/_profile_campus_full.gd --out _tools/_tmp/gsplat_stream/profile --timeout 240 -- --profile-out=res://_tools/_tmp/gsplat_stream/profile --profile-compare --profile-seconds=3
 ```
 
-离线重建已完整跑通，并复现上面的二进制 SHA256。
-资源位于 `splatdata/campus_stream/`，manifest 使用同目录相对路径。
-`export_presets.cfg` 显式包含整个目录；Git 忽略派生二进制与导出无关，数据仍随打包携带。
-`_verify_campus_stream_pack.gd` 的 14 项检查证明过滤规则允许两份文件，并实际建立、
-挂载包含完整二进制的 PCK，以 115 个分散节点的随机读取验证字节一致。
-这不等于已导出并实测完整发行 exe。
+离线重建已完整跑通，并复现上面的二进制 SHA256。资源位于
+`splatdata/campus_stream/`，manifest 使用同目录相对路径。
+
+发行版校园场景改为从 `school_playable.sogdata` 运行时解码，解码缓存写入 EXE
+同级 `_cache/splat/`。`campus_stream` 的 nodes.bin 仅保留在工作区用于离线开发和验证，
+`export_presets.cfg` 不再强制把它们打进发行包。`_verify_campus_stream_pack.gd` 检查
+发行预设包含 SOG 源文件、场景使用 SOG 解码器且不强制包含两份 nodes.bin。
 
 `tools/gsplat_stream_tests/` 中的 LOD、运行时、排序预算、可见预算四组测试通过；
 主场景 `_smoke_build.gd` 为 12 通过 / 0 失败。

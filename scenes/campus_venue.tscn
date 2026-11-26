@@ -1,14 +1,11 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/campus_stream.gd" id="1_splat"]
+[ext_resource type="Script" path="res://scripts/splat_scene.gd" id="1_splat"]
 
-; 校园默认使用本项目修改版 godot-gsplat-stream。
-; 流式包已经转换为校园碰撞使用的世界坐标，子节点保持单位变换。
-; 默认保留全量源点，避免校园远景 LOD 代表点造成模糊；上传仍按帧预算分批进行。
-; 以下 SOG 摆放参数供 --campus-renderer=gdgs 回退时使用。
+; 校园从 SOG 数据在运行时解码，解码缓存写到 EXE 同级 _cache/splat/。
+; scenes/campus_stream.gd 使用的离线 nodes.bin 不参与默认发行包。
 [node name="CampusVenue" type="Node3D"]
 script = ExtResource("1_splat")
-stream_budget_nodes = 96
 sog_path = "res://splatdata/school_playable.sogdata"
 display_name = "校园"
 venue = "campus"
