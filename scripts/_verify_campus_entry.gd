@@ -97,6 +97,8 @@ func _run() -> void:
 		"mech can steer sideways off the facade seam", _player.global_position)
 	_player.call("set_flight_lock", false)
 	_player.velocity = Vector3.ZERO
+	var town := world.get_node("RenaissanceTown") as Node3D
+	await _verify_town_obstacles(town)
 	var campus := world.get_node("CampusCollision")
 	_check(campus.get_node_or_null("CampusBridgeExtension") == null, "blue and yellow bridge is gone")
 	var carrier := _player.get_node("Arisu/CarrierForm")
@@ -157,3 +159,50 @@ func _fly_to(carrier: Node, destination: Vector3) -> bool:
 	Input.action_release("crouch")
 	var difference := _player.global_position - destination
 	return _player.is_on_floor() and absf(difference.y) < .6 and Vector2(difference.x, difference.z).length() < 2.0
+
+
+func _verify_town_obstacles(town: Node3D) -> void:
+	for x in [0.0, 1.4, 2.1]:
+		_place_at_town(town, Vector3(x, .12, 8.6))
+		_face_town(town, Vector3.FORWARD)
+		await _tick(20)
+		Input.action_press("move_forward")
+		await _tick(100)
+		Input.action_release("move_forward")
+		var top := town.to_local(_player.global_position)
+		_check(top.y > .90 and top.z < 5.65, "clock tower steps support walking", top)
+		Input.action_press("move_back")
+		await _tick(50)
+		Input.action_release("move_back")
+		_check(town.to_local(_player.global_position).z - top.z > 1.0, "player can back away down the steps", top)
+	for height in [2.4, 7.8, 14.2]:
+		_place_at_town(town, Vector3(-15.0, height, 21.2))
+		_face_town(town, Vector3.BACK)
+		_player.call("set_flight_lock", true)
+		Input.action_press("move_forward")
+		for frame in 85:
+			_player.velocity.y = .7
+			await _tick(1)
+		Input.action_release("move_forward")
+		var end := town.to_local(_player.global_position)
+		_check(end.z > 24.0 and end.z < 25.0, "mech stops outside the house while rising", end)
+		Input.action_press("move_back")
+		for frame in 55:
+			_player.velocity.y = 0.0
+			await _tick(1)
+		Input.action_release("move_back")
+		_check(end.z - town.to_local(_player.global_position).z > 1.0, "mech can retreat from the facade", end)
+	_player.call("set_flight_lock", false)
+
+
+func _place_at_town(town: Node3D, at: Vector3) -> void:
+	_player.call("set_flight_lock", false)
+	_player.global_position = town.to_global(at)
+	_player.velocity = Vector3.ZERO
+
+
+func _face_town(town: Node3D, direction: Vector3) -> void:
+	var motion := town.global_basis * direction
+	var yaw := atan2(-motion.x, -motion.z)
+	_player.set("_yaw", yaw)
+	(_player.get("rig") as Node3D).rotation.y = yaw

@@ -43,6 +43,7 @@ func _run() -> void:
 		var hit := space.intersect_ray(query)
 		_check(not hit.is_empty() and absf(at.y - float(hit["position"].y) - .10) < .02, name + " warning disk follows terrain", at)
 	var query := PhysicsRayQueryParameters3D.create(Vector3(10, .8, -73.8), Vector3(10, .8, -76), 1)
+	query.hit_from_inside = true
 	var cap := space.intersect_ray(query)
 	_check(not cap.is_empty() and cap["collider"].name in ["TownCollision", "ScanBoundary"], "ground-level spur is stopped at the town or scan boundary")
 	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "mouse remains uncaptured")
