@@ -104,6 +104,43 @@ func _follow(points: Array[Vector3], label: String, sprint := true) -> void:
 	_check(target == points.size(), label + " completes without falling or getting trapped",
 		{"waypoint": target, "total": points.size(), "end": str(last), "seconds": (Time.get_ticks_usec() - start_us) / 1000000.0, "min_clearance_m": lowest_clearance, "contacts": contacts})
 
+func _fly_to(start: Vector3, finish: Vector3, label: String) -> void:
+	await _place(start)
+	_check(bool(_carrier.call("set_form", true)), label + " enters mech form")
+	_set_phase(label)
+	Input.action_press("jump")
+	var deadline := Time.get_ticks_msec() + 18000
+	while _player.global_position.y < 32.0 and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	Input.action_release("jump")
+	var cleared := _player.global_position.y >= 32.0
+
+	deadline = Time.get_ticks_msec() + 45000
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	while cleared and Time.get_ticks_msec() < deadline:
+		var delta := finish - _player.global_position
+		var distance := Vector2(delta.x, delta.z).length()
+		var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
+		if distance <= maxf(.35, speed * speed / 24.0):
+			break
+		if distance < 25.0:
+			Input.action_release("sprint")
+		_face(finish)
+		await physics_frame
+	_release()
+	Input.action_press("crouch")
+	deadline = Time.get_ticks_msec() + 18000
+	while bool(_carrier.call("is_flying")) and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	_release()
+	_set_phase("")
+	var landed := _player.global_position - finish
+	_check(cleared and _player.is_on_floor() and absf(landed.y) < .6
+		and Vector2(landed.x, landed.z).length() < 2.0, label + " flies and lands", _player.global_position)
+	_carrier.call("set_form", false)
+
+
 func _shot(label: String) -> void:
 	_set_phase("")
 	await RenderingServer.frame_post_draw
@@ -200,12 +237,9 @@ func _run() -> void:
 	_check(RenderingServer.get_rendering_device() != null, "real GPU rendering device exists")
 	_campus.set("start_delay", 0.0)
 	_campus.call("force_start")
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
-	var bridge: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
-	for p in meta["access"]["bridge_points"]:
-		bridge.append(Vector3(p[0], p[1], p[2]))
-	bridge.append(bridge[-1] + Vector3(0, 0, -3))
-	await _follow(bridge, "hall_to_campus")
+	var town_start := Vector3(0, -.02, -25)
+	var campus_start := Vector3(-62, 5.1, -155)
+	await _fly_to(town_start, campus_start, "hall_to_campus")
 	# The production streaming system releases campus splats while the player is
 	# outside its footprint. Enter before waiting; waiting in the hall would
 	# immediately unload the completed scene and never satisfy is_ready().
@@ -247,8 +281,7 @@ func _run() -> void:
 			if reverse:
 				route.reverse()
 			await _follow(route, "seam_%d_reverse_%s" % [i, reverse])
-	bridge.reverse()
-	await _follow(bridge, "campus_to_hall")
+	await _fly_to(campus_start, town_start, "campus_to_hall")
 	await _shot("hall_return")
 	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "mouse remains uncaptured at completion")
 	var failed := _checks.filter(func(c: Dictionary) -> bool: return not c["ok"])

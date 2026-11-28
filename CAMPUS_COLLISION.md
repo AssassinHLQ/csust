@@ -1,8 +1,8 @@
 # 校园扫描碰撞
 
 `scenes/next_level.tscn` 的 `CampusCollision` 使用
-`scenes/campus_splattransform.tscn`：31 个原生扫描分块、扫描边界防跌落面、
-一座可见连接桥，共 33 个静态碰撞体，2,522,246 三角。
+`scenes/campus_splattransform.tscn`：31 个原生扫描分块和扫描边界防跌落面，
+共 32 个静态碰撞体，2,522,414 个三角。城镇至校园使用阿比舒机甲飞行。
 旧网格和 GDGS 资源保留供历史对照，生产场景不加载它们。
 `CampusFloor/Collision` 已禁用；该节点仅保留终局封锁需要的 footprint。
 
@@ -62,10 +62,8 @@
   相对原始首射线高度，修正量 p50=0.536 m、p90=2.480 m、最大 18.657 m；
   原始采样混有坑洞、薄壳及高层表面，因此不宣称每个采样高度都原样保留。
 - 扫描缺失列不补平板。沿实际支撑轮廓加竖直防跌落面，高度只覆盖对应地面
-  下方 0.5 m 到上方 1.1 m，避免上层边缘贯穿下层道路及空中。桥走廊向上完全
-  敞开，桥下仍保留局部防护。边界是物理阻挡，未添加可见围栏模型。
-- 连接桥宽 2.6 m，路径约 143.6 m，起点 `(10,-0.02,-62)`，经旧桥上的直段和避障坡道
-  接到 `(-62,约5,-152)` 的实测地面。桥有可见桥面和栏杆；旧桥直行死路已封口。
+  下方 0.5 m 到上方 1.1 m，避免上层边缘贯穿下层道路及空中。
+  边界是物理阻挡，未添加可见围栏模型。
 - 第二关 Player 的 `safe_margin=0.004`。`step_climb.gd` 按意图方向投影
   判断是否受阻，避免被扫描斜面侧推时漏掉台阶探测。
 - 三只霸王龙移到实测地面；追逐遇缺地或单次高差超过 1 m 时停止前进，
@@ -100,10 +98,10 @@ python tools/campus_collision_access.py --top "$stage/top.f32" --support-mask "$
 & $gd --headless --path . --script res://scripts/_import_campus_access.gd -- --no-capture "--input=res://$stage/access" "--target=res://$stage/surface"
 ```
 
-验收通过后，将 surface 下的 33 个 `.scn` 与 `manifest.json` 安装到
+验收通过后，将 surface 下的 32 个 `.scn` 与 `manifest.json` 安装到
 `scenes/campus_splattransform/`，重建包装场景使 ext_resource 指向正式路径。
 不要把中间 `.faces.f32`、PLY、GLB、日志、Python/Node 运行库提交入库。
-manifest 保存转换校验、处理参数、桥路径和固定分布的边界候选点。
+manifest 保存转换校验、处理参数和固定分布的边界候选点。
 Python 和 Godot 步骤应分开执行：不要让 Godot 的自定义 `APPDATA` 覆盖 Python
 用户包目录；否则已安装的 numpy/scipy 可能无法导入。
 
@@ -125,7 +123,7 @@ Python 和 Godot 步骤应分开执行：不要让 Godot 的自定义 `APPDATA` 
 - 片尾测试按真实时间执行，126 项通过。加速固定帧率会让音频停止后的等待
   过短并产生退出资源告警，因此该测试不使用 `--fixed-fps`。
 
-## 带渲染实测（2026-11-15）
+## 历史渲染实测（2026-11-15，拆桥前）
 
 `scripts/_verify_campus_rendered.gd` 在真实 `next_level.tscn` 中使用玩家原有输入、
 物理更新和机甲逻辑，不手动调用玩家物理帧。校园显示使用默认 GDGS Compute，

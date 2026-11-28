@@ -1,5 +1,5 @@
 extends SceneTree
-## Traverse the production hall exit, original bridge and scan bridge with the real player.
+## Check town collisions and fly between the town and campus with the real player.
 var _player: CharacterBody3D
 var _passed := 0
 var _failed := 0
@@ -63,7 +63,7 @@ func _run() -> void:
 					break
 			if town_hit:
 				break
-	_check(town_hit, "city building blocks a ray outside the bridge", town_hit_point)
+	_check(town_hit, "city building blocks a ray", town_hit_point)
 	var spawn: Vector3 = (world.get_node("SpawnPoint") as Node3D).global_position
 	var arrival: Vector3 = world.get_node("ReturnGate").call("arrival_point")
 	for position in [spawn, arrival]:
@@ -97,43 +97,63 @@ func _run() -> void:
 		"mech can steer sideways off the facade seam", _player.global_position)
 	_player.call("set_flight_lock", false)
 	_player.velocity = Vector3.ZERO
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
-	var points: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
-	for p in meta["access"]["bridge_points"]:
-		points.append(Vector3(p[0], p[1], p[2]))
-	points.append(points[-1] + Vector3(0, 0, -3))
-	for reverse in [false, true]:
-		var route := points.duplicate()
-		if reverse:
-			route.reverse()
-		_player.global_position = route[0] + Vector3.UP * .1
-		_player.velocity = Vector3.ZERO
-		await _tick(60)
-		var target := 1
-		var stuck := 0
-		var frames := 0
-		Input.action_press("move_forward")
-		Input.action_press("sprint")
-		while target < route.size() and frames < 4000 and stuck < 90:
-			var delta: Vector3 = route[target] - _player.global_position
-			var yaw := atan2(-delta.x, -delta.z)
-			_player.set("_yaw", yaw)
-			(_player.get("rig") as Node3D).rotation.y = yaw
-			var before := _player.global_position
-			await _tick(1)
-			frames += 1
-			stuck = stuck + 1 if before.distance_to(_player.global_position) < .003 else 0
-			if Vector2(delta.x, delta.z).length() < .25:
-				target += 1
-		Input.action_release("move_forward")
-		Input.action_release("sprint")
-		var contacts: Array = []
-		for i in _player.get_slide_collision_count():
-			var hit := _player.get_slide_collision(i)
-			contacts.append({"collider": str(hit.get_collider().get_path()), "normal": str(hit.get_normal()), "at": str(hit.get_position())})
-		_check(target == route.size(), "production entrance and full bridge reverse=%s" % reverse,
-			{"waypoint": target, "total": route.size(), "position": str(_player.global_position), "frames": frames, "contacts": contacts})
+	var campus := world.get_node("CampusCollision")
+	_check(campus.get_node_or_null("CampusBridgeExtension") == null, "blue and yellow bridge is gone")
+	var carrier := _player.get_node("Arisu/CarrierForm")
+	var town_start := Vector3(0, -.02, -25)
+	var campus_start := Vector3(-62, 5.1, -155)
+	_player.global_position = town_start + Vector3.UP * .1
+	await _tick(60)
+	preload("res://scripts/mech_state.gd").set_carrier_for_test(true)
+	_check(bool(carrier.call("set_form", true)), "player can transform for the campus flight")
+	_check(await _fly_to(carrier, campus_start), "mech flies from town to campus and lands", _player.global_position)
+	_check(await _fly_to(carrier, town_start), "mech flies back to town and lands", _player.global_position)
 	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "mouse remains uncaptured")
 	print("[entry] RESULT %d passed / %d failed" % [_passed, _failed])
-	world.free()
+	world.queue_free()
+	await process_frame
 	quit(0 if _failed == 0 else 1)
+
+
+func _fly_to(carrier: Node, destination: Vector3) -> bool:
+	const CROSSING_HEIGHT := 32.0
+	carrier.call("_take_off")
+	Input.action_press("jump")
+	carrier.set("_rise_held", true)
+	carrier.set("_rise_pressed_at", Time.get_ticks_msec() - 1000)
+	for frame in 480:
+		if _player.global_position.y >= CROSSING_HEIGHT:
+			break
+		carrier.call("_tick_flight", 1.0 / 60.0)
+		await _tick(1)
+	Input.action_release("jump")
+	if _player.global_position.y < CROSSING_HEIGHT:
+		return false
+
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	for frame in 900:
+		var delta := destination - _player.global_position
+		var distance := Vector2(delta.x, delta.z).length()
+		var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
+		# Release movement one braking distance before the landing point.
+		if distance <= maxf(.35, speed * speed / 24.0):
+			break
+		if distance < 25.0:
+			Input.action_release("sprint")
+		var yaw := atan2(-delta.x, -delta.z)
+		_player.set("_yaw", yaw)
+		(_player.get("rig") as Node3D).rotation.y = yaw
+		carrier.call("_tick_flight", 1.0 / 60.0)
+		await _tick(1)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	Input.action_press("crouch")
+	for frame in 480:
+		if not bool(carrier.call("is_flying")):
+			break
+		carrier.call("_tick_flight", 1.0 / 60.0)
+		await _tick(1)
+	Input.action_release("crouch")
+	var difference := _player.global_position - destination
+	return _player.is_on_floor() and absf(difference.y) < .6 and Vector2(difference.x, difference.z).length() < 2.0

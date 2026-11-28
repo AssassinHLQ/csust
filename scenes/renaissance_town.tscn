@@ -1,14 +1,16 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://models/renaissance_town/renaissance_town.glb" id="1_town"]
+[ext_resource type="PackedScene" path="res://models/renaissance_town/town_restored.glb" id="2_44vnd"]
 [ext_resource type="Shape3D" path="res://models/renaissance_town/town_collision.res" id="2_collision"]
 
-[node name="RenaissanceTown" type="Node3D"]
+[node name="RenaissanceTown" type="Node3D" unique_id=2112283910]
 
-[node name="TownModel" parent="." instance=ExtResource("1_town")]
+[node name="TownModel" parent="." unique_id=1755756144 instance=ExtResource("1_town")]
 
-[node name="TownCollision" type="StaticBody3D" parent="."]
-collision_layer = 1
+[node name="RestoredMasonry" parent="." unique_id=1945044071 instance=ExtResource("2_44vnd")]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="TownCollision"]
+[node name="TownCollision" type="StaticBody3D" parent="." unique_id=1215768428]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TownCollision" unique_id=1632074131]
 shape = ExtResource("2_collision")

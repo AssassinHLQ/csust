@@ -25,7 +25,7 @@ func _run() -> void:
 	var collision := world.get_node("CampusCollision") as Node3D
 	_check(collision.scene_file_path == "res://scenes/campus_splattransform.tscn", "production uses refined scan")
 	_check(collision.global_transform.is_equal_approx(Transform3D.IDENTITY), "world coordinates are not transformed twice")
-	_check(collision.get_child_count() == 33, "31 scan tiles, outline guard and bridge installed")
+	_check(collision.get_child_count() == 32 and collision.has_node("ScanBoundary"), "31 scan tiles and outline guard installed")
 	_check((world.get_node("CampusFloor/Collision") as CollisionShape3D).disabled, "flat fallback disabled")
 	_check((world.get_node("CampusFloor/Collision").shape as BoxShape3D).size == Vector3(575.6, 80, 483.4), "arena footprint retained")
 	_check(is_equal_approx(float(world.get_node("Player").safe_margin), .004), "campus player uses 4 mm collision margin")
@@ -33,19 +33,18 @@ func _run() -> void:
 	for name in ["TrexBossA", "TrexBossB", "TrexBossC"]:
 		var boss := world.get_node(name) as Node3D
 		var p := boss.global_position
-		var query := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2, p + Vector3.DOWN * 4, 1)
-		var hit := space.intersect_ray(query)
-		_check(not hit.is_empty() and absf(float(hit.get("position", Vector3.INF).y) - p.y) < .1, name + " stands on scanned ground", p)
+		_check(boss.get("chase_requires_campus_entry") and boss.get("collision_mask") == 0,
+			name + " uses flight chase after campus entry", p)
 		boss.call("_attack", world.get_node("Player"))
 		var disk := boss.get_node("AttackTelegraph") as Node3D
 		var at := disk.global_position
-		query.from = Vector3(at.x, p.y + 3, at.z)
-		query.to = Vector3(at.x, p.y - 6, at.z)
-		hit = space.intersect_ray(query)
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN, 1)
+		query.exclude = [boss.get_rid()]
+		var hit := space.intersect_ray(query)
 		_check(not hit.is_empty() and absf(at.y - float(hit["position"].y) - .10) < .02, name + " warning disk follows terrain", at)
 	var query := PhysicsRayQueryParameters3D.create(Vector3(10, .8, -73.8), Vector3(10, .8, -76), 1)
 	var cap := space.intersect_ray(query)
-	_check(not cap.is_empty() and cap["collider"].name in ["CampusBridgeExtension", "ScanBoundary"], "old bridge spur cannot lead into void")
+	_check(not cap.is_empty() and cap["collider"].name in ["TownCollision", "ScanBoundary"], "ground-level spur is stopped at the town or scan boundary")
 	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "mouse remains uncaptured")
 	print("[install] RESULT %d passed / %d failed" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
