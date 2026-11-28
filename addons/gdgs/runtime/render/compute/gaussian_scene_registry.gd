@@ -308,6 +308,11 @@ func _sync_scene_resources(force_rebuild: bool) -> Dictionary:
 		var stream_degree := int(stream_pack.get("sh_degree"))
 		var stream_stride_words := int(stream_pack.get("stride_words"))
 		var stream_layout := 1 if bool(stream_pack.call("is_quantized")) else 0
+		var stream_packed: bool = stream_pack.get("record_layout") != "canonical"
+		if merged_layout != null and (not stream_packed or stream_layout == 0) \
+			and bool(merged_layout[0]) != stream_packed:
+			push_warning("[gdgs] compute: skipping a stream with an incompatible packed layout")
+			continue
 		if merged_layout != null and int(merged_layout[2]) != stream_degree:
 			push_warning(
 				"[gdgs] compute: skipping a stream node whose SH degree (%d) "
@@ -316,9 +321,9 @@ func _sync_scene_resources(force_rebuild: bool) -> Dictionary:
 			)
 			continue
 		if merged_layout == null:
-			merged_layout = [true, stream_stride_words, stream_degree]
+			merged_layout = [stream_packed, stream_stride_words if stream_packed else 0, stream_degree]
 			merged_sh_scale = float(stream_pack.get("sh_scale"))
-		elif stream_layout == 0 and int(merged_layout[1]) != stream_stride_words:
+		elif stream_packed and stream_layout == 0 and int(merged_layout[1]) != stream_stride_words:
 			# A float32 arena record is decoded with the canonical stride, so it
 			# can only sit next to data that uses that same stride.
 			push_warning(

@@ -1,132 +1,147 @@
 extends "res://scripts/splat_scene.gd"
-## Campus adapter for the project's modified godot-gsplat-stream fork.
-## The pack already uses production world coordinates; never apply scale twice.
-const StreamPack := preload("res://addons/gdgs/runtime/stream/gaussian_stream_pack.gd")
-const StreamNode := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_node.gd")
+## Runtime campus venue. The source-to-world frame is shared with the scan collision.
 
-@export_file("*.json") var stream_manifest := "res://splatdata/campus_stream/campus.manifest.json"
-@export_file("*.json") var full_detail_manifest := "res://splatdata/campus_stream/campus_full.manifest.json"
-## Stream-selection targets for the project's 1600x900 viewport. The point cap
-## counts selected splats, not reserved GPU bytes; verify actual VRAM on device.
-## Tune with --campus-stream-budget=N and --campus-stream-splats=N.
-@export var stream_lod_enabled := false
-@export_range(8, 4096, 1) var stream_budget_nodes := 512
-@export_range(0, 100_000_000, 1) var stream_budget_splats := 0
-@export_range(0, 512, 1) var stream_upload_budget_mb := 64
-@export_range(0.5, 64.0, 0.5) var stream_sse := 1.0
-var _using_stream := false
+const Builder := preload("res://scripts/campus_sog_lod.gd")
+const StreamNode := preload("res://addons/gdgs/runtime/nodes/gaussian_stream_node.gd")
+const StreamPack := preload("res://addons/gdgs/runtime/stream/gaussian_stream_pack.gd")
+
+@export var source_to_local: Transform3D = Transform3D.IDENTITY
+@export_range(16, 4096, 1) var stream_budget_nodes: int = 192
+@export_range(0.5, 64.0, 0.5) var stream_sse: float = 1.0
+
 var _pack: GaussianStreamPack
-var _stream: GaussianStreamNode
-var _stream_ready := false
-var _stream_started_us := 0
-var _ready_seconds := -1.0
+var _ready_for_view: bool = false
+var _from_cache: bool = false
+
 
 func _ready() -> void:
-	_using_stream = _wants_stream()
-	if not _using_stream:
-		super._ready()
-		return
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--campus-lod=on":
-			stream_lod_enabled = true
-		elif arg == "--campus-lod=off":
-			stream_lod_enabled = false
-		elif arg == "--campus-lod=on":
-			stream_lod_enabled = true
-		if arg.begins_with("--campus-stream-budget="):
-			stream_budget_nodes = clampi(int(arg.trim_prefix("--campus-stream-budget=")), 8, 4096)
-		elif arg.begins_with("--campus-stream-splats="):
-			stream_budget_splats = clampi(int(arg.trim_prefix("--campus-stream-splats=")), 0, 100_000_000)
-		elif arg.begins_with("--campus-upload-mb="):
-			stream_upload_budget_mb = clampi(int(arg.trim_prefix("--campus-upload-mb=")), 0, 512)
-	if auto_start:
-		start()
+	super._ready()
+	unload_outside_room = false
 
-func _wants_stream() -> bool:
-	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
-		return false
-	for arg in OS.get_cmdline_user_args():
-		if arg in ["--campus-renderer=gdgs", "--ggs-campus=on", "--splat=off", "--no-splat", "--campus-splat=off", "--no-campus-splat"]:
-			return false
-		if arg.begins_with("--venue=") and arg.substr(8) not in ["all", "campus"]:
-			return false
-	return true
 
 func start() -> void:
-	if not _using_stream:
-		super.start()
+	if _cli_skipped or loading or load_failed or is_instance_valid(splat_node):
 		return
-	if is_instance_valid(_stream) or loading:
+	if DisplayServer.get_name() == "headless" or Engine.is_editor_hint():
 		return
-	_stream_started_us = Time.get_ticks_usec()
-	_pack = StreamPack.new()
-	var selected_manifest := stream_manifest if stream_lod_enabled else full_detail_manifest
-	if _pack.load_from(selected_manifest) != OK:
-		failed.emit("校园流式包不可用：" + selected_manifest)
+	if not FileAccess.file_exists(sog_path):
+		load_failed = true
+		failed.emit("找不到原始校园 SOG：" + sog_path)
 		return
 	loading = true
-	load_ratio = 0.0
-	load_phase = "加载校园"
-	_stream = StreamNode.new()
-	_stream.name = "GaussianStream"
-	_stream.budget_nodes = stream_budget_nodes
-	_stream.budget_splats = stream_budget_splats
-	_stream.max_sse = stream_sse
-	_stream.max_loads_per_frame = 2
-	_stream.max_upload_mb_per_frame = stream_upload_budget_mb
-	_stream.select_interval = 0.08
-	_stream.keep_single_node_resident = not stream_lod_enabled
-	_stream.stream_pack = _pack
-	_stream.top_level = true
-	add_child(_stream)
-	_stream.global_transform = Transform3D.IDENTITY
-	splat_node = _stream
-	print("[CampusStream] godot-gsplat-stream: %d source points, %d nodes, %s SH%d, LOD=%s, budget=%d nodes / %d splats, upload=%d MiB/frame, SSE=%.1f; original world coordinates" % [_pack.source_splats, _pack.node_count, _pack.record_layout, _pack.sh_degree, stream_lod_enabled, stream_budget_nodes, stream_budget_splats, stream_upload_budget_mb, stream_sse])
+	_start_ms = Time.get_ticks_msec()
+	_thread = Thread.new()
+	var error: Error = _thread.start(_worker.bind(sog_path), Thread.PRIORITY_LOW)
+	if error != OK:
+		_thread = null
+		load_failed = true
+		loading = false
+		failed.emit("无法启动校园 LOD 构建线程")
 
-func force_start() -> void:
-	if not _using_stream:
-		super.force_start()
-	else:
-		start()
 
-func is_ready() -> bool:
-	return _stream_ready if _using_stream else super.is_ready()
+func load_now(progress_cb: Callable = Callable()) -> Dictionary:
+	_start_ms = Time.get_ticks_msec()
+	var report: Callable = progress_cb if progress_cb.is_valid() else _on_progress_from_thread
+	var result: Dictionary = Builder.new().get_or_build(sog_path, report, Callable())
+	_finish(result)
+	return result
+
+
+func _worker(source: String) -> void:
+	var mutex: Mutex = _mutex
+	var result: Dictionary = Builder.new().get_or_build(source,
+		_on_progress_from_thread, _should_abort_worker, cache_mode == "refresh")
+	mutex.lock()
+	_result = result
+	mutex.unlock()
+
+
+func _finish(result: Dictionary) -> void:
+	if not bool(result.get("ok", false)):
+		loading = false
+		load_failed = true
+		failed.emit(str(result.get("message", "校园 LOD 构建失败")))
+		push_error(str(result.get("message", "校园 LOD 构建失败")))
+		return
+	_pack = StreamPack.new()
+	if _pack.load_from(result["manifest"]) != OK:
+		loading = false
+		load_failed = true
+		failed.emit("无法打开校园 LOD 缓存")
+		return
+	_from_cache = result["from_cache"]
+	splat_center = result["center"]
+	splat_aabb = _pack.world_aabb
+	point_count = _pack.source_splats
+	var stream := StreamNode.new()
+	stream.name = "GaussianStream"
+	stream.budget_nodes = stream_budget_nodes
+	stream.max_sse = stream_sse
+	stream.max_loads_per_frame = 8
+	stream.stream_pack = _pack
+	splat_node = stream
+	apply_transform()
+	_update_inside_hide()
+	add_child(stream)
+	load_phase = "按视角加载校园"
+	load_ratio = maxf(load_ratio, 0.99)
+
 
 func _process(delta: float) -> void:
-	if not _using_stream:
-		super._process(delta)
+	super._process(delta)
+	if _ready_for_view or not is_instance_valid(splat_node):
 		return
-	if not is_instance_valid(_stream):
+	var state: Dictionary = splat_node.stats()
+	if int(state.get("resident_splats", 0)) <= 0:
 		return
-	var state := _stream.stats()
-	if not _stream_ready and int(state.get("resident_splats", 0)) > 0:
-		_stream_ready = true
-		loading = false
-		load_ratio = 1.0
-		load_phase = "校园已就绪，继续按视角细化" if stream_lod_enabled else "校园已就绪"
-		_ready_seconds = (Time.get_ticks_usec() - _stream_started_us) / 1000000.0
-		print("[CampusStream] first residency ready in %.3f s" % _ready_seconds)
-		point_count = _pack.source_splats
-		elapsed_seconds = _ready_seconds
-		loaded.emit({"point_count": point_count, "content_world": content_world_aabb(), "elapsed": elapsed_seconds, "source": _pack.manifest_path, "renderer": "godot-gsplat-stream"})
-	var player := _player_node()
-	if player != null and hide_inside_aabb.size != Vector3.ZERO:
-		_stream.visible = not hide_inside_aabb.has_point(player.global_position)
+	_ready_for_view = true
+	loading = false
+	load_ratio = 1.0
+	load_phase = "done"
+	elapsed_seconds = float(Time.get_ticks_msec() - _start_ms) / 1000.0
+	print("[CampusStream] %d original points, %d LOD nodes, cache=%s, %.1f s" % [
+		point_count, _pack.node_count, _from_cache, elapsed_seconds])
+	loaded.emit({"point_count": point_count, "aabb": splat_aabb,
+		"content_world": content_world_aabb(), "elapsed": elapsed_seconds,
+		"source": sog_path, "from_cache": _from_cache, "renderer": "godot-gsplat-stream"})
+
+
+func _apply_unload_setting() -> void:
+	# The stream already releases view-dependent residency. Do not apply the
+	# indoor room unload rule to the campus.
+	unload_outside_room = false
+
+
+func _on_load_progress(phase: String, done: int, total: int) -> void:
+	if phase == "index" or phase == "write_lod":
+		load_phase = phase
+		load_ratio = maxf(load_ratio, 0.96 if phase == "index" else 0.98)
+	else:
+		super._on_load_progress(phase, done, total)
+
+
+func apply_transform() -> void:
+	if is_instance_valid(splat_node):
+		splat_node.transform = source_to_local.translated_local(splat_center)
+
+
+func is_ready() -> bool:
+	return _ready_for_view
+
 
 func content_world_aabb() -> AABB:
-	return _pack.world_aabb if _using_stream and _pack != null else super.content_world_aabb()
+	return splat_node.global_transform * splat_aabb if is_instance_valid(splat_node) else AABB()
+
 
 func content_top_y() -> float:
-	return content_world_aabb().end.y if _using_stream else super.content_top_y()
+	return content_world_aabb().end.y
+
 
 func debug_state() -> Dictionary:
-	if not _using_stream:
-		return {"renderer": "gdgs_direct"}
-	var state: Dictionary = _stream.stats() if is_instance_valid(_stream) else {}
-	if is_instance_valid(_stream) and _stream.get_stream_runtime() != null:
-		state["wanted_nodes"] = _stream.get_stream_runtime().wanted_count()
-	state.merge({"renderer": "godot-gsplat-stream", "lod_enabled": stream_lod_enabled, "first_residency_seconds": _ready_seconds, "budget_nodes": stream_budget_nodes, "budget_splats": stream_budget_splats, "upload_budget_mb": stream_upload_budget_mb, "requested_sse": stream_sse, "effective_sse": preload("res://addons/gdgs/runtime/stream/gaussian_stream_lod.gd").last_threshold, "sh_degree": _pack.sh_degree if _pack != null else -1, "source_splats": _pack.source_splats if _pack != null else 0})
-	if is_instance_valid(_stream):
-		state["world_transform_identity"] = _stream.global_transform.is_equal_approx(Transform3D.IDENTITY)
+	var state: Dictionary = {}
+	if is_instance_valid(splat_node):
+		state = splat_node.stats()
+		state["selections"] = splat_node.get_stream_runtime().selections
+	state.merge({"renderer": "godot-gsplat-stream", "lod_enabled": true,
+		"source_splats": point_count, "from_cache": _from_cache})
 	return state

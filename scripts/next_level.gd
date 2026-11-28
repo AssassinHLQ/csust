@@ -36,8 +36,8 @@ const PERF_KEY := KEY_F3
 const PERF_REFRESH := 0.2
 ## 帧耗时滑窗长度
 const PERF_WINDOW := 120
-## The campus bridge joins the scanned streets near z = -152 m.
-const CAMPUS_APPROACH_Z: float = -145.0
+## Begin building when the player leaves the workshop toward the town edge.
+const CAMPUS_APPROACH_Z: float = -12.0
 
 var _perf_layer: CanvasLayer
 ## 自由摄像头（F7 懒建；和 `game.gd::_toggle_free_cam()` 同一套）
@@ -897,17 +897,15 @@ func _update_campus_visibility() -> void:
 	if _campus == null or _player == null:
 		return
 	if not _campus.has_method("is_ready") or not bool(_campus.call("is_ready")):
-		if not _campus_requested and _player.global_position.z <= CAMPUS_APPROACH_Z:
+		if not _campus_requested and (_player.global_position.z <= CAMPUS_APPROACH_Z or _player.global_position.y > 15.0):
 			_campus_requested = true
 			_campus.call("start")
 		return
 	var node := _campus.get("splat_node") as Node3D
 	if node == null:
 		return
-	if not _campus_shown:
-		node.visible = false
 	var pos := _player.global_position
-	var want := absf(pos.x) > 15.0 or absf(pos.z) > 10.0
+	var want: bool = not (_campus.get("hide_inside_aabb") as AABB).has_point(pos)
 	if want != _campus_shown or node.visible != want:
 		_campus_shown = want
 		node.visible = want

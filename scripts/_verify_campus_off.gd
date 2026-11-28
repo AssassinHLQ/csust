@@ -4,7 +4,7 @@ extends SceneTree
 ## 用户点破的事：「校园改回 gdgs,raster 这么快,原来是把点全部砍掉了,也不要 lod 了」
 ##   ⇒ 当年那组 fps 不可比：Compute 3.2 fps 是**全量 615 万点**，
 ##     Raster 50 fps 是**只画 3×3 窗口 ~120 万点 + q4 粗层**。
-##     现在默认走 GDGS 全量，不切窗口、不用粗层。
+##     现在默认走 GDGS 流式 LOD，叶节点保留原始全量点。
 ##
 ## 三种模式各验一遍：
 ##   默认                     → Campus（GDGS）在、CampusGGS 不在
@@ -69,19 +69,19 @@ func _run() -> void:
 			_check(campus != null, "GDGS 模式**该有** Campus（全量泼溅）",
 				"实际 %s" % ("有 ✓" if campus != null else "无 ★"))
 			if campus != null:
-				# 全量：不该有分块窗口 / 粗层那套概念
-				_check(campus.get("sog_path") == "res://splatdata/school_playable.sogdata",
+				# 原始源数据由流式 LOD 从完整叶节点读取。
+				_check(campus.get("sog_path") == "res://splatdata/school_raw.sogdata",
 					"指向全量 SOG", str(campus.get("sog_path")))
 				print("      splash_node = %s" % str(campus.get("splat_node") != null))
 
 	# 实体网格永远要在
 	print("[实体] 检查校园实体部分还在")
 	var ok_all := true
-	for n in ["CampusBridge", "CampusFloor", "CampusPlinth", "Plaza", "Hall"]:
+	for n in ["CampusCollision", "CampusFloor", "Plaza", "RenaissanceTown"]:
 		if level.get_node_or_null(n) == null:
 			ok_all = false
 			print("     缺 %s" % n)
-	_check(ok_all, "实体节点全在（地板/桥/平台/大厅）")
+	_check(ok_all, "扫描碰撞、校园范围、广场和城镇节点齐全")
 
 	var floor_body := level.get_node_or_null("CampusFloor") as StaticBody3D
 	if floor_body != null:

@@ -49,10 +49,10 @@ fog_density = 0.0006
 fog_sky_affect = 0.0
 
 [sub_resource type="BoxShape3D" id="Shape_plaza"]
-size = Vector3(120, 80, 120)
+size = Vector3(275.1739, 80, 181.982)
 
 [sub_resource type="BoxMesh" id="Mesh_plaza"]
-size = Vector3(120, 80, 120)
+size = Vector3(275.1739, 80, 181.982)
 
 [sub_resource type="StandardMaterial3D" id="Mat_plaza"]
 albedo_color = Color(0.3, 0.285, 0.265, 1)
@@ -94,24 +94,8 @@ size = Vector3(0.36, 1, 1)
 albedo_color = Color(0.78, 0.13, 0.11, 1)
 roughness = 0.55
 
-[sub_resource type="BoxShape3D" id="Shape_bridge"]
-size = Vector3(8, 80, 15.2)
-
-[sub_resource type="BoxMesh" id="Mesh_bridge"]
-size = Vector3(8, 80, 15.2)
-
-[sub_resource type="BoxMesh" id="Mesh_plinth"]
-size = Vector3(575.6, 80, 0.6)
-
 [sub_resource type="BoxShape3D" id="Shape_campus_floor"]
 size = Vector3(575.6, 80, 483.4)
-
-[sub_resource type="BoxMesh" id="Mesh_campus_ground"]
-size = Vector3(575.6, 0.08, 483.4)
-
-[sub_resource type="StandardMaterial3D" id="Mat_campus_ground"]
-albedo_color = Color(0.42, 0.4, 0.38, 1)
-roughness = 0.98
 
 [sub_resource type="BoxShape3D" id="Shape_fall"]
 size = Vector3(1400, 4, 1400)
@@ -158,14 +142,17 @@ shadow_enabled = true
 directional_shadow_max_distance = 90.0
 
 [node name="RenaissanceTown" parent="." unique_id=686603706 instance=ExtResource("6_town")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -3.1136312)
 
 [node name="Plaza" type="StaticBody3D" parent="." unique_id=1986092406]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, 0)
 
 [node name="Collision" type="CollisionShape3D" parent="Plaza" unique_id=976938331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4191055, -0.0061683655, 12.641201)
 shape = SubResource("Shape_plaza")
 
 [node name="Mesh" type="MeshInstance3D" parent="Plaza" unique_id=621601961]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4191055, -0.0061683655, 12.641201)
 mesh = SubResource("Mesh_plaza")
 surface_material_override/0 = SubResource("Mat_plaza")
 
@@ -225,53 +212,12 @@ transform = Transform3D(1, 0, 0, 0, 0.25, 0, 0, 0, 5, -0.18, 1.7, 0)
 mesh = SubResource("Mesh_exit_stripe")
 surface_material_override/0 = SubResource("Mat_target")
 
-[node name="CampusBridge" type="StaticBody3D" parent="." unique_id=747653250]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -40.02, -67.5)
-
-[node name="Collision" type="CollisionShape3D" parent="CampusBridge" unique_id=1895201278]
-shape = SubResource("Shape_bridge")
-
-[node name="Mesh" type="MeshInstance3D" parent="CampusBridge" unique_id=2065854897]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
-mesh = SubResource("Mesh_bridge")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="CampusPlinth" type="MeshInstance3D" parent="." unique_id=504487808]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -75)
-cast_shadow = 0
-mesh = SubResource("Mesh_plinth")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="CampusPlinth3" type="MeshInstance3D" parent="." unique_id=1984419029]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 273.65332, -40.02, -280.60797)
-cast_shadow = 0
-mesh = SubResource("Mesh_plinth")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="CampusPlinth4" type="MeshInstance3D" parent="." unique_id=1969237467]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -291.04968, -40.02, -337.75247)
-cast_shadow = 0
-mesh = SubResource("Mesh_plinth")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
 [node name="CampusFloor" type="StaticBody3D" parent="." unique_id=903352283]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -316.7)
 
 [node name="Collision" type="CollisionShape3D" parent="CampusFloor" unique_id=1013946386]
 shape = SubResource("Shape_campus_floor")
 disabled = true
-
-[node name="CampusGround" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.13, -316.7)
-cast_shadow = 0
-mesh = SubResource("Mesh_campus_ground")
-surface_material_override/0 = SubResource("Mat_campus_ground")
-
-[node name="CampusPlinth2" type="MeshInstance3D" parent="." unique_id=949021841]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -560.15265)
-cast_shadow = 0
-mesh = SubResource("Mesh_plinth")
-surface_material_override/0 = SubResource("Mat_target_ring")
 
 [node name="FallReset" type="Area3D" parent="." unique_id=333051452]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -60, -316.7)
@@ -281,17 +227,11 @@ collision_layer = 0
 shape = SubResource("Shape_fall")
 
 [node name="Campus" parent="." unique_id=369847711 instance=ExtResource("8_campus")]
-transform = Transform3D(0.999972, -0.00749, 0, 0.007488, 0.999766, -0.020299, 0.000152, 0.020298, 0.999794, 0, 40.28, -316.7)
-crop_enabled = true
-crop_max_scale = 0.5
-auto_start = false
-low_priority = true
 hide_inside_aabb = AABB(-17, -3, -11, 33, 19, 25)
 preload_on_gate = false
+auto_start = false
 
-; 校园碰撞：SplatTransform 0.25 m 原生分块 + 近地去噪，世界坐标单位变换。
-; 扫描空白不补地板；边界护栏与延长连接桥包含在包装场景中。
-; CampusFloor 仅保留 footprint 数据供终局封锁量范围，碰撞已禁用。
+; 校园使用原生分块扫描碰撞。CampusFloor 保留终局范围，碰撞已禁用。
 [node name="CampusCollision" parent="." unique_id=378990923 instance=ExtResource("14_campusmesh_upper")]
 
 [node name="TrexBossA" parent="." unique_id=2052977263 instance=ExtResource("16_trex")]

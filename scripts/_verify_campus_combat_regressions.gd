@@ -110,17 +110,28 @@ func _run() -> void:
 	world.add_child(campus_floor)
 	var gated := TestTrex.new()
 	world.add_child(gated)
-	gated.position = Vector3(0, .05, 0)
+	gated.position = Vector3(10, .05, -99.0)
 	gated._home = gated.position
 	gated.chase_requires_campus_entry = true
 	gated._campus_footprint = campus_collision
+	var plaza := box(world, Vector3(-3.419, -40.026, 12.641), Vector3(275.174, 80, 181.982))
+	gated._town_footprint = plaza.get_child(0) as CollisionShape3D
+	gated._town_footprint.disabled = true
 	gated.set_meta("trex_pack_member", true)
-	player.position = Vector3(10, .05, -74.9)
+	player.position = Vector3(10, .05, -77.0)
 	gated._tick_chase(0.1)
-	check(not gated._walking and gated.position.is_equal_approx(Vector3(0, .05, 0)), "campus trex waits outside the campus footprint")
-	player.position = Vector3(10, .05, -75.1)
+	check(not gated._walking and gated.position.is_equal_approx(gated._home), "trex waits while the town and campus footprints overlap")
+	player.position = Vector3(10, 50.0, -80.0)
 	gated._tick_chase(0.1)
-	check(gated._campus_entry_reached and gated._walking, "campus trex starts chasing after crossing the footprint edge")
+	check(gated._walking and is_equal_approx(gated.position.distance_to(gated._home), 1.6), "trex chases across campus at 16 m/s while the player flies")
+	var last_campus_pos := gated.position
+	player.position = Vector3(10, 50.0, -77.0)
+	gated._tick_chase(0.1)
+	check(not gated._walking and gated.position.is_equal_approx(last_campus_pos), "returning to town immediately stops pursuit")
+	gated.position = Vector3(-141.2, .05, -77.0)
+	player.position = Vector3(140.0, .05, -77.0)
+	gated._tick_chase(0.1)
+	check(not gated._walking, "a direct pursuit route cannot move a boss onto the town foundation")
 	var pack_left := TestTrex.new()
 	var pack_right := TestTrex.new()
 	world.add_child(pack_left)

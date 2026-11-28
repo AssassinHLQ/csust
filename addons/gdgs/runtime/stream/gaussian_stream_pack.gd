@@ -24,6 +24,7 @@ const CHILD_SLOT := 8
 var stride_bytes: int = 0
 var stride_words: int = 0
 ## Record encoding of the payload. "f32" is the packed builder's 52 B layout;
+## "canonical" preserves the 240 B full-precision GDGS record.
 ## "q24" stores node-relative int16 positions and bf16 covariance in 24 B, which
 ## is decoded by the projection shader with the slot's own centre and half-size.
 var record_layout: String = "f32"
@@ -51,6 +52,7 @@ var geometric_error := PackedFloat32Array()
 var byte_offset := PackedInt64Array()
 var splat_count := PackedInt32Array()
 var source_count := PackedInt32Array()
+var zstd_sizes := PackedInt32Array()
 ## 8 entries per node, -1 for an empty octant.
 var children := PackedInt32Array()
 ## Parent node index, -1 for the root. Derived from `children` at load time; the
@@ -75,6 +77,7 @@ func is_quantized() -> bool:
 func load_from(path: String) -> Error:
 	_loaded = false
 	max_node_splats = 0
+	zstd_sizes.clear()
 	var manifest_file := path
 	if not manifest_file.ends_with(".json"):
 		manifest_file = path + ".manifest.json"
@@ -101,7 +104,7 @@ func load_from(path: String) -> Error:
 	stride_bytes = int(manifest.get("stride_bytes", 0))
 	stride_words = int(manifest.get("stride_words", 0))
 	record_layout = str(manifest.get("record_layout", "f32"))
-	if record_layout != "f32" and record_layout != "q24":
+	if record_layout not in ["f32", "canonical", "q24"]:
 		push_error("[gdgs] stream pack has an unknown record_layout: %s" % record_layout)
 		return ERR_INVALID_DATA
 	sh_degree = int(manifest.get("sh_degree", 0))
@@ -113,7 +116,7 @@ func load_from(path: String) -> Error:
 	source_splats = int(manifest.get("source_splats", 0))
 	stored_splats = int(manifest.get("stored_splats", 0))
 	splat_radius = float(manifest.get("splat_radius", 0.0))
-	if stride_bytes <= 0 or node_cap <= 0 or node_count <= 0 or root < 0:
+	if stride_bytes <= 0 or node_cap <= 0 or node_count <= 0 or root < 0 or root >= node_count:
 		push_error("[gdgs] stream pack manifest is incomplete: %s" % manifest_file)
 		return ERR_INVALID_DATA
 
@@ -172,6 +175,28 @@ func load_from(path: String) -> Error:
 				float(max_value[1]) - float(min_value[1]),
 				float(max_value[2]) - float(min_value[2])))
 
+	if manifest.has("zstd_sizes"):
+		var lengths: Variant = manifest.get("zstd_sizes")
+		if not lengths is Array or lengths.size() != node_count:
+			return ERR_INVALID_DATA
+		zstd_sizes = PackedInt32Array(lengths)
+	if record_layout == "canonical":
+		if stride_words != 60 or stride_bytes != 240 or sh_degree != 3:
+			return ERR_INVALID_DATA
+		var payload_size: int = FileAccess.get_size(nodes_bin_path)
+		var leaf_points: int = 0
+		for node in node_count:
+			var bytes: int = stored_bytes(node)
+			if byte_offset[node] < 0 or splat_count[node] <= 0 or bytes <= 0 \
+				or byte_offset[node] + bytes > payload_size:
+				return ERR_INVALID_DATA
+			if is_leaf(node):
+				if splat_count[node] != source_count[node]:
+					return ERR_INVALID_DATA
+				leaf_points += source_count[node]
+		if leaf_points != source_splats or source_count[root] != source_splats:
+			return ERR_INVALID_DATA
+
 	manifest_path = manifest_file
 	_loaded = true
 	return OK
@@ -197,6 +222,10 @@ func is_leaf(node: int) -> bool:
 
 func payload_bytes(node: int) -> int:
 	return splat_count[node] * stride_bytes
+
+
+func stored_bytes(node: int) -> int:
+	return zstd_sizes[node] if not zstd_sizes.is_empty() else payload_bytes(node)
 
 
 ## The manifest stores an absolute path from the machine that built the pack.

@@ -44,16 +44,16 @@ var _attack_index := 0
 var _busy := false
 var _telegraph_mat: StandardMaterial3D
 
-## ── 追击（高速飞行，穿过场景障碍追踪玩家）──
+## ── 追击（高速水平追踪玩家）──
 ##
 ## ⚠️ 这份 GLB 里**没有走路动作** —— 只有 bite / charge / idle / roar / stomp / tail_sweep。
 ## 所以腿是**程序化**摆的：绕「模型左右轴」给大腿 + 小腿加正弦摆动，左右反相。
 ## （`charge` 那段是前冲顶撞、腿是钉住的，循环起来不像跑步，试过出图否掉了。）
 ##
-## 根节点按完整三维方向移动，不做地面采样，也不做障碍碰撞查询。
+## 根节点只沿水平面移动，保持校园出生高度；不追踪玩家的飞行高度，也不做障碍碰撞查询。
 ## `collision_mask = 0` 让移动不受世界实体影响；保留 collision layer 1 供玩家攻击命中。
 ## `_busy` 期间仍停下完成攻击动作。
-@export var chase_speed := 32.0
+@export var chase_speed := 16.0
 ## 每秒最多转多少度
 @export var chase_turn_speed := 240.0
 ## 走到离玩家这么近就停下开打
@@ -80,7 +80,7 @@ var _telegraph_mat: StandardMaterial3D
 var _home := Vector3.ZERO
 var _walking := false
 var _walk_phase := 0.0
-var _campus_entry_reached := false
+var _town_footprint: CollisionShape3D
 var _campus_footprint: CollisionShape3D
 ## [{ "bone": int, "axis": Vector3, "phase": float, "amp": float }]
 var _leg_bones: Array[Dictionary] = []
@@ -113,6 +113,7 @@ func _boot() -> void:
 func _ready() -> void:
 	super._ready()
 	set_meta("trex_pack_member", true)
+	_town_footprint = get_parent().get_node_or_null("Plaza/Collision") as CollisionShape3D
 	_campus_footprint = get_parent().get_node_or_null("CampusFloor/Collision") as CollisionShape3D
 	# 飞行追击穿过场景碰撞；保留世界层，使玩家射线和武器仍能命中 Boss。
 	collision_mask = 0
@@ -265,6 +266,7 @@ func _tick_chase(delta: float) -> void:
 		_walking = false
 		return
 	var to_player := player.global_position - global_position
+	to_player.y = 0.0
 	var dist := to_player.length()
 	var home_flat := Vector3(global_position.x - _home.x, 0.0,
 		global_position.z - _home.z)
@@ -286,8 +288,10 @@ func _tick_chase(delta: float) -> void:
 
 	if target.length() > 0.01:
 		_face_towards(target, delta)
-		global_position += target.normalized() * chase_speed * delta
-		_walking = true
+		var next_position: Vector3 = global_position + target.normalized() * chase_speed * delta
+		_walking = not chase_requires_campus_entry or _inside_campus(next_position)
+		if _walking:
+			global_position = next_position
 	else:
 		_walking = false
 		if dist > 0.01:
@@ -299,23 +303,21 @@ func _campus_chase_allowed(player: Node3D) -> bool:
 		return false
 	if not chase_requires_campus_entry:
 		return true
-	if _campus_entry_reached:
-		return true
-	if _inside_campus_footprint(player.global_position):
-		_campus_entry_reached = true
-		print("[Trex %s] 玩家已进入校园，开启追击" % display_name)
-	return _campus_entry_reached
+	return _inside_campus(player.global_position)
 
 
-func _inside_campus_footprint(world_position: Vector3) -> bool:
-	if not is_instance_valid(_campus_footprint) or not _campus_footprint.shape is BoxShape3D:
+func _inside_campus(world_position: Vector3) -> bool:
+	return _inside_footprint(_campus_footprint, world_position) \
+		and not _inside_footprint(_town_footprint, world_position)
+
+
+func _inside_footprint(footprint: CollisionShape3D, world_position: Vector3) -> bool:
+	if not is_instance_valid(footprint) or not footprint.shape is BoxShape3D:
 		return false
-	var shape := _campus_footprint.shape as BoxShape3D
-	var local_position := _campus_footprint.global_transform.affine_inverse() * world_position
-	var half_size := shape.size * 0.5
-	return absf(local_position.x) <= half_size.x \
-		and absf(local_position.z) <= half_size.z
-
+	var shape: BoxShape3D = footprint.shape
+	var local_position: Vector3 = footprint.to_local(world_position)
+	var half_size: Vector3 = shape.size * 0.5
+	return absf(local_position.x) <= half_size.x and absf(local_position.z) <= half_size.z
 
 func _pack_separation() -> Vector3:
 	var push := Vector3.ZERO
@@ -432,7 +434,7 @@ func _attack(player: Player) -> void:
 		return
 
 	var now_player := _find_player()
-	if now_player != null:
+	if _campus_chase_allowed(now_player):
 		var flat := Vector3(now_player.global_position.x - center.x, 0.0,
 			now_player.global_position.z - center.z)
 		if flat.length() <= radius:

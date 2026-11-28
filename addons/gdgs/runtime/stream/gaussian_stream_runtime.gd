@@ -449,8 +449,10 @@ func _io_read(node: int) -> void:
 	var file := FileAccess.open(pack.nodes_bin_path, FileAccess.READ)
 	if file != null:
 		file.seek(pack.byte_offset[node])
-		bytes = file.get_buffer(expected)
+		bytes = file.get_buffer(pack.stored_bytes(node))
 		file.close()
+		if not pack.zstd_sizes.is_empty() and not bytes.is_empty():
+			bytes = bytes.decompress(expected, FileAccess.COMPRESSION_ZSTD)
 	_io_mutex.lock()
 	_completed.append({"node": node, "bytes": bytes, "expected": expected})
 	_io_mutex.unlock()

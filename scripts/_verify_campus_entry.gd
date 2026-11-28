@@ -42,10 +42,14 @@ func _run() -> void:
 	await _tick(8)
 	var scoreboard := world.get_node_or_null("Scoreboard") as Label3D
 	_check(scoreboard != null and not scoreboard.visible, "target count label hidden")
-	var ground := world.get_node_or_null("CampusGround") as MeshInstance3D
-	var ground_mesh := ground.mesh as BoxMesh if ground != null else null
-	_check(ground_mesh != null and ground_mesh.size.is_equal_approx(Vector3(575.6, 0.08, 483.4)),
-		"continuous campus ground covers the arena footprint")
+	_check(not world.has_node("CampusGround") and not world.has_node("CampusPlinth"),
+		"opaque campus floor and skirt are absent")
+	var plaza_mesh := world.get_node("Plaza/Mesh") as MeshInstance3D
+	var plaza_collision := world.get_node("Plaza/Collision") as CollisionShape3D
+	var plaza_box := plaza_collision.shape as BoxShape3D
+	_check(plaza_mesh.global_transform.is_equal_approx(plaza_collision.global_transform)
+		and (plaza_mesh.mesh as BoxMesh).size.is_equal_approx(plaza_box.size),
+		"plaza collision matches the enlarged mesh in size and position")
 	var town_collision := world.get_node_or_null("RenaissanceTown/TownCollision") as StaticBody3D
 	_check(town_collision != null and town_collision.collision_layer == 1,
 		"town collision is enabled")
@@ -98,6 +102,10 @@ func _run() -> void:
 	_player.call("set_flight_lock", false)
 	_player.velocity = Vector3.ZERO
 	var town := world.get_node("RenaissanceTown") as Node3D
+	var drum := town.get_node("TownCollision/Lantern_Drum") as CollisionShape3D
+	var drum_shape := drum.shape as ConvexPolygonShape3D
+	_check(drum_shape.points[0].y + drum.position.y < 45.4,
+		"lantern base extends through the roof under its outer ring")
 	await _verify_town_obstacles(town)
 	var campus := world.get_node("CampusCollision")
 	_check(campus.get_node_or_null("CampusBridgeExtension") == null, "blue and yellow bridge is gone")

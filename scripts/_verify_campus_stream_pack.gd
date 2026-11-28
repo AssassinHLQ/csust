@@ -9,16 +9,16 @@ func _initialize() -> void:
 	var config := ConfigFile.new()
 	_check(config.load("res://export_presets.cfg") == OK, "export preset loads")
 	var include_filter := str(config.get_value("preset.0", "include_filter", ""))
-	_check(_matches("splatdata/school_playable.sogdata", include_filter),
+	_check(_matches("splatdata/school_raw.sogdata", include_filter),
 		"runtime SOG source is included")
 	_check(not _matches("splatdata/campus_stream/campus_full.nodes.bin", include_filter),
 		"full-detail stream bin is not force-included")
 	_check(not _matches("splatdata/campus_stream/campus.nodes.bin", include_filter),
 		"LOD stream bin is not force-included")
 	var venue := FileAccess.get_file_as_string("res://scenes/campus_venue.tscn")
-	_check(venue.contains("res://scripts/splat_scene.gd"),
+	_check(venue.contains("res://scripts/campus_stream.gd"),
 		"campus venue uses runtime SOG decoding")
-	_check(venue.contains("res://splatdata/school_playable.sogdata"),
+	_check(venue.contains("res://splatdata/school_raw.sogdata"),
 		"campus venue points to the included SOG source")
 	print("[campus-runtime-pack] RESULT %d passed / %d failed" % [_passed, _failures])
 	quit(0 if _failures == 0 else 1)
