@@ -136,7 +136,7 @@ func _input(event: InputEvent) -> void:
 func _build_talk_hint() -> void:
 	_hint = Label3D.new()
 	_hint.name = "TalkHint"
-	_hint.text = "按 F 说话"
+	_hint.text = "按 F 对话"
 	_hint.font_size = 40
 	_hint.pixel_size = 0.0032
 	_hint.outline_size = 10

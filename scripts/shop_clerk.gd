@@ -245,7 +245,7 @@ const TALK_OPTIONS := [
 			{"kind": "__sheet_5090__"},
 			{"kind": "say", "who": SPEAKER, "voice": "shop/serika_05",
 				"text": "八张 5090 加撕裂者，六十七万——这套才是真适合给木的"},
-			{"kind": "say", "who": "爱丽丝", "text": "邦邦卡邦!就这套了!", "voice": "shop/aris_01"},
+			{"kind": "say", "who": "爱丽丝", "text": "邦邦卡邦!就这套了!", "voice": "shop_aris_purchase"},
 			# 成交：扣款由 shop_clerk 接 custom 步骤做，紧接着那句旁白报余额
 			{"kind": "custom", "name": "pay", "data": {"amount": DESK_PRICE, "label": "八卡 5090 工作站"}},
 			{"kind": "narrate", "text": "__BALANCE_AFTER__"},
@@ -279,7 +279,7 @@ var _t := 0.0
 var _idle: AnimationPlayer
 var _idle_name := ""
 
-## 交互提示（「按 F 说话」）与范围标记
+## 交互提示（「按 F 对话」）与范围标记
 var _hint: Label3D
 var _in_range := false
 var _player: Node3D
@@ -449,11 +449,11 @@ func _player_node() -> Node3D:
 	return _player
 
 
-## 「按 F 说话」的小提示。挂在头顶上方，只有走进范围才显示。
+## 「按 F 对话」的小提示。挂在头顶上方，只有走进范围才显示。
 func _make_hint() -> void:
 	_hint = Label3D.new()
 	_hint.name = "TalkHint"
-	_hint.text = "按 F 说话"
+	_hint.text = "按 F 对话"
 	_hint.font_size = 40
 	_hint.pixel_size = 0.0032
 	_hint.outline_size = 10

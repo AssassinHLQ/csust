@@ -5,7 +5,7 @@ extends SceneTree
 const NAMES := [
 	"shop/serika_01", "shop/serika_02", "shop/serika_03", "shop/serika_04",
 	"shop/serika_05", "shop/serika_06", "shop/serika_07", "shop/serika_08",
-	"shop/serika_09", "shop/momoi_01", "shop/momoi_02", "shop/aris_01",
+	"shop/serika_09", "shop/momoi_01", "shop/momoi_02", "shop_aris_purchase",
 ]
 
 
@@ -42,9 +42,11 @@ func _run() -> void:
 	d.play_steps([
 		{"kind": "say", "who": "芹香", "text": "你配电脑吗?", "voice": "shop/serika_01"},
 		{"kind": "say", "who": "小桃", "text": "我chovy,什么破卡.", "voice": "shop/momoi_01"},
-		{"kind": "say", "who": "爱丽丝", "text": "邦邦卡邦!就这套了!", "voice": "shop/aris_01"},
+		{"kind": "say", "who": "爱丽丝", "text": "邦邦卡邦!就这套了!", "voice": "shop_aris_purchase"},
 	], "shop_voice_probe")
-	await _wait(12)
-	print("[voice] 当前路径 = ", d.current_voice_path())
+	for step in 4:
+		d.advance()
+	var path := d.current_voice_path()
+	print("[voice] 买电脑台词路径 = ", path)
 	print("[voice] 正在播放 = ", d.is_voice_playing())
-	quit(0 if not d.current_voice_path().is_empty() else 2)
+	quit(0 if path == "res://story/voice/shop_aris_purchase.ogg" and d.is_voice_playing() else 2)
