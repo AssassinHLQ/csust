@@ -232,6 +232,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -40.02, -67.5)
 shape = SubResource("Shape_bridge")
 
 [node name="Mesh" type="MeshInstance3D" parent="CampusBridge" unique_id=2065854897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
 mesh = SubResource("Mesh_bridge")
 surface_material_override/0 = SubResource("Mat_target_ring")
 
@@ -261,7 +262,7 @@ shape = SubResource("Shape_campus_floor")
 disabled = true
 
 [node name="CampusGround" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, -316.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.13, -316.7)
 cast_shadow = 0
 mesh = SubResource("Mesh_campus_ground")
 surface_material_override/0 = SubResource("Mat_campus_ground")
