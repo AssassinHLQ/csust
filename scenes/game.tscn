@@ -83,6 +83,36 @@ size = Vector3(10.989349, 0.46828613, 21.05223)
 [sub_resource type="BoxShape3D" id="Shape_art_chair_b"]
 size = Vector3(0.42, 0.92842406, 0.31044433)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_danq6"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_873kf"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6yshd"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_vt2e8"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_uqegu"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bcdki"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_x7rbx"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dcym5"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_416t2"]
+size = Vector3(0.42, 0.9, 0.32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_odgca"]
+size = Vector3(0.42, 0.9, 0.32)
+
 [sub_resource type="BoxShape3D" id="Shape_pillar"]
 size = Vector3(1.6, 0.8, 1.6)
 
@@ -219,6 +249,48 @@ shape = SubResource("Shape_art_chair_b")
 [node name="ArtChairB10" type="CollisionShape3D" parent="Room609/RoomCollision" unique_id=2101091061]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5143056, 0.46421203, 1.0588816)
 shape = SubResource("Shape_art_chair_b")
+
+[node name="ScatteredCollisions" type="StaticBody3D" parent="Room609" unique_id=1725911991]
+
+[node name="Box01" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=459133754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0.45, 6.162)
+shape = SubResource("BoxShape3D_danq6")
+
+[node name="Box02" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=794686395]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.713, 0.45, -2.321)
+shape = SubResource("BoxShape3D_873kf")
+
+[node name="Box03" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=899333831]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.08, 0.45, -5.084)
+shape = SubResource("BoxShape3D_6yshd")
+
+[node name="Box04" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=1109846186]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.251, 0.45, -4.336)
+shape = SubResource("BoxShape3D_vt2e8")
+
+[node name="Box05" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=291653154]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.046, 0.45, 3.264)
+shape = SubResource("BoxShape3D_uqegu")
+
+[node name="Box06" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=726782723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.058, 0.45, 11.647)
+shape = SubResource("BoxShape3D_bcdki")
+
+[node name="Box07" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=1245491745]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.384, 0.45, 11.034)
+shape = SubResource("BoxShape3D_x7rbx")
+
+[node name="Box08" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=1776619004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.86, 0.45, 1.119)
+shape = SubResource("BoxShape3D_dcym5")
+
+[node name="Box09" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=253917688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.411, 0.45, 3.448)
+shape = SubResource("BoxShape3D_416t2")
+
+[node name="Box10" type="CollisionShape3D" parent="Room609/ScatteredCollisions" unique_id=576349824]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.483, 0.45, 4.893)
+shape = SubResource("BoxShape3D_odgca")
 
 [node name="MeshHut" parent="." unique_id=864545597 instance=ExtResource("12_hut")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -15.5)
