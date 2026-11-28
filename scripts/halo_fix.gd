@@ -150,7 +150,7 @@ static func _average_color(tex: Texture2D) -> Color:
 	# `Image.load_from_file()` 直接解 PNG，拿到的是真实像素（柚子 = 黄 205）。
 	var img: Image = null
 	var src_desc := ""
-	if key != "":
+	if key != "" and FileAccess.file_exists(key):
 		var loaded := Image.load_from_file(key)
 		if loaded != null and loaded.get_width() > 0:
 			img = loaded
