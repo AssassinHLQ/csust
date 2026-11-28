@@ -9,6 +9,7 @@ script = ExtResource("1_splat")
 sog_path = "res://splatdata/school_playable.sogdata"
 display_name = "校园"
 venue = "campus"
+max_splats = 1750000
 world_scale = 75.0
 auto_place = true
 top_gap = 12.0

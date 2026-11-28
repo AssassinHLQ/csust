@@ -107,7 +107,9 @@ func _init() -> void:
 		"HOD_Original_Halo": "res://models/boss_hod/HOD_Original_Halo.png",
 		"HOD_TemporaryTower": "res://models/boss_hod/HOD_TemporaryTower.png",
 	}
-	collision_factors = Vector3(0.8, 0.9, 0.8)
+	collision_mode = CollisionMode.BOX_PARTS
+	collision_part_scale = Vector3(1.3, 1.2, 1.3)
+	collision_factors = Vector3(1.04, 1.08, 1.04)
 	height = 6.0
 	# 暗黑 Boss 保持本体配置的 2200 血量；三倍血量只应用于最终 Boss 优香-恐怖。
 	# 2026-11 增强走的是**技能**（四个轮放），不要在本类重复乘倍率。

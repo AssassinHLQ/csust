@@ -64,6 +64,20 @@ func _run() -> void:
 			if town_hit:
 				break
 	_check(town_hit, "city building blocks a ray outside the bridge", town_hit_point)
+	var spawn: Vector3 = (world.get_node("SpawnPoint") as Node3D).global_position
+	var arrival: Vector3 = world.get_node("ReturnGate").call("arrival_point")
+	for position in [spawn, arrival]:
+		_player.global_position = position
+		_player.velocity = Vector3.ZERO
+		_player.set("_yaw", 0.0)
+		(_player.get("rig") as Node3D).rotation.y = 0.0
+		await _tick(40)
+		var before: Vector3 = _player.global_position
+		Input.action_press("move_right")
+		await _tick(30)
+		Input.action_release("move_right")
+		_check(_player.global_position.x - before.x > 0.7,
+			"player can walk across the plaza after landing at %s" % position)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
 	var points: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
 	for p in meta["access"]["bridge_points"]:

@@ -20,6 +20,8 @@ var _halo_mats: Array[StandardMaterial3D] = []
 
 
 func _init() -> void:
+	collision_mode = CollisionMode.BOX_PARTS
+	collision_part_scale = Vector3(1.3, 1.2, 1.3)
 	attack_interval = 6.0              # 全场最长：范围大
 	attack_start_delay = 6.0
 	windup_time = 1.6                  # 全场最慢，给足跑出去的时间

@@ -93,7 +93,6 @@ static func switch_scene(path: String, spawn_gate: String, from_gate: String,
 	#    ext_resource 的网格/纹理此刻就进显存）再 free 旧的 —— 两个场景会同时
 	#    各占一份显存。现在下一关还小看不出差别；等下一关也挂一份几 GiB 的泼溅时，
 	#    那个瞬时峰值正好会撞上「显存爆炸」。所以这里手动先把旧的摘掉。
-	var t_block := Time.get_ticks_msec()
 	var old := tree.current_scene
 	var old_path := old.scene_file_path if old != null else ""
 	# ⚠️ GGS 校园（`campus_ggs.gd`）自己那份显存**必须在 free 旧树之后再放**：
@@ -109,12 +108,24 @@ static func switch_scene(path: String, spawn_gate: String, from_gate: String,
 		ggs.call("release_gpu_for_scene_change")
 	_release_backend_gpu()
 	report_memory("旧场景已释放（%s）" % old_path)
-	# 加载是同步阻塞的：先把「载入中」画上屏，再让主线程去 load，
-	# 否则大场景那几秒只有一块黑屏，看起来像卡死。
 	if loading != null:
 		loading.visible = true
-		await tree.process_frame
-	var err := tree.change_scene_to_file(path)
+	var load_start: int = Time.get_ticks_msec()
+	var request: Error = ResourceLoader.load_threaded_request(path, "PackedScene", true)
+	var packed: PackedScene
+	if request == OK:
+		var progress: Array = []
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path, progress)
+		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if loading != null and not progress.is_empty():
+				loading.text = "载入中…… %d%%" % int(float(progress[0]) * 100.0)
+			await tree.process_frame
+			status = ResourceLoader.load_threaded_get_status(path, progress)
+		if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+			packed = ResourceLoader.load_threaded_get(path) as PackedScene
+	print("[SceneFlow] 后台读取场景 %d ms" % (Time.get_ticks_msec() - load_start))
+	var instantiate_start: int = Time.get_ticks_msec()
+	var err: Error = tree.change_scene_to_packed(packed) if packed != null else ERR_CANT_OPEN
 	if err != OK:
 		push_error("[SceneFlow] 换场景失败（%s）：%s" % [error_string(err), path])
 		switching = false
@@ -137,8 +148,7 @@ static func switch_scene(path: String, spawn_gate: String, from_gate: String,
 	await tree.process_frame
 	await tree.process_frame
 	report_memory("切换后（%s）" % path)
-	print("[SceneFlow] 换场景阻塞 %.0f ms（free 旧场景 + load/instantiate 新场景 + 所有 _ready）"
-		% float(Time.get_ticks_msec() - t_block))
+	print("[SceneFlow] 场景实例化及就绪 %d ms" % (Time.get_ticks_msec() - instantiate_start))
 	if preload_splats:
 		# 预载时 `_load_splats_behind_fade` 已经把「等泼溅就绪」这件事做完了，
 		# 不用再空等 SETTLE_SECONDS。
@@ -261,8 +271,7 @@ static func _make_overlay(tree: SceneTree) -> CanvasLayer:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# 加载提示：在**全黑之后**才显示（`switch_scene` 里控制），
-	# 因为 `change_scene_to_file()` 的 load 是同步阻塞的，文字必须提前画上屏。
+	# 全黑后显示后台加载进度。
 	var loading := Label.new()
 	loading.name = "Loading"
 	loading.text = "载入中……"

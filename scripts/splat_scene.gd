@@ -47,6 +47,8 @@ const BYTES_PER_SPLAT := 240     # = STRUCT_SIZE * 4
 @export var venue := ""
 ## "off" 发行用；"auto" 开发期第二次启动秒进；"refresh" 强制重建缓存
 @export_enum("off", "auto", "refresh") var cache_mode := "auto"
+## Zero decodes every source point.
+@export_range(0, 10_000_000, 1) var max_splats: int = 0
 ## 扫描是「模型尺度」，需要放大。×25 时内容约 211 × 160 m（真实校园尺度）
 @export var world_scale := 25.0
 @export var yaw_degrees := 0.0
@@ -1086,7 +1088,7 @@ func load_now(progress_cb: Callable = Callable()) -> Dictionary:
 		return {"ok": false, "message": "找不到 .sogdata"}
 	_start_ms = Time.get_ticks_msec()
 	var result: Dictionary = SogRuntime.load_sog(source, {
-		"cache": cache_mode, "progress": progress_cb})
+		"cache": cache_mode, "max_splats": max_splats, "progress": progress_cb})
 	_finish(result)
 	return result
 
@@ -1284,8 +1286,8 @@ func _resolve_source() -> String:
 
 
 func _cache_key(source: String) -> String:
-	return "%s|%d|%s|%.3f|%.3f" % [source, FileAccess.get_modified_time(source),
-		str(crop_enabled), crop_margin, crop_max_scale]
+	return "%s|%d|%s|%.3f|%.3f|%d" % [source, FileAccess.get_modified_time(source),
+		str(crop_enabled), crop_margin, crop_max_scale, max_splats]
 
 
 func _worker(source: String) -> void:
@@ -1306,6 +1308,7 @@ func _worker(source: String) -> void:
 		return
 	var result: Dictionary = SogRuntime.load_sog(source, {
 		"cache": cache_mode,
+		"max_splats": max_splats,
 		"progress": Callable(self, "_on_progress_from_thread"),
 		# 中止通道：`_exit_tree()` 置 `_abort_worker` 后，解码主循环每 64K 点查一次，
 		# 毫秒级退出 → 主线程的 `wait_to_finish()` 才不会干等 3 秒。

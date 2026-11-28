@@ -87,6 +87,7 @@ static func find_source(explicit: String = "") -> String:
 ## opts:
 ##   progress : Callable(phase: String, done: int, total: int)  —— 进度回调（可选）
 ##   cache    : "off"（默认）| "auto" | "refresh"；应用始终使用 off
+##   max_splats: Maximum decoded points. Zero retains every source point.
 ##   center   : Vector3 —— 跳过中心化第一遍，直接用给定中心（仅显式缓存模式使用）
 ##   centroids: PackedByteArray —— 共享的 `shN_centroids.webp` 原始字节。
 ##              **分块 SOG 用**：调色板整张 2.26 MB，切 97 块时如果每块都带一份
@@ -104,6 +105,7 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 	##    必须等完整段解码（实测 2.9~3.7 s）才能 join，表现为「点了没反应」。
 	var abort: Callable = opts.get("abort", Callable())
 	var cache_mode := String(opts.get("cache", "off"))
+	var max_splats: int = int(opts.get("max_splats", 0))
 	var center_hint: Variant = opts.get("center", null)
 	var shared_centroids: PackedByteArray = opts.get("centroids", PackedByteArray())
 
@@ -121,15 +123,17 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 		archive.close()
 		return meta
 	var info: Dictionary = meta["info"]
+	var source_count: int = info["count"]
+	var count: int = mini(max_splats, source_count) if max_splats > 0 else source_count
 
 	# ---- 缓存尝试：off 模式不探测、不创建缓存目录 ----
 	var source_stamp: Dictionary = {}
 	var cache_path := ""
 	if cache_mode != "off":
 		source_stamp = _source_stamp(sog_path)
-		cache_path = _cache_path(sog_path, source_stamp)
+		cache_path = _cache_path(sog_path, source_stamp, count if count < source_count else 0)
 		if cache_mode != "refresh":
-			var cached := _read_cache(cache_path, info, source_stamp, progress)
+			var cached := _read_cache(cache_path, count, source_stamp, progress)
 			if bool(cached.get("ok", false)):
 				archive.close()
 				cached["source"] = sog_path
@@ -145,7 +149,6 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 		return textures
 	_emit(progress, "textures", 1, 1)
 
-	var count: int = info["count"]
 	var means_l: PackedByteArray = textures["means_l"]
 	var means_u: PackedByteArray = textures["means_u"]
 	var scales_data: PackedByteArray = textures["scales"]
@@ -167,8 +170,8 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 	if center_hint is Vector3:
 		center = center_hint
 	else:
-		var step := maxi(1, count / 64)
-		for i in count:
+		var step := maxi(1, source_count / 64)
+		for i in source_count:
 			if (i & 0xFFFF) == 0 and abort.is_valid() and bool(abort.call()):
 				return _fail(ERR_SKIP, "解码被中止（节点已释放）")
 			var o := i * 3
@@ -181,9 +184,9 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 				_unlog(_lerp_range(mins.z, maxs.z, float(qz) / 65535.0))
 			)
 			if i % step == 0:
-				_emit(progress, "center", i, count)
-		center /= float(count)
-	_emit(progress, "center", count, count)
+				_emit(progress, "center", i, source_count)
+		center /= float(source_count)
+	_emit(progress, "center", source_count, source_count)
 
 	# ---- 第二遍：融合解码 + 打包 ----
 	var points := PackedFloat32Array()
@@ -199,8 +202,10 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 		# 中止检查：换场景 / 空中变身时节点被释放，这里尽早退出（见 `abort` 说明）
 		if (i & 0xFFFF) == 0 and abort.is_valid() and bool(abort.call()):
 			return _fail(ERR_SKIP, "解码被中止（节点已释放）")
-		var rgb := i * 3
-		var rgba := i * 4
+		# Stratify across the entire atlas to keep all parts of the scan represented.
+		var source_index: int = floori(float(i) * source_count / count)
+		var rgb := source_index * 3
+		var rgba := source_index * 4
 
 		# --- 位置：means_l/means_u 合成 16 bit 后反 log ---
 		var qx := (int(means_u[rgb + 0]) << 8) | int(means_l[rgb + 0])
@@ -291,7 +296,7 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 	# ---- 写缓存（不影响本次结果）----
 	if cache_mode != "off":
 		_emit(progress, "cache", 0, 1)
-		_write_cache(cache_path, info, source_stamp, blob, xyz, center)
+		_write_cache(cache_path, count, source_stamp, blob, xyz, center)
 		_emit(progress, "cache", 1, 1)
 
 	return {
@@ -545,8 +550,10 @@ static func _source_stamp(path: String) -> Dictionary:
 	return {"size": size, "mtime": FileAccess.get_modified_time(path)}
 
 
-static func _cache_path(source: String, stamp: Dictionary) -> String:
+static func _cache_path(source: String, stamp: Dictionary, sampled_count: int = 0) -> String:
 	var key := "%s-%s-%s" % [source.get_file().get_basename(), str(stamp["size"]), str(stamp["mtime"])]
+	if sampled_count > 0:
+		key += "-sample%d" % sampled_count
 	var path := CacheDir.file_for(CACHE_SUBDIR, "%s.gdgsrt" % key)
 	if path.is_empty():
 		# 没有可写缓存目录：给一个必然不存在的路径，让上层走「无缓存」分支
@@ -554,17 +561,17 @@ static func _cache_path(source: String, stamp: Dictionary) -> String:
 	return path
 
 
-static func _write_cache(path: String, info: Dictionary, stamp: Dictionary, blob: PackedByteArray, xyz: PackedVector3Array, center: Vector3) -> void:
+static func _write_cache(path: String, count: int, stamp: Dictionary, blob: PackedByteArray, xyz: PackedVector3Array, center: Vector3) -> void:
 	CacheDir.dir_for(CACHE_SUBDIR)
 	var header := {
 		"source_size": int(stamp["size"]),
 		"source_mtime": int(stamp["mtime"]),
-		"count": int(info["count"]),
+		"count": count,
 		"bytes_per_splat": BYTES_PER_SPLAT,
 		"center": [center.x, center.y, center.z],
 	}
 	var header_bytes := JSON.stringify(header).to_utf8_buffer()
-	var tmp := path + ".part"
+	var tmp := "%s.%d.%d.part" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
@@ -574,12 +581,11 @@ static func _write_cache(path: String, info: Dictionary, stamp: Dictionary, blob
 	f.store_buffer(blob)
 	f.store_buffer(xyz.to_byte_array())
 	f.close()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
-	DirAccess.rename_absolute(tmp, path)
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
 
 
-static func _read_cache(path: String, info: Dictionary, stamp: Dictionary, progress: Callable) -> Dictionary:
+static func _read_cache(path: String, count: int, stamp: Dictionary, progress: Callable) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"ok": false}
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -600,7 +606,6 @@ static func _read_cache(path: String, info: Dictionary, stamp: Dictionary, progr
 		f.close()
 		return {"ok": false}
 	var h: Dictionary = header
-	var count: int = info["count"]
 	if int(h.get("count", -1)) != count \
 			or int(h.get("source_size", -1)) != int(stamp["size"]) \
 			or int(h.get("source_mtime", -1)) != int(stamp["mtime"]) \

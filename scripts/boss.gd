@@ -80,6 +80,8 @@ const TEXTURES := {
 ##                引擎自带 V-HACD，走 `MeshInstance3D.create_multiple_convex_collisions()`
 ##   TRIMESH      原始网格全量三角面（最准，也最费 —— 用户报「有点卡」就是它）
 enum CollisionMode { BOX, BOX_PARTS, CONVEX_HULLS, TRIMESH }
+## Per-axis multiplier for individual BOX_PARTS collision shapes.
+@export var collision_part_scale: Vector3 = Vector3.ONE
 @export var collision_mode: CollisionMode = CollisionMode.CONVEX_HULLS
 ## 每块身体最多拆几个凸包。8~16 足够描出轮廓，再多收益很小。
 @export var max_convex_hulls := 12
@@ -668,7 +670,7 @@ func _build_bone_cluster_collision(skel: Skeleton3D) -> bool:
 		if size_body.length() < MIN_BOX_DIAGONAL:
 			continue
 		var box := BoxShape3D.new()
-		box.size = size_body
+		box.size = size_body * collision_part_scale
 		var cs := CollisionShape3D.new()
 		cs.name = "Collision" if made == 0 else "Collision%d" % made
 		cs.shape = box
@@ -850,7 +852,7 @@ func _build_mesh_box_parts_collision() -> bool:
 		if local.size.length() < 0.01:
 			continue
 		var b := BoxShape3D.new()
-		b.size = local.size
+		b.size = local.size * collision_part_scale
 		var cs := CollisionShape3D.new()
 		cs.name = "Collision" if made == 0 else "Collision%d" % made
 		cs.shape = b
