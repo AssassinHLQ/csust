@@ -1388,7 +1388,7 @@ func _tick_flight(delta: float) -> void:
 		_player.velocity = Vector3.ZERO
 		return
 
-	var on_floor := _player.is_on_floor()
+	var on_floor: bool = bool(_player.call("is_flight_grounded"))
 	var now_ms := float(Time.get_ticks_msec())
 
 	# ── 起落输入（带缓冲 / 土狼时间，抄 `player.gd` 那套：单帧脉冲不可靠）──
@@ -1506,9 +1506,9 @@ func _take_off() -> void:
 
 
 ## 飞行中的垂直 + 水平修正。
-## ⚠️ 只改 `velocity`，**不动位置** —— `player.gd` 的 `move_and_slide()` 照常跑，
-##    所以水平碰撞、上台阶、卡角自救全都还在，飞起来也能贴墙、也能落在平台上。
-func _apply_flight(delta: float, _on_floor: bool) -> void:
+## 这里只设置速度，实际位移和碰撞由 Player 处理。
+##    Player 分别检测升降和水平滑动，并把实际地面接触用于落地判定。
+func _apply_flight(delta: float, on_floor: bool) -> void:
 	if _player == null:
 		return
 	var v := _player.velocity
@@ -1533,7 +1533,7 @@ func _apply_flight(delta: float, _on_floor: bool) -> void:
 	_player.set("velocity", v)
 
 	# 触底 → 落地（`player.gd` 会把它压回地面）
-	if _player.is_on_floor() and v.y <= 0.0 and _vert_want <= 0.0:
+	if on_floor and v.y <= 0.0 and _vert_want <= 0.0:
 		_land()
 
 

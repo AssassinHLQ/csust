@@ -255,7 +255,7 @@ const TALK_OPTIONS := [
 		"text": "[观察了银行卡的余额,摇了摇头]",
 		"value": 2,
 		"then": [{"kind": "say", "who": SPEAKER, "voice": "shop/serika_06",
-			"text": "……先看看也行，不着急买。"}],
+			"text": "先看看也行，不着急买。"}],
 	},
 ]
 ## 说话人名字（`DialogueBox` 名字牌上显示的那个）

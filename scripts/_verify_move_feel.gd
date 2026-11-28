@@ -41,10 +41,21 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var game: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
-	root.add_child(game)
+	# Measure locomotion on a clear floor. Authored furniture can obstruct
+	# one direction at the old room spawn and distort the speed assertion.
+	var world := Node3D.new()
+	var floor := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80.0, 1.0, 80.0)
+	shape.shape = box
+	floor.position.y = -0.5
+	floor.add_child(shape)
+	world.add_child(floor)
+	world.add_child((load("res://scenes/player.tscn") as PackedScene).instantiate())
+	root.add_child(world)
 	await _wait(10)
-	_p = game.get_node_or_null("Player") as Player
+	_p = world.get_node_or_null("Player") as Player
 	if _p == null:
 		print("!! 场景里没有 Player")
 		quit(1)

@@ -42,7 +42,8 @@ func render_for_compositor(
 
 	var point_count := scene_registry.get_point_count()
 	var safe_size := Vector2i(maxi(texture_size.x, 1), maxi(texture_size.y, 1))
-	var state = state_cache.get_or_create_render_state(safe_size)
+	var max_states: int = 1 if point_count >= GaussianGpuStateCache.LARGE_SCAN_POINTS else GaussianGpuStateCache.MAX_RENDER_STATES
+	var state = state_cache.get_or_create_render_state(safe_size, max_states)
 	_update_camera_from_transform(state, camera_transform, camera_projection)
 	state.camera_world_position = camera_world_position
 	state.depth_capture_alpha = clampf(depth_capture_alpha, 0.0, 1.0)

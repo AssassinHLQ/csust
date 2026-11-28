@@ -1,5 +1,5 @@
 extends Node3D
-## 「老师」NPC：站在学生身后，不参战、不说话，只是**会呼吸**。
+## 「老师」NPC：站在学生身后待机，按 F 可以对话。
 ##
 ## ── 素材现状 ──
 ## `models/npc/sensei.glb` 是**卡通版**（Rigify 骨架 338 根骨、0 条动作、0 张贴图）：
@@ -94,11 +94,107 @@ var _t := 0.0
 
 const BootGate := preload("res://scripts/boot_gate.gd")
 var _booted := false
+const TALK_RADIUS := 3.2
+const TALK_DY_MAX := 2.0
+const TALK_STEPS := [
+	{"kind": "say", "who": "老师", "text": "爱丽丝，这台平板先借给你。"},
+	{"kind": "say", "who": "老师", "text": "我已经给你的证券账户充了十万元炒股保证金。"},
+	{"kind": "say", "who": "老师", "text": "拜托你想想办法，救救长沙理工大学。"},
+	{"kind": "say", "who": "爱丽丝", "text": "明白了，老师。爱丽丝会想办法的！",
+		"voice": "sensei_aris_reply"},
+]
+
+var _hint: Label3D
+var _player: Node3D
+var _in_range := false
+var _busy := false
+var _talked := false
 
 
 func _ready() -> void:
 	rotation.y = deg_to_rad(facing_yaw_deg)
+	_build_talk_hint()
 	BootGate.when_near(self, boot_distance, boot_max_wait, _boot)
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_F:
+		return
+	if not _in_range or _busy:
+		return
+	var body := _player_node() as CharacterBody3D
+	if body != null and not body.is_on_floor():
+		return
+	var dialogue := _dialogue()
+	if dialogue == null or dialogue.is_active():
+		return
+	_talk(dialogue)
+	get_viewport().set_input_as_handled()
+
+
+func _build_talk_hint() -> void:
+	_hint = Label3D.new()
+	_hint.name = "TalkHint"
+	_hint.text = "按 F 说话"
+	_hint.font_size = 40
+	_hint.pixel_size = 0.0032
+	_hint.outline_size = 10
+	_hint.outline_modulate = Color(0.05, 0.05, 0.06)
+	_hint.modulate = Color(1.0, 0.95, 0.75)
+	_hint.no_depth_test = true
+	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hint.shaded = false
+	_hint.position = Vector3(0.0, 1.95, 0.0)
+	_hint.visible = false
+	add_child(_hint)
+
+
+func _player_node() -> Node3D:
+	if _player != null and is_instance_valid(_player):
+		return _player
+	_player = get_tree().get_first_node_in_group("player") as Node3D
+	return _player
+
+
+func _dialogue() -> DialogueBox:
+	var node: Node = self
+	while node != null:
+		var box := node.get_node_or_null("DialogueBox") as DialogueBox
+		if box != null:
+			return box
+		node = node.get_parent()
+	return null
+
+
+func _update_talk_range() -> void:
+	if _hint == null:
+		return
+	var player := _player_node()
+	if player == null:
+		return
+	var offset := player.global_position - global_position
+	var grounded := player is CharacterBody3D and (player as CharacterBody3D).is_on_floor()
+	var near := grounded and Vector2(offset.x, offset.z).length() <= TALK_RADIUS \
+		and absf(offset.y) <= TALK_DY_MAX
+	if near != _in_range:
+		_in_range = near
+		_hint.visible = near
+
+
+func _talk(dialogue: DialogueBox) -> void:
+	_busy = true
+	if not dialogue.finished.is_connected(_on_dialogue_finished):
+		dialogue.finished.connect(_on_dialogue_finished)
+	var steps: Array = TALK_STEPS if not _talked else [
+		{"kind": "say", "who": "老师", "text": "学校就拜托你了，爱丽丝。"},
+	]
+	_talked = true
+	dialogue.play_steps(steps, "sensei_npc")
+
+
+func _on_dialogue_finished() -> void:
+	_busy = false
 
 
 func _boot() -> void:
@@ -427,6 +523,7 @@ func _delta(idx: int, axis: Vector3, deg: float) -> Quaternion:
 ## ⚠️ 卡通版素材里网格几乎全绑在 `head.x` 上，转 `head.x` 会带着**整个身体**动，
 ##    所以它的幅度压到 0.3°，看起来只是「整个人在轻轻呼吸」。
 func _process(delta: float) -> void:
+	_update_talk_range()
 	if _skel == null:
 		return
 	_t += delta

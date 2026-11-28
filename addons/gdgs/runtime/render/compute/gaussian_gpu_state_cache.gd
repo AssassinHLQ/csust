@@ -14,6 +14,8 @@ const WORKGROUP_SIZE := 512
 const RADIX := 256
 const PARTITION_DIVISION := 8
 const PARTITION_SIZE := PARTITION_DIVISION * WORKGROUP_SIZE
+## Large non-streamed scans duplicate all point data per resolution.
+const LARGE_SCAN_POINTS := 1_000_000
 const MAX_RENDER_STATES := 4
 const FLOATS_PER_SPLAT := 60
 const FLOATS_PER_CULLED_SPLAT := 12
@@ -163,7 +165,7 @@ func flush_pending_cleanup() -> void:
 	if _pending_gpu_cleanup:
 		cleanup_all()
 
-func get_or_create_render_state(texture_size: Vector2i):
+func get_or_create_render_state(texture_size: Vector2i, max_states: int = MAX_RENDER_STATES):
 	var state: RenderState = _render_states.get(texture_size, null)
 	if state == null:
 		state = RenderState.new()
@@ -175,7 +177,7 @@ func get_or_create_render_state(texture_size: Vector2i):
 		print("[gsplat] creating render state for %s (total states: %d)"
 			% [str(texture_size), _render_states.size()])
 	_touch_render_state(texture_size)
-	_enforce_render_state_cache_limit()
+	_enforce_render_state_cache_limit(max_states)
 	return state
 
 func mark_all_render_states_needs_gpu_rebuild() -> void:
@@ -665,8 +667,8 @@ func _touch_render_state(texture_size: Vector2i) -> void:
 		_render_state_lru.remove_at(existing_index)
 	_render_state_lru.push_back(texture_size)
 
-func _enforce_render_state_cache_limit() -> void:
-	while _render_state_lru.size() > MAX_RENDER_STATES:
+func _enforce_render_state_cache_limit(max_states: int) -> void:
+	while _render_state_lru.size() > max_states:
 		var stale_size = _render_state_lru[0]
 		_render_state_lru.remove_at(0)
 		var stale_state = _render_states.get(stale_size, null)

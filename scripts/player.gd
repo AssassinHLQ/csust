@@ -773,6 +773,62 @@ func set_flight_speed_scale(x: float) -> void:
 ## 载具起落时调用：true = 由机甲接管垂直运动。
 func set_flight_lock(on: bool) -> void:
 	_flight_lock = on
+	_flight_grounded = false
+	motion_mode = MOTION_MODE_FLOATING if on else MOTION_MODE_GROUNDED
+
+
+var _flight_grounded: bool = false
+
+
+func is_flight_grounded() -> bool:
+	return _flight_grounded if _flight_lock else is_on_floor()
+
+
+## Separate lift from the horizontal slide. A tighter margin leaves room to
+## climb along the facade while the horizontal sweep maintains the wall gap.
+const FLIGHT_LIFT_MARGIN: float = 0.0001
+
+
+func _move_flight(delta: float) -> void:
+	var vertical_speed: float = velocity.y
+	var vertical_motion: Vector3 = Vector3.UP * vertical_speed * delta
+	_flight_grounded = false
+	if not is_zero_approx(vertical_speed):
+		var lift_margin: float = minf(safe_margin, FLIGHT_LIFT_MARGIN)
+		var hit: KinematicCollision3D = move_and_collide(vertical_motion, false, lift_margin, false, 4)
+		if hit != null:
+			for index in hit.get_collision_count():
+				var normal: Vector3 = hit.get_normal(index)
+				_flight_grounded = _flight_grounded or (vertical_speed < 0.0 and normal.y >= cos(floor_max_angle))
+				if normal.dot(vertical_motion) < -0.0001:
+					vertical_speed = 0.0
+	var horizontal_motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	var before_slide: Vector3 = global_position
+	velocity.y = 0.0
+	move_and_slide()
+	if horizontal_motion.length_squared() > 0.000001 and before_slide.distance_squared_to(global_position) < 0.000001:
+		_recover_flight_slide(horizontal_motion)
+	velocity.y = vertical_speed
+
+
+## Concave seams can report the same contact repeatedly without moving. Project
+## onto the contact planes and try a tight sweep along the free direction.
+func _recover_flight_slide(motion: Vector3) -> void:
+	var away := Vector3.ZERO
+	for index in get_slide_collision_count():
+		var normal: Vector3 = get_slide_collision(index).get_normal()
+		if absf(normal.y) >= 0.4:
+			continue
+		normal.y = 0.0
+		normal = normal.normalized()
+		if motion.dot(normal) < 0.0:
+			motion = motion.slide(normal)
+		away += normal
+	if motion.length_squared() < 0.000001 or away.is_zero_approx():
+		return
+	var lift_margin: float = minf(safe_margin, FLIGHT_LIFT_MARGIN)
+	move_and_collide(away.normalized() * safe_margin * 2.0, false, lift_margin)
+	move_and_collide(motion, false, lift_margin)
 
 
 ## 现在垂直方向是不是被机甲接管（自检用）
@@ -936,7 +992,10 @@ func _physics_process(delta: float) -> void:
 			# 踏面上；但**相机是滑上去的**。
 			_step_lag = maxf(_step_lag - maxf(global_position.y - y0, 0.0), -STEP_LAG_MAX)
 		before = global_position
-	move_and_slide()
+	if _flight_lock:
+		_move_flight(delta)
+	else:
+		move_and_slide()
 	_blocked_last_frame = StepClimb.blocked(
 		global_position - before, horiz * delta)
 

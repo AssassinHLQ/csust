@@ -78,6 +78,25 @@ func _run() -> void:
 		Input.action_release("move_right")
 		_check(_player.global_position.x - before.x > 0.7,
 			"player can walk across the plaza after landing at %s" % position)
+	# Reproduce the stall against the city facade with simultaneous thrust.
+	_player.global_position = spawn
+	_player.velocity = Vector3.ZERO
+	_player.call("set_flight_lock", true)
+	Input.action_press("move_forward")
+	for frame in 94:
+		_player.velocity.y = 7.0
+		await _tick(1)
+	Input.action_release("move_forward")
+	_check(_player.global_position.y > 6.0 and _player.global_position.z > 2.1,
+		"mech can climb the facade without flying through its wall", _player.global_position)
+	var before_steer: Vector3 = _player.global_position
+	Input.action_press("move_right")
+	await _tick(42)
+	Input.action_release("move_right")
+	_check(_player.global_position.x - before_steer.x > 1.0,
+		"mech can steer sideways off the facade seam", _player.global_position)
+	_player.call("set_flight_lock", false)
+	_player.velocity = Vector3.ZERO
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/campus_splattransform/manifest.json"))
 	var points: Array[Vector3] = [Vector3(10, -.02, -57), Vector3(10, -.02, -60)]
 	for p in meta["access"]["bridge_points"]:

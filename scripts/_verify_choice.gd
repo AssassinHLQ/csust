@@ -36,7 +36,7 @@ func _make_steps() -> Array:
 				"then": [{"kind": "say", "who": "芹香", "text": "老板,看这套配置怎么样[TVT]"},
 					{"kind": "image", "path": "res://models/boss/tex/boss_body.png"}]},
 			{"text": "[观察了银行卡的余额,摇了摇头]", "value": 2,
-				"then": [{"kind": "say", "who": "芹香", "text": "……先看看也行，不着急买。"}]},
+				"then": [{"kind": "say", "who": "芹香", "text": "先看看也行，不着急买。"}]},
 		]},
 	]
 
@@ -84,7 +84,7 @@ func _run() -> void:
 	for _i in 30:
 		await process_frame
 	print("[choice] 选第 2 项后的正文=%s" % box.current_text())
-	_check(box.current_text().begins_with("……先看看也行"), "选第 2 项后芹香回一句「……先看看也行，不着急买。」")
+	_check(box.current_text().begins_with("先看看也行"), "选第 2 项后芹香回一句「先看看也行，不着急买。」")
 	box.advance()
 	for _i in 10:
 		await process_frame
