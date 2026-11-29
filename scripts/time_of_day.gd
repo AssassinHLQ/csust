@@ -17,8 +17,6 @@ extends Node
 
 const AUTOLOAD_NAME := "TimeOfDay"
 
-## 现实多少分钟 = 游戏内一天。设置面板以后可以改这个。
-const DEFAULT_DAY_MINUTES := 20.0
 
 ## 出生时刻（小时）。8 点 = 早晨，和现在的观感最接近。
 const START_HOUR := 8.0

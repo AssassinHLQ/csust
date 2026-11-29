@@ -109,6 +109,8 @@ func _run() -> void:
 	# 2026-10-20 晚：用户要求「帧率上限 / 3D 渲染缩放 / 抗锯齿 / 阴影质量」全部是
 	# **滑块**（不再是分段按钮），并且窗口模式里删掉「独占全屏」。
 	var rows: Dictionary = menu.get("_rows")
+	_check(not rows.has("companion_fire") and not rows.has("boss_attack"),
+		"玩家菜单不显示战斗测试开关")
 	var as_slider := true
 	var still_choice := ""
 	for key in ["resolution_scale", "fps_limit", "aa_mode", "shadow_quality"]:
@@ -172,7 +174,9 @@ func _run() -> void:
 	if err == OK:
 		_check(absf(float(cfg.get_value("settings", "fov", 0.0)) - 71.0) < 0.01,
 			"fov 已落盘（实测 %.1f）" % float(cfg.get_value("settings", "fov", 0.0)))
-		_check(cfg.has_section_key("settings", "companion_fire"), "开关型的项也落盘了")
+		_check(cfg.has_section_key("settings", "vsync"), "画面开关也落盘了")
+		_check(not cfg.has_section_key("settings", "companion_fire")
+			and not cfg.has_section_key("settings", "boss_attack"), "战斗测试开关只在本次运行生效")
 
 	print("\n========== 5. 恢复默认 ==========")
 	GameSettings.reset_all()

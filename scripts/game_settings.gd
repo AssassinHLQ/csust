@@ -28,30 +28,31 @@ const RD_MIN := 100.0
 const RD_MAX := 1000.0
 const RD_STEP := 100.0
 
+# Internal overrides for combat tests. The game always starts with both enabled.
+const COMBAT_TEST_DEFAULTS := {"companion_fire": true, "boss_attack": true}
+
 const DEFAULTS := {
 	"mouse_sensitivity": 0.0022,
 	"fov": 62.0,
 	"master_volume": 1.0,
-	"companion_fire": true,
-	"boss_attack": true,
 	# ── 画面：2026-10-20 用户要求 **不再用「一档画质全包」** ──
 	# 「画质不要这样子调，要单独调帧率、单独调分辨率、单独调抗锯齿之类的。」
 	# 于是原来的 `render_quality`（极致/高/中/低/省电，一档同时改缩放+SSAO+辉光+限帧）
 	# 被拆成下面这些**各自独立**的旋钮，互不覆盖。
 	"resolution_scale": 1.0,
-	"fps_limit": 60.0,
+	"fps_limit": 120.0,
 	"vsync": true,
 	"aa_mode": 0.0,
-	"shadow_quality": 3.0,
-	"ssao": true,
-	"glow": true,
+	"shadow_quality": 1.0,
+	"ssao": false,
+	"glow": false,
 	"ssr": false,
-	"fog": true,
+	"fog": false,
 	# ── 渲染距离（2026-10-22 用户计划第 2 条，参考 Minecraft）──
 	# 「渲染距离以外的物体、生物不加载（假如该物体或生物一部分包含在渲染距离内也需加载）」
 	# 界面上的滑块是**连续**的（1 m 一格，肉眼看就是无极），但生效值**按 100 m 分段**
 	# （100 / 200 / … / 1000），取整只发生在 `render_distance()` 一处。
-	"render_distance": 300.0,
+	"render_distance": 100.0,
 	# ── 全局 LOD 距离（2026-11-06）──
 	# 用户：「由于会加入大量资产，现在设置需要可以主动调节 lod 全局距离」。
 	#
@@ -63,11 +64,11 @@ const DEFAULTS := {
 	#
 	# ⚠️ 只对有 LOD 的模型有效。全项目 39 个 glb 里 38 个是 `meshes/generate_lods=true`，
 	#    只有 `Arisu.glb` 关着 —— 那个模型不受这个滑块影响。
-	"lod_threshold_px": 1.0,
+	"lod_threshold_px": 8.0,
 	# ── 一天有多长（时间系统，2026-11-04）──
 	# 游戏内 1 天 = 现实多少分钟。**0 = 时间不流动**（太阳钉在 8:00）。
 	# `scripts/time_of_day.gd` 每帧读这个值，滑完立刻生效，不用重启。
-	"day_minutes": 20.0,
+	"day_minutes": 24.0,
 	"window_mode": "maximized",
 	# ── 泼溅显存：离开泼溅场地就卸载、回去再重载（2026-11-06，2026-11-11 扩到校园）──
 	# 用户原话：「只在609内部开，出去直接释放显存，设置可以开关这个选项，
@@ -155,7 +156,6 @@ const SHADOW_OLD := ["off", "low", "medium", "high"]
 ## 降发热就必须连缩放一起掉；用户明确说不要这样。
 ##
 ## 每个键都**独立**落盘、独立生效（`game.gd::_apply_render` 里一个个读）。
-## 默认值对应以前的高档：原生缩放 + 60 fps + 无 AA + 高阴影 + SSAO/辉光/雾开。
 const WINDOW_CHOICES := ["windowed", "maximized", "fullscreen"]
 
 ## 离散型设置：值只能取列表里的那些。设置界面据此画**分段按钮**而不是滑块/开关。
@@ -174,8 +174,6 @@ const LABELS := {
 	"mouse_sensitivity": "鼠标灵敏度",
 	"fov": "视野 FOV",
 	"master_volume": "主音量",
-	"companion_fire": "同伴开火",
-	"boss_attack": "Boss 攻击",
 	"resolution_scale": "3D 渲染缩放",
 	"fps_limit": "帧率上限",
 	"vsync": "垂直同步",
@@ -238,16 +236,14 @@ static func value(key: String, fallback: Variant = null) -> Variant:
 		return _values[key]
 	if DEFAULTS.has(key):
 		return DEFAULTS[key]
-	return fallback
+	return COMBAT_TEST_DEFAULTS.get(key, fallback)
 
 
 static func set_value(key: String, v: Variant) -> void:
 	_ensure()
-	# ⚠️ `dev_mode` 是**运行时调试开关**（F3），不是用户在设置里调的项：
-	#    它没有 UI 行，也不应该被「恢复默认」清掉。所以这里放行它、
-	#    并跳过 `_save()` —— 下次开游戏不该自动进开发者模式。
-	if key == "dev_mode":
-		if _values.get(key) == v:
+	# Developer mode and combat test overrides are session-only.
+	if key == "dev_mode" or COMBAT_TEST_DEFAULTS.has(key):
+		if value(key) == v:
 			return
 		_values[key] = v
 		_emit(key, v)
@@ -462,6 +458,6 @@ static func _coerce(key: String, v: Variant) -> Variant:
 
 static func _save() -> void:
 	var cfg := ConfigFile.new()
-	for key in _values.keys():
+	for key in DEFAULTS.keys():
 		cfg.set_value(SECTION, key, _values[key])
 	cfg.save(PATH)
