@@ -77,8 +77,9 @@ var _root: Control
 var _page: Control
 var _slide: TextureRect
 var _slide_index := -1
-var _slide_requested := {}
-var _slide_cache := {}
+var _pending_slide: int = -1
+var _failed_slides: Dictionary[int, bool] = {}
+var _slide_cache: Dictionary[int, Texture2D] = {}
 var _black: ColorRect
 var _victory: VBoxContainer
 var _roll: VBoxContainer
@@ -271,17 +272,52 @@ func _build() -> void:
 
 
 func _request_slide(index: int) -> void:
-	if index < 0 or index >= SLIDES.size() or _slide_requested.has(index):
+	if _pending_slide != -1 or _slide_cache.has(index) or _failed_slides.has(index):
 		return
+	var path: String = SLIDES[index]
 	# 片尾图片来自用户桌面，直接读取常规图片格式，不依赖编辑器是否已经
 	# 完成 .import 扫描。这样新增的 JPG、PNG、WebP 在首次运行也能出现。
-	var image := Image.new()
-	if image.load(ProjectSettings.globalize_path(SLIDES[index])) == OK:
+	var image: Image = Image.new()
+	if FileAccess.file_exists(path) and image.load(ProjectSettings.globalize_path(path)) == OK:
 		_slide_cache[index] = ImageTexture.create_from_image(image)
-		_slide_requested[index] = true
+	elif ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+		_pending_slide = index
+	else:
+		_failed_slides[index] = true
+
+
+func _collect_slide(wanted: int) -> void:
+	if _pending_slide == -1:
 		return
-	if ResourceLoader.load_threaded_request(SLIDES[index], "Texture2D") == OK:
-		_slide_requested[index] = true
+	var path: String = SLIDES[_pending_slide]
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		var texture: Texture2D = ResourceLoader.load_threaded_get(path) as Texture2D
+		if texture == null:
+			_failed_slides[_pending_slide] = true
+		elif _pending_slide == wanted:
+			_slide_cache[_pending_slide] = texture
+	else:
+		_failed_slides[_pending_slide] = true
+	_pending_slide = -1
+
+
+static func _discard_slide_request(tree: SceneTree, path: String) -> void:
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await tree.process_frame
+		status = ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		ResourceLoader.load_threaded_get(path)
+
+
+func _release_slides() -> void:
+	_slide_cache.clear()
+	if _pending_slide != -1:
+		_discard_slide_request(get_tree(), SLIDES[_pending_slide])
+		_pending_slide = -1
 
 
 func _update_slide(seconds: float) -> void:
@@ -296,13 +332,15 @@ func _update_slide(seconds: float) -> void:
 			slide_progress = cursor / duration
 			break
 		cursor -= duration
+	var next_index: int = (index + 1) % SLIDES.size()
+	_collect_slide(index if index != _slide_index else next_index)
 	if index != _slide_index:
+		# Keep the displayed image until its replacement is ready.
+		for cached_index: int in _slide_cache.keys():
+			if cached_index != _slide_index and cached_index != index:
+				_slide_cache.erase(cached_index)
 		_request_slide(index)
-		if not _slide_cache.has(index):
-			if ResourceLoader.load_threaded_get_status(SLIDES[index]) != ResourceLoader.THREAD_LOAD_LOADED:
-				return
-			_slide_cache[index] = ResourceLoader.load_threaded_get(SLIDES[index]) as Texture2D
-		var texture := _slide_cache[index] as Texture2D
+		var texture: Texture2D = _slide_cache.get(index)
 		if texture == null:
 			return
 		var atlas := AtlasTexture.new()
@@ -315,9 +353,10 @@ func _update_slide(seconds: float) -> void:
 			size.x * (1.0 - crop.x - crop.z),
 			size.y * (1.0 - crop.y - crop.w))
 		_slide.texture = atlas
+		_slide_cache.erase(_slide_index)
 		_slide_index = index
 		_slide.show()
-		_request_slide((index + 1) % SLIDES.size())
+		_request_slide(next_index)
 	var image_size := _slide.texture.get_size()
 	var viewport_size := get_viewport().get_visible_rect().size
 	var axis := slide_axis(index, image_size, viewport_size)
@@ -424,6 +463,7 @@ func _finish_credits() -> void:
 	_skip.hide()
 	_slide.hide()
 	_slide.texture = null
+	_release_slides()
 	_end_card.show()
 	completed.emit()
 
@@ -461,4 +501,5 @@ func _restore_state() -> void:
 
 
 func _exit_tree() -> void:
+	_release_slides()
 	_restore_state()

@@ -71,6 +71,11 @@ func _run() -> void:
 			await process_frame
 		_check(ending._slide_index == i, "图片按顺序加载 %d" % (i + 1))
 		if ending._slide_index == i:
+			var next_index: int = (i + 1) % Ending.SLIDES.size()
+			var cached: Dictionary = ending._slide_cache
+			_check(cached.has(i) and cached.keys().all(func(index: int) -> bool:
+				return index == i or index == next_index),
+				"片尾仅缓存当前和下一张 %d" % (i + 1))
 			var atlas := ending._slide.texture as AtlasTexture
 			var crop := Ending.slide_crop(i)
 			_check(is_equal_approx(atlas.region.position.x, atlas.atlas.get_width() * crop.x)
@@ -135,6 +140,7 @@ func _run() -> void:
 	_check(ending._skip.visible, "播放5秒后才提供明确的跳过按钮")
 	ending._advance(ending._roll_duration)
 	_check(ending.phase == Ending.Phase.COMPLETE, "全部署名滚出后显示感谢与返回按钮")
+	_check(ending._slide_cache.is_empty() and ending._slide.texture == null, "显示感谢页时释放片尾图片")
 	_check(ending._roll.position.y + ending._roll.size.y <= 0.1, "最后一行没有提前消失")
 	ending.return_to_campus()
 	ending._advance(1.5)
