@@ -3,7 +3,6 @@
 [ext_resource type="PackedScene" uid="uid://cmq12mq1nbb58" path="res://models/esports_room/esports_room.glb" id="1_room"]
 [ext_resource type="Script" uid="uid://dig4dve3yue0u" path="res://scripts/esports_collision.gd" id="2_col"]
 [ext_resource type="Script" uid="uid://j8trgu0iogwv" path="res://scripts/esports_light.gd" id="3_light"]
-[ext_resource type="Script" uid="uid://mt1ypoul64ud" path="res://scripts/esports_lod.gd" id="4_lod"]
 [ext_resource type="PackedScene" path="res://scenes/esports_collision_baked.tscn" id="5_bakedcol"]
 [ext_resource type="Script" path="res://scripts/esports_storage_room.gd" id="6_storage"]
 
@@ -51,9 +50,6 @@ script = ExtResource("2_col")
 
 [node name="Lights" type="Node3D" parent="." unique_id=1264324162]
 script = ExtResource("3_light")
-
-[node name="Lod" type="Node3D" parent="." unique_id=736906184]
-script = ExtResource("4_lod")
 
 [node name="BakedCollision" parent="." unique_id=1404628984 instance=ExtResource("5_bakedcol")]
 
