@@ -4,10 +4,6 @@ extends Node
 const PATHS := [
 	"res://models/companions/Yuuka.glb",
 	"res://models/boss_pig/猪猪优香.fbx",
-	"res://models/boss_pig/tex/pig_halo.png",
-	"res://models/boss_pig/tex/pig_untitled1.png",
-	"res://models/boss_pig/tex/pig_nose.png",
-	"res://models/boss_pig/tex/pig_tail.png",
 ]
 var _pending: Array[String] = []
 var _resources: Array[Resource] = []

@@ -60,10 +60,10 @@ func _init() -> void:
 	model_path = "res://models/boss_pig/猪猪优香.fbx"
 	# 和场景里那只同一套贴图
 	texture_map = {
-		"Yuuka_Original_Halo_0Mat": "res://models/boss_pig/tex/pig_halo.png",
-		"材质": "res://models/boss_pig/tex/pig_untitled1.png",
-		"材质.001": "res://models/boss_pig/tex/pig_nose.png",
-		"材质.002": "res://models/boss_pig/tex/pig_tail.png",
+		"Yuuka_Original_Halo_0Mat": "res://models/boss_pig/uv/Yuuka_Original_Halo_0.png",
+		"材质": "res://models/boss_pig/uv/未标题-1.png",
+		"材质.001": "res://models/boss_pig/uv/鼻子.png",
+		"材质.002": "res://models/boss_pig/uv/尾巴.png",
 	}
 	collision_factors = Vector3(0.85, 0.8, 0.75)
 	height = 3.4
