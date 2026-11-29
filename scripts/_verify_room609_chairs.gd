@@ -1,5 +1,5 @@
 extends SceneTree
-## 验证 609 画室保存的 10 个独立盒碰撞。
+## 验证 609 画室保留但停用的 10 个独立盒碰撞。
 
 const EXPECTED_COUNT := 10
 const MIN_GAP := 0.11
@@ -32,8 +32,8 @@ func _run() -> void:
 	_check(scattered.get_child_count() == EXPECTED_COUNT, "场景里有 10 个散布碰撞体")
 	for node in scattered.get_children():
 		var collision := node as CollisionShape3D
-		_check(collision != null and collision.owner == game and not collision.disabled,
-			"%s 是保存且启用的碰撞节点" % node.name)
+		_check(collision != null and collision.owner == game and collision.disabled,
+			"%s 是保存但停用的碰撞节点" % node.name)
 		if collision == null or not (collision.shape is BoxShape3D):
 			continue
 		_check(not shapes.has(collision.shape), "%s 使用独立 BoxShape3D 资源" % collision.name)
