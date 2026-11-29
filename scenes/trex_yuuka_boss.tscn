@@ -9,6 +9,11 @@
 [node name="TrexYuuka" type="StaticBody3D"]
 script = ExtResource("1_trex")
 model_path = "res://models/boss/trex_yuuka_rigged.glb"
+texture_map = {
+"2501_other": "res://models/boss/trex_yuuka_rigged_other_BaseColor.png",
+"材质": "res://models/boss/tex/boss_body.png",
+"材质.001": "res://models/boss/tex/boss_mouth.png"
+}
 collision_mode = 1
 boot_distance = 60.0
 boot_max_wait = 20.0
