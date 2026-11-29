@@ -81,7 +81,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
         return report(L"无法写入启动日志。请把游戏放在可写目录。", log, probe);
     }
     CloseHandle(log_file);
-    std::wstring command = L"\"" + exe + L"\" --log-file \"" + log + L"\"";
+    std::wstring command = L"\"" + exe + L"\" --render-thread safe --log-file \"" + log + L"\" -- --pv-warmup=off";
+    if (probe) {
+        command += L" --no-capture";
+    }
     STARTUPINFOW startup = {};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_USESHOWWINDOW;
@@ -114,8 +117,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
             continue;
         }
         const bool ready = contents.find(u8"[TitleIntro] 载入完成") != std::string::npos;
-        if (!shown && !verify_hidden && ready) {
-            // Restore the window even when the initial show command was overridden by STARTUPINFO.
+        const bool opening = contents.find(u8"[Game] 开场 PV：开始") != std::string::npos;
+        if (!shown && !verify_hidden && (opening || ready)) {
+            // Let the game draw its own loading screen before waiting for the title.
             if (verify_window) {
                 shown = SetWindowPos(game.handle, nullptr, -4000, -4000, 960, 540,
                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | SWP_SHOWWINDOW);
@@ -123,7 +127,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
                 shown = ShowWindowAsync(game.handle, SW_SHOW);
             }
         }
-        if (ready && (verify_hidden || (shown && IsWindowVisible(game.handle)))) {
+        if ((verify_hidden && ready) ||
+            (shown && IsWindowVisible(game.handle) && (!verify_window || ready))) {
             result = 0;
             break;
         }

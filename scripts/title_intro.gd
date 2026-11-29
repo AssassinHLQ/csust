@@ -532,9 +532,16 @@ func _warm_up_shader() -> void:
 		if tex == null:
 			continue
 		probe.texture = tex
-		await get_tree().process_frame
-		if DisplayServer.get_name() != "headless":
-			await RenderingServer.frame_post_draw
+		if DisplayServer.get_name() == "headless":
+			await get_tree().process_frame
+			continue
+		var frame: int = Engine.get_frames_drawn()
+		var deadline: int = Time.get_ticks_msec() + 500
+		while Engine.get_frames_drawn() == frame and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		if Engine.get_frames_drawn() == frame:
+			# Hidden windows may stop drawing until the launcher shows them.
+			break
 	viewport.queue_free()
 
 
@@ -869,7 +876,7 @@ func _run_loading(poll: Callable) -> void:
 		tw2.tween_callback(func() -> void:
 			if _load_hint != null and is_instance_valid(_load_hint):
 				_load_hint.visible = false)
-	await _reveal_start_button()
+	_reveal_start_button()
 
 
 ## 世界就绪：把「开始游戏」弹出来（玩家不点就不往下走）。
@@ -891,7 +898,6 @@ func _reveal_start_button() -> void:
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _start_hint != null and is_instance_valid(_start_hint):
 		tw.tween_property(_start_hint, "modulate:a", 1.0, 0.5).set_delay(0.12)
-	await tw.finished
 	print("[TitleIntro] 载入完成，等玩家点「开始游戏」")
 
 
