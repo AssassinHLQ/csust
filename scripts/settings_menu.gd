@@ -146,8 +146,9 @@ func close() -> void:
 	is_open = false
 	_root.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	get_tree().paused = false
-	print("[SettingsMenu] 关闭：已恢复 + 重新捕获鼠标")
+	var dialogue: DialogueBox = get_node_or_null("../DialogueBox") as DialogueBox
+	get_tree().paused = dialogue != null and dialogue.is_active()
+	print("[SettingsMenu] 关闭：%s + 重新捕获鼠标" % ("对话仍在播放" if get_tree().paused else "已恢复"))
 	Sfx.play("ui_close")
 	opened_changed.emit(false)
 

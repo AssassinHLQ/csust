@@ -11,7 +11,7 @@ extends SceneTree
 ##   8. 语音（`@voice`）：名字规则、**没导入的文件也能解码**、开播 / 翻页停 /
 ##      缺文件静音 / 播完停 —— 造一段真 wav 播一遍（见 `_test_voice`）
 ##
-## 用法：godot --path <工程> --script res://scripts/_verify_story.gd -- --splat=off
+## 用法：godot --path <工程> --script res://scripts/_verify_story.gd -- --splat=off --bosses=all
 ##
 ## ⚠️ 必须带 `--splat=off`：第 4 节起会 instantiate 整个 game.tscn，
 ##    615 万点的泼溅会白白拖慢每一条用例。
@@ -46,6 +46,7 @@ func _run() -> void:
 	# 后面几节要场景（第 4 节要真字体，第 5/6 节要真节点）
 	var game: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
 	root.add_child(game)
+	current_scene = game
 	await _wait(30)
 
 	_test_template_file()
@@ -347,7 +348,13 @@ func _test_playback(game: Node) -> void:
 	_check(String(box.call("current_text")) == long_text,
 		"完整正文 %d 字" % String(box.call("current_text")).length())
 
+	var clock: Node = root.get_node("TimeOfDay")
+	var sun: DirectionalLight3D = game.get_node("Sun") as DirectionalLight3D
+	var starting_hour: float = clock.get("hours")
+	var starting_rotation: Vector3 = sun.rotation_degrees
 	await _wait(10)
+	_check(float(clock.get("hours")) > starting_hour and not sun.rotation_degrees.is_equal_approx(starting_rotation),
+		"对话暂停角色期间，时间与太阳角度继续变化")
 	var v := String(box.call("visible_text"))
 	_check(v.length() > 0 and v.length() < long_text.length(),
 		"打字机推进中：已打出 %d / %d 字" % [v.length(), long_text.length()])
@@ -432,9 +439,16 @@ func _test_playback(game: Node) -> void:
 	var before := int(box.call("current_index"))
 	menu.call("open")
 	_check(bool(menu.get("is_open")) and paused, "剧情播着也能开设置界面")
+	var menu_hour: float = clock.get("hours")
 	await _press_space()
 	_check(int(box.call("current_index")) == before,
 		"设置界面开着时空格**不会**翻剧情（还停在第 %d 步）" % before)
+	_check(float(clock.get("hours")) == menu_hour, "设置界面暂停昼夜系统")
+	menu.call("close")
+	await _wait(4)
+	_check(paused and bool(box.call("is_active")) and float(clock.get("hours")) > menu_hour,
+		"先关设置时仍暂停角色，日照恢复更新")
+	menu.call("open")
 	box.call("finish")
 	_check(paused, "菜单开着时剧情播完 → **不**解除暂停（交给菜单）")
 	_check(not bool(box.call("is_active")), "剧情确实已经结束")

@@ -66,17 +66,22 @@ var _scene: Node
 
 
 func _ready() -> void:
-	# 时间系统要在暂停菜单打开时也继续走？—— 不。暂停就停，符合直觉。
-	process_mode = Node.PROCESS_MODE_PAUSABLE
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_physics_process(false)
 
 
 func _process(delta: float) -> void:
+	_bind_if_needed()
+	if get_tree().paused:
+		# 对话冻结角色和战斗，日照继续。设置菜单仍会暂停日照。
+		var dialogue: DialogueBox = _scene.get_node_or_null("DialogueBox") as DialogueBox
+		var menu: Node = _scene.get_node_or_null("SettingsMenu")
+		if dialogue == null or not dialogue.is_active() or (menu != null and bool(menu.get("is_open"))):
+			return
 	var dm := effective_day_minutes()
 	# 0（或负数）= 时间不流动，太阳钉在原地
 	if dm > 0.001:
 		hours = fmod(hours + delta * 24.0 / (dm * 60.0), 24.0)
-	_bind_if_needed()
 	_apply()
 
 

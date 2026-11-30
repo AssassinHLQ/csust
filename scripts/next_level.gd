@@ -26,8 +26,6 @@ const PERF_KEY := KEY_F3
 const PERF_REFRESH := 0.2
 ## 帧耗时滑窗长度
 const PERF_WINDOW := 120
-## Begin building when the player leaves the workshop toward the town edge.
-const CAMPUS_APPROACH_Z: float = -12.0
 
 var _perf_layer: CanvasLayer
 ## 自由摄像头（F7 懒建；和 `game.gd::_toggle_free_cam()` 同一套）
@@ -88,11 +86,10 @@ static var _workshop_kei_departed := false
 @onready var _hud: CanvasLayer = $HUD
 @onready var _message: Label = $LevelUI/Message
 @onready var _fall: Area3D = $FallReset
-@onready var _campus: Node3D = get_node_or_null("Campus")
+@onready var _campus: SplatScene = get_node_or_null("Campus") as SplatScene
 
 ## 校园泼溅只在玩家出了大厅时才显示：大厅里墙体挡着，没必要付每帧的泼溅成本。
 var _campus_shown := false
-var _campus_requested: bool = false
 var _msg_tween: Tween
 
 ## ── 终局：三只霸王龙全部倒下 → 校园封锁 + 最终 BOSS（2026-11-13 用户）──
@@ -807,10 +804,7 @@ func _update_campus_visibility() -> void:
 		return
 	if _campus == null or _player == null:
 		return
-	if not _campus.has_method("is_ready") or not bool(_campus.call("is_ready")):
-		if not _campus_requested and (_player.global_position.z <= CAMPUS_APPROACH_Z or _player.global_position.y > 15.0):
-			_campus_requested = true
-			_campus.call("start")
+	if not _campus.is_ready():
 		return
 	var node := _campus.get("splat_node") as Node3D
 	if node == null:
@@ -913,10 +907,10 @@ func _maybe_enable_campus_ggs() -> void:
 		return
 	# 走 GGS 才挂 `CampusGGS`，并把 GDGS 那份藏起来/放掉（`campus_ggs.gd` 自己会处理）
 	if not _wants_campus_ggs():
-		var renderer := "gdgs_direct"
-		if is_instance_valid(_campus) and _campus.has_method("debug_state"):
-			renderer = str(_campus.call("debug_state").get("renderer", renderer))
-		print("[NextLevel] 校园泼溅：", renderer)
+		if is_instance_valid(_campus):
+			# 场景就绪时在后台解码，玩家在大厅时也会构建全量点云的 LOD 缓存。
+			_campus.force_start()
+			print("[NextLevel] 校园泼溅：", _campus.call("debug_state").get("renderer", "gdgs_direct"))
 		return
 	for a in OS.get_cmdline_user_args():
 		if a == "--ggs-campus=off" or a == "--no-ggs-campus":
