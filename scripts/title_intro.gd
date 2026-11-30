@@ -14,7 +14,7 @@ extends Node
 ## 主场景就是 `game.tscn`（`project.godot` 的 `run/main_scene`），一启动直接进第三人称，
 ## 中间没有可以挂演出的地方；本工程的老规矩又是不动 `project.godot`。所以这里依旧是
 ## **游戏场景内的一层 CanvasLayer**：零新场景、零配置改动，而且天然盖在 3D 世界上，
-## 先显示载入进度，等泼溅、角色及场景初始化完成后再播放图片，避免首图平移卡顿。
+## 第一张就绪的 PV 图片与加载进度同时显示，场景就绪后再显示开始按钮。
 ##
 ## ── 和调用方的分工 ──
 ## 本脚本只管「画面 + 进度条 + 开始按钮」，**加载本身不在这里做**。
@@ -156,6 +156,7 @@ func play(poll: Callable) -> void:
 	if _playing:
 		return
 	_playing = true
+	_prefetch_done = false
 	_media_ready = false
 	_slideshow_started = false
 	_ready_done = false
@@ -175,7 +176,7 @@ func play(poll: Callable) -> void:
 	# `Music.play("room609")`，不压住就会和 PV 音乐叠在一起。
 	Music.hold(true)
 	_music_held = true
-	# 预载与进度轮询并行。等待场景构建结束后才启动平移，首图不承担模型初始化。
+	# PV 和场景并行加载，任何一张图可用后就开始轮播。
 	_prepare_media()
 	await _run_loading(poll)
 	await _wait_for_start()
@@ -386,14 +387,13 @@ func _build_fallback() -> void:
 # ── PV 图片：横向缓慢平移 ────────────────────────────────────────────────
 
 ## 循环放图：按原有速度平移，每 5 秒切到下一张。
-func _start_slideshow() -> void:
-	if _slides.is_empty():
-		return
-	if _kind != "pv" and _kind != "frames":
+func _start_slideshow(first_slide: int) -> void:
+	if _slideshow_started or (_kind != "pv" and _kind != "frames"):
 		return
 	_slideshow_started = true
 	_slideshow_gen += 1
-	_loop_slides(_slideshow_gen)
+	_loop_slides(_slideshow_gen, first_slide)
+	print("[TitleIntro] PV 图片开始播放，耗时 %.2f s" % _seconds_since(_t_start))
 
 
 func _restart_slideshow() -> void:
@@ -414,7 +414,7 @@ func _warmup_disabled() -> bool:
 	return false
 
 
-## 预载与进度轮询并行，媒体准备完成后再允许首图平移。
+## 预载剩余图片，必要时显示渐变背景。绘制预热与开始按钮各走各的。
 func _prepare_media() -> void:
 	await _prefetch_slides()
 	if not _playing:
@@ -424,6 +424,8 @@ func _prepare_media() -> void:
 		_build_fallback()
 	_start_music()
 	_media_ready = true
+	if not _warmup_disabled():
+		await _warm_up_shader()
 
 
 func _prefetch_slides() -> void:
@@ -451,13 +453,15 @@ func _prefetch_slides() -> void:
 	await _finish_prefetch(want, t0)
 
 
-## 播放前收齐预载，每帧至多一张；超时跳过未完成项。
+## 每帧收取至多一张图片，首张就绪即播放；超时跳过未完成项。
 func _finish_prefetch(want: Array[int], t0: int) -> void:
 	while _playing and not want.is_empty() and float(Time.get_ticks_msec() - t0) / 1000.0 < PREFETCH_MAX_SEC:
 		await get_tree().process_frame
 		for i in want.duplicate():
 			if _collect_slide(i):
 				want.erase(i)
+				if _tex_cache[i] != null:
+					_start_slideshow(i)
 				# 每帧只取回一张，避免纹理集中上传。
 				break
 	var cost := float(Time.get_ticks_msec() - t0) / 1000.0
@@ -555,8 +559,8 @@ func _slide_texture(idx: int) -> Texture2D:
 	return null
 
 
-func _loop_slides(gen: int) -> void:
-	var i := 0
+func _loop_slides(gen: int, first_slide: int = 0) -> void:
+	var i: int = first_slide
 	while _playing and gen == _slideshow_gen and not _start_pressed and not _slides.is_empty():
 		# ★ 走缓存：预载过就是「取回来」，不再是主线程现场解码（见 `_tex_cache`）
 		var tex := _slide_texture(i)
@@ -856,11 +860,6 @@ func _run_loading(poll: Callable) -> void:
 			break
 		await get_tree().process_frame
 
-	# 世界初始化完成后才启动首图动画，避免首图承担模型构建的停顿。
-	if not _warmup_disabled():
-		await _warm_up_shader()
-	_start_slideshow()
-	print("[TitleIntro] 正片开始：世界与媒体就绪，等待 %.2f s" % _seconds_since(_t_start))
 	_disp_ratio = 1.0
 	_apply_bar()
 	_ready_done = true

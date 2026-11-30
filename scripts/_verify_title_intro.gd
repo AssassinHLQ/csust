@@ -66,12 +66,12 @@ func _run() -> void:
 	var slides: Array = probe.call("_pv_slides")
 	print("  PV 目录里的图：%d 张" % slides.size())
 	var expected: Array[String] = []
-	for file in DirAccess.get_files_at("res://_arisu_captures/_shots"):
-		if file.get_extension().to_lower() == "png":
-			expected.append("res://_arisu_captures/_shots/" + file)
+	for file: String in DirAccess.get_files_at(TitleIntroScript.PV_DIR):
+		if file.get_extension().to_lower() in TitleIntroScript.IMAGE_EXTS:
+			expected.append(TitleIntroScript.PV_DIR.path_join(file))
 	expected.sort()
 	_check(not slides.is_empty() and slides == expected,
-		"播放列表与 _shots 实际 PNG 完全一致、按文件名排序（%d 张）" % slides.size())
+		"播放列表与 PV 目录一致，按文件名排序（%d 张）" % slides.size())
 	var loaded := 0
 	for p in slides:
 		if probe.call("_load_texture", p) != null:
@@ -86,7 +86,7 @@ func _run() -> void:
 		_check(mp3 != null and mp3.loop, "音乐已设循环播放（能在开始界面听完整首）")
 
 	_check(int(probe.call("slide_count")) == expected.size(),
-		"开场报告的图片数量与截图目录一致")
+		"开场报告的图片数量与 PV 目录一致")
 	var mat: ShaderMaterial = probe.call("_slide_material")
 	_check(mat != null and mat.shader != null
 		and mat.shader.code.contains("sharpen"),
@@ -110,6 +110,11 @@ func _run() -> void:
 			"ready": bool(state["ready"]), "names": names}
 	var pending: Variant = intro.call("play", poll)
 	await process_frame
+	var backdrop: Control = intro.get_node_or_null("TitleIntro/Root/Backdrop") as Control
+	_check(await _wait_until(func() -> bool:
+		return backdrop != null and backdrop.get_node_or_null("Slide") is TextureRect, 10.0),
+		"609 尚未就绪时已挂上 PV 图片")
+	_check(not bool(intro.call("is_start_ready")), "播放图片时开始按钮仍等待 609")
 	# play 会先异步预载纹理；等音乐启动才检查播放阶段的状态。
 	_check(await _wait_until(func() -> bool:
 		return bool(intro.call("has_music")), 10.0), "后台预载完成并开始播放")
