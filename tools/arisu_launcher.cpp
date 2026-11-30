@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <initializer_list>
 #include <string>
 
 namespace {
@@ -66,12 +67,29 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
     }
     const std::wstring module_path(module, length);
     const std::wstring directory = module_path.substr(0, module_path.find_last_of(L"\\/"));
-    const std::wstring exe = directory + L"\\arisu.exe";
+    const std::wstring exe = directory + L"\\arisu.bin";
     const std::wstring pack = directory + L"\\arisu.pck";
     const std::wstring log = directory + L"\\" + log_name;
     if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES ||
         GetFileAttributesW(pack.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        return report(L"请把启动游戏.exe、arisu.exe 和 arisu.pck 放在同一目录。", log, probe);
+        return report(L"请把启动游戏.exe、arisu.bin 和 arisu.pck 放在同一目录。", log, probe);
+    }
+
+    const std::wstring data = directory + L"\\_userdata";
+    if (!CreateDirectoryW(data.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+        return report(L"无法在游戏目录创建 _userdata。请把游戏放在可写目录。", log, probe);
+    }
+    const DWORD data_attributes = GetFileAttributesW(data.c_str());
+    if (data_attributes == INVALID_FILE_ATTRIBUTES || !(data_attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (data_attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        return report(L"_userdata 必须是游戏目录下的普通文件夹。", log, probe);
+    }
+    // Godot creates user:// and initializes caches before project scripts run.
+    // These settings are local to this launcher and its child process.
+    for (const auto *variable : {L"APPDATA", L"LOCALAPPDATA", L"TEMP", L"TMP"}) {
+        if (!SetEnvironmentVariableW(variable, data.c_str())) {
+            return report(L"无法设置游戏数据目录。", log, probe);
+        }
     }
 
     // Claim the log before creating the process so a stale log cannot satisfy the readiness check.

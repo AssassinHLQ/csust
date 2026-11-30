@@ -25,7 +25,7 @@ func _run() -> void:
 	var collision := world.get_node("CampusCollision") as Node3D
 	_check(collision.scene_file_path == "res://scenes/campus_splattransform.tscn", "production uses refined scan")
 	_check(collision.global_transform.is_equal_approx(Transform3D.IDENTITY), "world coordinates are not transformed twice")
-	_check(collision.get_child_count() == 33 and collision.has_node("ScanBoundary") and collision.has_node("CampusBridgeExtension"), "31 scan tiles, historical bridge and outline guard installed")
+	_check(collision.get_child_count() == 32 and collision.has_node("ScanBoundary"), "31 scan tiles and outline guard installed")
 	_check((world.get_node("CampusFloor/Collision") as CollisionShape3D).disabled, "flat fallback disabled")
 	_check((world.get_node("CampusFloor/Collision").shape as BoxShape3D).size == Vector3(575.6, 80, 483.4), "arena footprint retained")
 	_check(is_equal_approx(float(world.get_node("Player").safe_margin), .004), "campus player uses 4 mm collision margin")

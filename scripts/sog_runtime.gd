@@ -132,7 +132,7 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 	if cache_mode != "off":
 		source_stamp = _source_stamp(sog_path)
 		cache_path = _cache_path(sog_path, source_stamp, count if count < source_count else 0)
-		if cache_mode != "refresh":
+		if cache_mode != "refresh" and not cache_path.is_empty():
 			var cached := _read_cache(cache_path, count, source_stamp, progress)
 			if bool(cached.get("ok", false)):
 				archive.close()
@@ -294,7 +294,7 @@ static func load_sog(sog_path: String, opts: Dictionary = {}) -> Dictionary:
 	var resource := _make_resource(count, blob, xyz, aabb_min, aabb_max)
 
 	# ---- 写缓存（不影响本次结果）----
-	if cache_mode != "off":
+	if not cache_path.is_empty():
 		_emit(progress, "cache", 0, 1)
 		_write_cache(cache_path, count, source_stamp, blob, xyz, center)
 		_emit(progress, "cache", 1, 1)
@@ -331,7 +331,7 @@ static func cache_info(sog_path: String) -> Dictionary:
 	if not bool(meta.get("ok", false)):
 		return {"exists": false}
 	var path := _cache_path(sog_path, _source_stamp(sog_path))
-	return {"exists": FileAccess.file_exists(path), "path": path, "info": meta["info"]}
+	return {"exists": not path.is_empty() and FileAccess.file_exists(path), "path": path, "info": meta["info"]}
 
 
 static func clear_cache() -> int:
@@ -554,11 +554,7 @@ static func _cache_path(source: String, stamp: Dictionary, sampled_count: int = 
 	var key := "%s-%s-%s" % [source.get_file().get_basename(), str(stamp["size"]), str(stamp["mtime"])]
 	if sampled_count > 0:
 		key += "-sample%d" % sampled_count
-	var path := CacheDir.file_for(CACHE_SUBDIR, "%s.gdgsrt" % key)
-	if path.is_empty():
-		# 没有可写缓存目录：给一个必然不存在的路径，让上层走「无缓存」分支
-		return "user://splat_cache/%s.gdgsrt" % key
-	return path
+	return CacheDir.file_for(CACHE_SUBDIR, "%s.gdgsrt" % key)
 
 
 static func _write_cache(path: String, count: int, stamp: Dictionary, blob: PackedByteArray, xyz: PackedVector3Array, center: Vector3) -> void:

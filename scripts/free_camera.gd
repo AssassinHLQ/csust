@@ -447,8 +447,10 @@ func capture_4k() -> void:
 		var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 		var base_name := "4k_%s_%03d" % [stamp, _shot_index]
 		_shot_index += 1
-		path = dir.path_join(base_name + ".png")
-		var err := img.save_png(path)
+		var err := ERR_CANT_CREATE
+		if not dir.is_empty():
+			path = dir.path_join(base_name + ".png")
+			err = img.save_png(path)
 		if err != OK:
 			push_warning("[FreeCam] 4K 截图保存失败（错误 %d）：%s" % [err, path])
 			path = ""
@@ -478,27 +480,19 @@ func capture_4k() -> void:
 		_show_toast("4K 截图已保存：%s" % path.get_file())
 
 
-## 截图目录：优先项目里的 `_arisu_captures/_shots/`（开发期方便翻）；
-## 导出版游戏 res:// 不可写，自动退回 `user://screenshots/`。
+## 截图只写到游戏目录，编辑器运行时使用项目目录。
 func _shots_dir() -> String:
 	if not _shots_dir_cache.is_empty():
 		return _shots_dir_cache
-	var project := ProjectSettings.globalize_path("res://")
-	if not project.is_empty():
-		var d := project.path_join("_arisu_captures").path_join("_shots")
-		if DirAccess.make_dir_recursive_absolute(d) == OK:
-			var probe := d.path_join(".write_test")
-			var f := FileAccess.open(probe, FileAccess.WRITE)
-			if f != null:
-				f.store_string("ok")
-				f.close()
-				DirAccess.remove_absolute(probe)
-				_shots_dir_cache = d
-				return d
-	var u := ProjectSettings.globalize_path("user://").path_join("screenshots")
-	DirAccess.make_dir_recursive_absolute(u)
-	_shots_dir_cache = u
-	return u
+	var game_dir := OS.get_executable_path().get_base_dir()
+	if OS.has_feature("editor"):
+		game_dir = ProjectSettings.globalize_path("res://")
+	var directory := game_dir.path_join("_arisu_captures").path_join("_shots")
+	if not DirAccess.dir_exists_absolute(directory) and DirAccess.make_dir_recursive_absolute(directory) != OK:
+		push_warning("[FreeCam] 无法创建截图目录：%s" % directory)
+		return ""
+	_shots_dir_cache = directory
+	return _shots_dir_cache
 
 
 ## 机位参数另存一份：以后想复现同一张图，照这个机位摆就行。

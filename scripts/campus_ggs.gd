@@ -102,10 +102,7 @@ func _window_bin(slot: int) -> String:
 	if _window_bin_a.is_empty():
 		_window_bin_a = CacheDir.file_for(CACHE_SUBDIR, "campus_window_a.bin")
 		_window_bin_b = CacheDir.file_for(CACHE_SUBDIR, "campus_window_b.bin")
-		if _window_bin_a.is_empty():
-			# 缓存不可用：退回 user://，至少还能跑
-			_window_bin_a = "user://campus_window_a.bin"
-			_window_bin_b = "user://campus_window_b.bin"
+
 	return _window_bin_a if slot == 0 else _window_bin_b
 ## 多久重新评估一次窗口（秒）。每帧排 97 个块没必要。
 const WINDOW_POLL := 0.5
@@ -1223,6 +1220,8 @@ func _chunk_entry(nm: String) -> Dictionary:
 ##    正式路径走 `_start_window_write()` + 后台线程，不再阻塞主线程。
 func _write_window(names: PackedStringArray) -> int:
 	var dst := _window_bin(0)
+	if dst.is_empty():
+		return false
 	var f := FileAccess.open(dst, FileAccess.WRITE)
 	if f == null:
 		push_error("[campus_ggs] 写不了 %s" % dst)
@@ -1330,6 +1329,8 @@ func _start_window_write(names: PackedStringArray) -> bool:
 		return false
 	# 双缓冲：写另一槽，当前渲染的那份不动
 	_write_path = _window_bin(1) if _window_slot == 0 else _window_bin(0)
+	if _write_path.is_empty():
+		return false
 	_write_mutex.lock()
 	_write_bytes = 0
 	_write_failed = false

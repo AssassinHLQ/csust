@@ -111,7 +111,8 @@ func _run() -> void:
 	var campus := world.get_node("CampusCollision") as Node3D
 	_check(campus.global_transform.is_equal_approx(Transform3D.IDENTITY),
 		"campus scan collision keeps its baked world coordinates")
-	_check(campus.has_node("CampusBridgeExtension") and world.has_node("CampusBridge/Collision"), "historical bridge collision is installed")
+	_check(not campus.has_node("CampusBridgeExtension") and not world.has_node("CampusBridge"),
+		"blue and yellow bridge and its base are absent")
 	var carrier := _player.get_node("Arisu/CarrierForm")
 	var town_start := Vector3(0, -.02, -25)
 	var campus_start := Vector3(-62, 5.1, -155)
