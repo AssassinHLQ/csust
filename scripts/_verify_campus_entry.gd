@@ -40,8 +40,8 @@ func _run() -> void:
 	root.add_child(world)
 	_player = world.get_node("Player") as CharacterBody3D
 	await _tick(8)
-	var scoreboard := world.get_node_or_null("Scoreboard") as Label3D
-	_check(scoreboard != null and not scoreboard.visible, "target count label hidden")
+	for node_name: String in ["Target1", "Target2", "Target3", "Scoreboard", "Goal", "ExitDoor"]:
+		_check(not world.has_node(node_name), "legacy target challenge node removed: " + node_name)
 	_check(not world.has_node("CampusGround") and not world.has_node("CampusPlinth"),
 		"opaque campus floor and skirt are absent")
 	var plaza_mesh := world.get_node("Plaza/Mesh") as MeshInstance3D
@@ -108,11 +108,13 @@ func _run() -> void:
 		"lantern base extends through the roof under its outer ring")
 	await _verify_town_obstacles(town)
 	await _verify_campus_gate(town)
-	var campus := world.get_node("CampusCollision")
+	var campus := world.get_node("CampusCollision") as Node3D
+	_check(campus.global_transform.is_equal_approx(Transform3D.IDENTITY),
+		"campus scan collision keeps its baked world coordinates")
 	_check(campus.get_node_or_null("CampusBridgeExtension") == null, "blue and yellow bridge is gone")
 	var carrier := _player.get_node("Arisu/CarrierForm")
 	var town_start := Vector3(0, -.02, -25)
-	var campus_start := Vector3(-62, 6.58, -155)
+	var campus_start := Vector3(-62, 5.1, -155)
 	_player.global_position = town_start + Vector3.UP * .1
 	await _tick(60)
 	preload("res://scripts/mech_state.gd").set_carrier_for_test(true)

@@ -19,7 +19,6 @@
 [ext_resource type="PackedScene" path="res://scenes/scene_gate.tscn" id="4_gate"]
 [ext_resource type="Script" uid="uid://dm2fk6l7uaqgw" path="res://scripts/settings_menu.gd" id="5_settings"]
 [ext_resource type="PackedScene" path="res://scenes/renaissance_town.tscn" id="6_town"]
-[ext_resource type="Script" uid="uid://jk6hyvped6dl" path="res://scripts/target.gd" id="7_target"]
 [ext_resource type="PackedScene" path="res://scenes/campus_venue.tscn" id="8_campus"]
 [ext_resource type="Texture2D" uid="uid://csdfilmb4p6bp" path="res://assets/sky/sky_pink.jpg" id="11_sky_preview"]
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform.tscn" id="14_campusmesh_upper"]
@@ -81,52 +80,11 @@ emission_enabled = true
 emission = Color(1, 0.25, 0.16, 1)
 emission_energy_multiplier = 2.4
 
-[sub_resource type="BoxShape3D" id="Shape_exit_door"]
-size = Vector3(0.32, 6, 5)
-
-[sub_resource type="BoxMesh" id="Mesh_exit_door"]
-size = Vector3(0.32, 6, 5)
-
-[sub_resource type="BoxMesh" id="Mesh_exit_stripe"]
-size = Vector3(0.36, 1, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_target"]
-albedo_color = Color(0.78, 0.13, 0.11, 1)
-roughness = 0.55
-
 [sub_resource type="BoxShape3D" id="Shape_campus_floor"]
 size = Vector3(575.6, 80, 483.4)
 
 [sub_resource type="BoxShape3D" id="Shape_fall"]
 size = Vector3(1400, 4, 1400)
-
-[sub_resource type="BoxShape3D" id="Shape_target"]
-size = Vector3(0.9, 0.9, 0.3)
-
-[sub_resource type="BoxMesh" id="Mesh_target"]
-size = Vector3(0.9, 0.9, 0.3)
-
-[sub_resource type="TorusMesh" id="Mesh_target_ring"]
-inner_radius = 0.22
-outer_radius = 0.34
-rings = 32
-ring_segments = 8
-
-[sub_resource type="BoxShape3D" id="Shape_goal"]
-size = Vector3(2.6, 1.8, 2.6)
-
-[sub_resource type="CylinderMesh" id="Mesh_pad"]
-top_radius = 1.15
-bottom_radius = 1.15
-height = 0.04
-radial_segments = 40
-
-[sub_resource type="StandardMaterial3D" id="Mat_pad_off"]
-albedo_color = Color(0.34, 0.07, 0.06, 1)
-roughness = 0.6
-emission_enabled = true
-emission = Color(0.55, 0.08, 0.06, 1)
-emission_energy_multiplier = 0.35
 
 [node name="NextLevel" type="Node3D" unique_id=1995589797]
 script = ExtResource("1_level")
@@ -192,26 +150,6 @@ cast_shadow = 0
 mesh = SubResource("Mesh_carpet")
 surface_material_override/0 = SubResource("Mat_pad_on")
 
-[node name="ExitDoor" type="StaticBody3D" parent="." unique_id=425399599]
-transform = Transform3D(1, 0, 0, 0, 0.62, 0, 0, 0, 0.9, 3.25, 2.41, -7.95)
-
-[node name="Collision" type="CollisionShape3D" parent="ExitDoor" unique_id=1777086683]
-shape = SubResource("Shape_exit_door")
-
-[node name="Mesh" type="MeshInstance3D" parent="ExitDoor" unique_id=379123335]
-mesh = SubResource("Mesh_exit_door")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="StripeA" type="MeshInstance3D" parent="ExitDoor" unique_id=478080982]
-transform = Transform3D(1, 0, 0, 0, 0.25, 0, 0, 0, 5, -0.18, -1.6, 0)
-mesh = SubResource("Mesh_exit_stripe")
-surface_material_override/0 = SubResource("Mat_target")
-
-[node name="StripeB" type="MeshInstance3D" parent="ExitDoor" unique_id=51958220]
-transform = Transform3D(1, 0, 0, 0, 0.25, 0, 0, 0, 5, -0.18, 1.7, 0)
-mesh = SubResource("Mesh_exit_stripe")
-surface_material_override/0 = SubResource("Mat_target")
-
 [node name="CampusFloor" type="StaticBody3D" parent="." unique_id=903352283]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -40.02, -316.7)
 
@@ -232,6 +170,7 @@ preload_on_gate = false
 auto_start = false
 
 ; 校园使用原生分块扫描碰撞。CampusFloor 保留终局范围，碰撞已禁用。
+; Scan collision tiles are baked in world coordinates. Keep this instance at identity.
 [node name="CampusCollision" parent="." unique_id=378990923 instance=ExtResource("14_campusmesh_upper")]
 
 [node name="TrexBossA" parent="." unique_id=2052977263 instance=ExtResource("16_trex")]
@@ -267,90 +206,6 @@ attack_range = 28.0
 display_name = "经典霸王龙优香"
 height = 10.5
 respawn_on_death = false
-
-[node name="Scoreboard" type="Label3D" parent="." unique_id=482871532]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 4.1, 7.6)
-visible = false
-pixel_size = 0.008
-modulate = Color(0.08, 0.07, 0.06, 1)
-outline_modulate = Color(0.72, 0.12, 0.1, 1)
-text = "目标 3 / 3"
-font_size = 96
-outline_size = 26
-
-[node name="Target1" type="StaticBody3D" parent="." unique_id=824604656]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 2.6, -7.55)
-script = ExtResource("7_target")
-respawn_time = 9999.0
-
-[node name="Collision" type="CollisionShape3D" parent="Target1" unique_id=1773359420]
-shape = SubResource("Shape_target")
-
-[node name="Mesh" type="MeshInstance3D" parent="Target1" unique_id=249880408]
-mesh = SubResource("Mesh_target")
-surface_material_override/0 = SubResource("Mat_target")
-
-[node name="Ring" type="MeshInstance3D" parent="Target1" unique_id=906281334]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0.17)
-cast_shadow = 0
-mesh = SubResource("Mesh_target_ring")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="Target2" type="StaticBody3D" parent="." unique_id=1533234286]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, -6.55)
-script = ExtResource("7_target")
-respawn_time = 9999.0
-
-[node name="Collision" type="CollisionShape3D" parent="Target2" unique_id=1533479543]
-shape = SubResource("Shape_target")
-
-[node name="Mesh" type="MeshInstance3D" parent="Target2" unique_id=1300489500]
-mesh = SubResource("Mesh_target")
-surface_material_override/0 = SubResource("Mat_target")
-
-[node name="Ring" type="MeshInstance3D" parent="Target2" unique_id=574011585]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0.17)
-cast_shadow = 0
-mesh = SubResource("Mesh_target_ring")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="Target3" type="StaticBody3D" parent="." unique_id=1129483772]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.55, 11, 0)
-script = ExtResource("7_target")
-respawn_time = 9999.0
-
-[node name="Collision" type="CollisionShape3D" parent="Target3" unique_id=2132674004]
-shape = SubResource("Shape_target")
-
-[node name="Mesh" type="MeshInstance3D" parent="Target3" unique_id=2028073993]
-mesh = SubResource("Mesh_target")
-surface_material_override/0 = SubResource("Mat_target")
-
-[node name="Ring" type="MeshInstance3D" parent="Target3" unique_id=722203344]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0.17)
-cast_shadow = 0
-mesh = SubResource("Mesh_target_ring")
-surface_material_override/0 = SubResource("Mat_target_ring")
-
-[node name="Goal" type="Area3D" parent="." unique_id=792365566]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 12, -4.9)
-collision_layer = 0
-monitoring = false
-
-[node name="Collision" type="CollisionShape3D" parent="Goal" unique_id=611569348]
-shape = SubResource("Shape_goal")
-
-[node name="Pad" type="MeshInstance3D" parent="Goal" unique_id=1825952058]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.69, 0)
-cast_shadow = 0
-mesh = SubResource("Mesh_pad")
-surface_material_override/0 = SubResource("Mat_pad_off")
-
-[node name="Light" type="OmniLight3D" parent="Goal" unique_id=999528610]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0.6)
-light_color = Color(1, 0.25, 0.16, 1)
-light_energy = 0.6
-omni_range = 6.0
 
 [node name="SpawnPoint" type="Marker3D" parent="." unique_id=1109593396]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.55, 5.2)
