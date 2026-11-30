@@ -53,7 +53,7 @@ var _telegraph_mat: StandardMaterial3D
 ## 根节点只沿水平面移动，保持校园出生高度；不追踪玩家的飞行高度，也不做障碍碰撞查询。
 ## `collision_mask = 0` 让移动不受世界实体影响；保留 collision layer 1 供玩家攻击命中。
 ## `_busy` 期间仍停下完成攻击动作。
-@export var chase_speed := 16.0
+@export var chase_speed := 8.0
 ## 每秒最多转多少度
 @export var chase_turn_speed := 240.0
 ## 走到离玩家这么近就停下开打

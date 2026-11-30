@@ -7,7 +7,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://scripts/_verify_trex_chase.gd -- --splat=off
 
 const BOSS := "TrexBossA"
-## 水平追击速度 16 m/s。
+## 水平追击速度 8 m/s。
 const RUN_FRAMES := 90
 
 var _pass := 0
@@ -186,7 +186,7 @@ func _run() -> void:
 		flight_rise, horizontal_start, horizontal_end, boss.collision_mask, boss.collision_layer])
 	_check(absf(flight_rise) < 0.5,
 		"玩家在高处时霸王龙仍保持地面高度（垂直位移 %.2f m）" % flight_rise)
-	_check(horizontal_end < horizontal_start - 5.0,
+	_check(horizontal_end < horizontal_start - 3.0,
 		"玩家在高处时霸王龙仍沿水平面追近（%.1f → %.1f m）" % [horizontal_start, horizontal_end])
 	_check(boss.collision_mask == 0 and boss.collision_layer == 1,
 		"穿障碍移动且仍可被玩家攻击命中")
