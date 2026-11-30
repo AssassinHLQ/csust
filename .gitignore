@@ -189,6 +189,10 @@ __pycache__/
 #   授权未核实，只允许本地学习演示，不随仓库分发。
 /assets/plana_frames_c/
 
+# Local release assets generated from the companion PNG sequences.
+/assets/companion_video/*.ogv
+/assets/companion_video/*.ogv.uid
+
 # ── 电脑里阿洛娜 / 普拉娜的**中文配音**（2026-11-13）──
 #
 # 用本机 GPT-SoVITS v2pro 生成（脚本 `_tools/gen_companion_voice.py`），

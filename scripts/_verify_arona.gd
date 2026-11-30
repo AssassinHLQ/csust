@@ -61,11 +61,7 @@ func _run() -> void:
 	# 「不是新开一个界面」→ 终端本身必须还在、还可见
 	_check(bool(term.visible), "终端没有隐藏（不是切页面）")
 
-	# 素材真的载进来了
-	var anim: FrameAnim = term.get("_comp_anim")
-	_check(anim != null, "拿到逐帧动画对象")
-	var n := anim.count() if anim != null else 0
-	_check(n > 300, "阿洛娜序列帧已载入（%d 帧）" % n)
+	_check(_clip_is_playing(term, "arona"), "阿洛娜首套视频已载入并循环播放")
 
 	# ── 1b. 配音（GPT-SoVITS 生成，见 `_tools/gen_companion_voice.py`）──
 	var player: AudioStreamPlayer = term.get("_voice")
@@ -78,18 +74,13 @@ func _run() -> void:
 		"配音流有效（%.2f s）" % (stream.get_length() if stream != null else 0.0))
 	_check(_voice_files_ok(), "每个角色当前台词都有对应配音文件")
 
-	# ── 1c. 两版素材轮换（用户 2026-11-13：「现在要两个 arona」）──
-	_check(term.companion_clips() == 2, "ARONA 挂了两版素材（%d）" % term.companion_clips())
-	var dir_a := String(term.get("_comp_dir"))
-	_check(dir_a.ends_with("/arona_frames"), "第一次叫出来是第 1 版（%s）" % dir_a)
+	_check(term.companion_clips() == 3, "ARONA 有三套视频")
 	await _cmd("arona")
-	_check(term.companion_variant() == 1,
-		"再叫一次自动换第 2 版（实际第 %d 版）" % (term.companion_variant() + 1))
-	var dir_b := String(term.get("_comp_dir"))
-	_check(dir_b.ends_with("/arona_frames_b"), "第 2 版目录正确（%s）" % dir_b)
-	var anim_b: FrameAnim = term.get("_comp_anim")
-	_check(anim_b != null and anim_b.count() > 100,
-		"第 2 版帧已载入（%d 帧）" % (anim_b.count() if anim_b != null else 0))
+	_check(term.companion_variant() == 1 and _clip_is_playing(term, "arona_b"),
+		"再叫一次自动换第 2 版")
+	await _cmd("arona 3")
+	_check(term.companion_variant() == 2 and _clip_is_playing(term, "arona_c"),
+		"点名播放阿洛娜第 3 版")
 	# 点名也认：`arona 1` 回第 1 版
 	await _cmd("arona 1")
 	_check(term.companion_variant() == 0,
@@ -152,7 +143,7 @@ func _run() -> void:
 	_check(typed_before == "sudo", "输入行里已经有 `sudo`")
 	_check(typed_after == "sudo", "同伴插话后输入行没被踩掉（`%s`）" % typed_after)
 	var bar := String(term.last_line())
-	_check(bar.begins_with("alice@arisu:") and bar.contains("sudo"),
+	_check(bar.begins_with("%s@%s:" % [ArchTerminal.USER, ArchTerminal.HOST]) and bar.contains("sudo"),
 		"提示符那行还带着玩家敲的字（`%s`）" % bar.strip_edges())
 
 	# ── 6. Tab 也能翻页（不占打字键位，空格留给命令）──
@@ -199,14 +190,14 @@ func _run() -> void:
 	_check(String(term.get("_voice_path")).contains("/plana/"),
 		"换人之后配音也换成了普拉娜的（%s）" % String(term.get("_voice_path")))
 
-	# ── 8b. 普拉娜也是两版 ──
-	_check(term.companion_clips() == 2, "PLANA 挂了两版素材（%d）" % term.companion_clips())
-	_check(term.companion_variant() == 0, "第一次是第 1 版")
+	_check(term.companion_clips() == 3, "PLANA 有三套视频")
+	_check(term.companion_variant() == 0 and _clip_is_playing(term, "plana"), "第一次播放第 1 版")
 	await _cmd("plana")
-	_check(term.companion_variant() == 1,
-		"再叫一次自动换第 2 版（实际第 %d 版）" % (term.companion_variant() + 1))
-	_check(String(term.get("_comp_dir")).ends_with("/plana_frames_b"),
-		"第 2 版目录正确（%s）" % String(term.get("_comp_dir")))
+	_check(term.companion_variant() == 1 and _clip_is_playing(term, "plana_b"),
+		"再叫一次自动换第 2 版")
+	await _cmd("plana 3")
+	_check(term.companion_variant() == 2 and _clip_is_playing(term, "plana_c"),
+		"点名播放普拉娜第 3 版")
 	await _wait(12)
 	await _shot("02b_plana_clip2")
 
@@ -215,7 +206,7 @@ func _run() -> void:
 	# ── 9. dismiss 收起 ──
 	await _cmd("dismiss")
 	await _wait(6)
-	_check(not term.companion_active(), "dismiss 把同伴收走")
+	_check(not term.companion_active() and term.get("_comp_video") == null, "dismiss 停止并释放视频")
 	_check(term.companion_name() == "", "收走之后名字为空")
 	_check(String(term.get("_voice_path")) == "", "收走之后配音也停了")
 
@@ -232,6 +223,13 @@ func _run() -> void:
 
 # ── 工具 ──────────────────────────────────────────────────────────────────────
 
+func _clip_is_playing(term: ArchTerminal, clip: String) -> bool:
+	var player: VideoStreamPlayer = term.get("_comp_video") as VideoStreamPlayer
+	return player != null and player.stream != null and player.is_playing() and player.loop \
+		and player.stream.resource_path.ends_with("/" + clip + ".ogv") \
+		and player.size.x > 0.0 and player.size.y > 0.0
+
+
 ## 两个角色的**每一句**台词都得有对应配音文件（台词改了没重跑生成脚本 = 缺）。
 func _voice_files_ok() -> bool:
 	var total := 0
@@ -242,7 +240,7 @@ func _voice_files_ok() -> bool:
 			for i in cnt:
 				var p := "res://assets/companion_voice/%s/%s_%02d.wav" % [who, group, i]
 				total += 1
-				if not FileAccess.file_exists(p):
+				if not FileAccess.file_exists(p) and not ResourceLoader.exists(p):
 					print("    缺配音：%s" % p)
 					return false
 	print("    配音文件 %d 个都在" % total)

@@ -1,13 +1,5 @@
 extends SceneTree
-## 独立验收：`PlanaPage` 能不能正确逐帧播放抠像素材。
-##
-## ⚠️ 为什么要「独立」：`game.gd:105` 里 `preload("res://scripts/title_intro.gd")`，
-##    而那个文件当时正被**另一个会话**改到一半（缩进语法错）⇒ 任何加载 `game.tscn`
-##    的探针都会连带失败。所以这里**不碰 game.tscn**，直接实例化 PlanaPage
-##    （尺寸照抄屏幕 SubViewport 的 1280×720），把「帧序列 + 播放 + 界面」验掉。
-##    终端→页面的接线等 title_intro 修好后另跑一次端到端。
-##
-##   godot --path . --script res://scripts/_verify_plana.gd -- --no-capture
+## 验证普拉娜独立页面的视频和对话。
 
 const OFF := preload("res://scripts/offscreen_window.gd")
 const VP := Vector2i(1280, 720)
@@ -24,7 +16,7 @@ func _run() -> void:
 	await OFF.apply(self, Vector2i(900, 720))
 	for _i in 3:
 		await process_frame
-	print("═══ 普拉娜逐帧播放 · 独立验收 ═══\n")
+	print("═══ 普拉娜视频播放 · 独立验收 ═══\n")
 
 	var page := PlanaPage.new()
 	page.name = "PlanaPage"
@@ -35,45 +27,17 @@ func _run() -> void:
 	await _wait(4)
 	page.size = Vector2(VP)
 
-	var n := page.frame_count()
-	_check(n > 100, "帧序列已列出（%d 帧）" % n)
-	if n == 0:
-		print("  !! 缺 assets/plana_frames/*.png —— 用 ffmpeg 重新生成")
-		_summary()
-		quit(1)
-		return
-
 	page.open()
 	await _wait(4)
 	_check(page.visible, "open() 之后可见")
-
-	# 播放：帧号要前进
-	var f0 := int(page.get("_frame_i"))
-	await _wait(20)
-	var f1 := int(page.get("_frame_i"))
-	_check(f1 != f0, "帧号在前进（%d → %d）" % [f0, f1])
-
-	# 纹理真的读进来了（缓存里应有东西）
-	var cache: Dictionary = page.get("_cache")
-	_check(cache.size() > 0, "已缓存纹理 %d 张" % cache.size())
-	var tex_ok := false
-	for k in cache.keys():
-		var t = cache[k]
-		if t != null and t is Texture2D and (t as Texture2D).get_size().x > 0:
-			tex_ok = true
-			print("  样本帧 %s: %s" % [str(k), str((t as Texture2D).get_size())])
-			break
-	_check(tex_ok, "纹理是有效的 Texture2D")
-
-	# 缓存上限：跑久一点不该无限增长
-	await _wait(180)
-	var cache2: Dictionary = page.get("_cache")
-	_check(cache2.size() <= PlanaPage.CACHE_MAX,
-		"缓存受控（%d ≤ %d）" % [cache2.size(), PlanaPage.CACHE_MAX])
-
-	# 循环：跑过一整轮后帧号仍在范围内
-	var idx := int(page.get("_frame_i"))
-	_check(idx >= 0 and idx < n, "帧号在 0..%d 内（当前 %d）" % [n - 1, idx])
+	var video: VideoStreamPlayer = page.get("_video") as VideoStreamPlayer
+	_check(video != null and video.stream != null and video.is_playing(), "视频已开始播放")
+	if video != null:
+		_check(video.loop and video.material is ShaderMaterial, "循环播放并使用透明度着色器")
+		_check(video.get_video_texture().get_width() > 0 and video.size.x > 0.0, "视频纹理和布局有效")
+		var began: float = video.stream_position
+		await create_timer(0.3).timeout
+		_check(video.stream_position > began, "视频播放时间前进")
 
 	# 台词打字
 	var ty0 := float(page.get("_typed"))
@@ -97,10 +61,10 @@ func _run() -> void:
 	page.feed(e)
 	await _wait(3)
 	_check(not page.visible, "Esc 关闭")
-	_check((page.get("_cache") as Dictionary).is_empty(), "关闭时释放纹理缓存")
+	_check(page.get("_video") == null, "关闭时释放视频播放器")
 
 	_summary()
-	quit(0)
+	quit(0 if _fail == 0 else 1)
 
 
 func _wait(n: int) -> void:

@@ -148,9 +148,7 @@ func _ready() -> void:
 	_font = _pick_font()
 	_cjk_font = _pick_cjk_font()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 立绘是把 720 宽的帧图**缩小**画进来的（`draw_texture_rect`），必须显式开
-	# 线性过滤，否则会出锯齿 / 块状边（用户 2026-11-13：「画质怎么变差了」）。
-	# 文字不受影响：字形是 1:1 画的，不做缩放采样。
+	resized.connect(_layout_companion_video)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_voice = AudioStreamPlayer.new()
 	_voice.name = "Voice"
@@ -207,7 +205,7 @@ func uses_mono_font() -> bool:
 
 
 func _process(delta: float) -> void:
-	# 同伴（阿洛娜 / 普拉娜）要逐帧动、还要自己说话 —— 交给那一节处理
+	# 同伴台词自动推进，视频由 VideoStreamPlayer 播放。
 	_process_companion(delta)
 	_blink_t += delta
 	if _matrix_active:
@@ -891,8 +889,8 @@ func _days_in_month(year: int, month: int) -> int:
 # 所以这里不做独立页面：同伴就是终端自己的一块绘制区域（右半屏半透明压板 + 立绘），
 # 台词用 `_push_line()` 打进终端正文流里 —— 和 `ls`/`neofetch` 的输出并排。
 #
-# 素材是绿幕视频抠出来的序列帧（见 `_tools/fetch_arona_frames.ps1` /
-# `fetch_plana_frames.ps1`），用 `FrameAnim` 环形缓冲播放，不会一次性吃掉几百 MB 显存。
+# 视频右半帧存放透明度遮罩，由 CompanionVideo 在终端界面合成。
+const CompanionVideo := preload("res://scripts/companion_video.gd")
 #
 # ── 台词里的设定（用户 2026-11-12 定的）──
 # 他把平板借给爱丽丝玩 → 爱丽丝解 BL、刷 Magisk、装 Arch → 所以桌边没有主机和电源
@@ -904,8 +902,7 @@ const COMPANIONS := {
 		#   ① `arona_frames`   全身 · UP 香草BA《公益绿幕素材》
 		#   ② `arona_frames_b` 半身木偶（举白纸盒）· UP 忧郁的优_《阿罗娜木偶》
 		#   ③ `arona_frames_c` 全身木偶（纸飞机+伞）· UP 沉迷爱丽丝《绿幕素材分享（阿洛娜木偶）》
-		"dirs": ["res://assets/arona_frames", "res://assets/arona_frames_b", "res://assets/arona_frames_c"],
-		"fps": 12.0,
+		"clips": ["arona", "arona_b", "arona_c"],
 		"name": "ARONA",
 		"color": Color(0.55, 0.82, 1.0),
 		"open": [
@@ -934,8 +931,7 @@ const COMPANIONS := {
 		#   ① `plana_frames`   半身带裙 · UP 瞿糸《依旧送送送，普拉娜绿幕素材》
 		#   ② `plana_frames_b` 近景头肩（光环）· UP 星冻qwq《普拉娜自己取》
 		#   ③ `plana_frames_c` 全身木偶（伞）· UP 优香体重100kg《普拉娜木偶绿幕素材》
-		"dirs": ["res://assets/plana_frames", "res://assets/plana_frames_b", "res://assets/plana_frames_c"],
-		"fps": 15.0,
+		"clips": ["plana", "plana_b", "plana_c"],
 		"name": "PLANA",
 		"color": Color(0.82, 0.76, 1.0),
 		"open": [
@@ -982,10 +978,9 @@ const VOICE_DIR := "res://assets/companion_voice"
 const VOICE_DB := -2.0
 
 var _comp := ""                       # 当前同伴（""=没有）
-var _comp_anim: FrameAnim = null
-## 当前用的是这个角色的第几版素材（0 起），以及它对应的目录
+var _comp_video: CompanionVideo
+## 当前用的是这个角色的第几版素材（0 起）。
 var _comp_var := 0
-var _comp_dir := ""
 ## 每个角色下一次叫出来用第几版（`arona` 连叫两次会在两版之间轮换）
 var _comp_pick := {}
 var _comp_line := 0
@@ -1015,7 +1010,7 @@ func companion_variant() -> int:
 
 ## 当前角色一共有几版素材
 func companion_clips() -> int:
-	return Array(COMPANIONS[_comp]["dirs"]).size() if companion_active() else 0
+	return Array(COMPANIONS[_comp]["clips"]).size() if companion_active() else 0
 
 
 ## 把某个同伴叫到屏幕右半屏。
@@ -1029,37 +1024,41 @@ func summon(who: String, want := -1) -> void:
 	if not COMPANIONS.has(who):
 		return
 	var data: Dictionary = COMPANIONS[who]
-	var dirs: Array = data["dirs"]
-	if dirs.is_empty():
+	var clips: Array = data["clips"]
+	if clips.is_empty():
 		return
 	var v := want
 	if v < 0:
 		v = int(_comp_pick.get(who, 0))
-		_comp_pick[who] = (v + 1) % dirs.size()
-	v = clampi(v, 0, dirs.size() - 1)
-	var dir := String(dirs[v])
-	if _comp != who or _comp_dir != dir:
+		_comp_pick[who] = (v + 1) % clips.size()
+	v = clampi(v, 0, clips.size() - 1)
+	if _comp != who or _comp_var != v:
 		# 换人 / 换版本：把上一个的动画放掉、把上一个的台词声音停掉
 		_stop_voice()
-		if _comp_anim != null:
-			_comp_anim.clear()
+		_stop_companion_video()
 		_comp = who
 		_comp_var = v
-		_comp_dir = dir
-		_comp_anim = FrameAnim.new()
-		var n: int = _comp_anim.load_dir(dir, float(data["fps"]))
+		var video := CompanionVideo.new()
+		add_child(video)
+		var clip_id: String = clips[v]
+		var video_ready: bool = video.play_clip(clip_id)
+		if video_ready:
+			_comp_video = video
+			_layout_companion_video()
+		else:
+			video.queue_free()
 		_comp_line = 0
 		_comp_in_open = true
 		_comp_timer = 0.0
-		var clip := "clip %d/%d" % [v + 1, dirs.size()]
-		if n == 0:
+		var clip: String = "clip %d/%d" % [v + 1, clips.size()]
+		if not video_ready:
 			# 缺素材也要说清楚，别静默当没发生
-			_comp_push([["[%s] frames missing: %s" % [String(data["name"]), dir],
+			_comp_push([["[%s] video missing: %s" % [String(data["name"]), clip_id],
 				RED]])
 		else:
-			_comp_push([["[%s] mounted on /dev/tty0  (%d frames, %s)"
-				% [String(data["name"]), n, clip], Color(data["color"])]])
-			_comp_push([["  Enter / Tab = next line    dismiss = unmount    `%s 1|2` = pick clip"
+			_comp_push([["[%s] mounted on /dev/tty0  (%s)"
+				% [String(data["name"]), clip], Color(data["color"])]])
+			_comp_push([["  Enter / Tab = next line    dismiss = unmount    `%s 1|2|3` = pick clip"
 				% who, DIM]])
 			_comp_push([])
 	# 说话
@@ -1072,13 +1071,18 @@ func dismiss() -> void:
 		return
 	var nm := companion_name()
 	_comp = ""
-	_comp_dir = ""
 	_stop_voice()
-	if _comp_anim != null:
-		_comp_anim.clear()
-		_comp_anim = null
+	_stop_companion_video()
 	_comp_push([["[%s] unmounted." % nm, DIM]])
 	queue_redraw()
+
+
+func _stop_companion_video() -> void:
+	if _comp_video != null:
+		_comp_video.stop()
+		_comp_video.hide()
+		_comp_video.queue_free()
+		_comp_video = null
 
 
 ## 说下一句：先把「开场」说完，然后进「循环」池
@@ -1231,7 +1235,7 @@ func _comp_rect() -> Rect2:
 
 
 func _draw_companion() -> void:
-	if not companion_active() or _comp_anim == null:
+	if not companion_active():
 		return
 	var r := _comp_rect()
 	# ── 压板：把右半屏的系统文字遮掉（用户要「遮住系统」）──
@@ -1242,27 +1246,21 @@ func _draw_companion() -> void:
 		var a := 0.62 + 0.30 * f
 		draw_rect(Rect2(r.position.x + r.size.x * f, r.position.y,
 			r.size.x / float(steps) + 1.0, r.size.y), Color(BG, a))
-	# ── 立绘：等比缩放到高度，贴右下 ──
-	var tex := _comp_anim.texture()
-	if tex == null:
+
+
+func _layout_companion_video() -> void:
+	if _comp_video == null:
 		return
-	var ts := tex.get_size()
-	if ts.y <= 0.0:
-		return
-	var h := r.size.y * 0.99
-	var w := h * (ts.x / ts.y)
-	if w > r.size.x * 0.95:
-		w = r.size.x * 0.95
-		h = w * (ts.y / ts.x)
-	draw_texture_rect(tex, Rect2(r.end.x - w - 4.0, r.end.y - h, w, h), false)
+	var panel: Rect2 = _comp_rect()
+	var bounds := Rect2(panel.end - Vector2(panel.size.x * 0.95 + 4.0, panel.size.y * 0.99),
+		panel.size * Vector2(0.95, 0.99))
+	_comp_video.fit_in(bounds, Vector2.ONE)
 
 
 ## 同伴能动起来 / 会自己说话，所以 `_process` 要一直跑
 func _process_companion(delta: float) -> void:
 	if not companion_active():
 		return
-	if _comp_anim != null and _comp_anim.advance(delta):
-		queue_redraw()
 	_comp_timer += delta
 	if _comp_timer >= COMP_LINE_GAP:
 		_comp_next()
