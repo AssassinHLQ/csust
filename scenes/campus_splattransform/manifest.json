@@ -9079,6 +9079,68 @@
 		-564.0
 	],
 	"partial": false,
+	"precision": {
+		"method": "SplatTransform 3.11.2 local feature bake and hole-free terrain blending",
+		"pitch_fits": [
+			{
+				"center_xz": [
+					-195,
+					-260
+				],
+				"half_extents_m": [
+					33,
+					17
+				],
+				"height_plane_relative_to_center": [
+					0.005803165256961861,
+					-0.01592584762152313,
+					1.4682764675234403
+				],
+				"native_shell_bias_m": 0.2899,
+				"support_observations": 1157,
+				"voxel_m": 0.14
+			},
+			{
+				"center_xz": [
+					161,
+					-198
+				],
+				"half_extents_m": [
+					26,
+					13
+				],
+				"height_plane_relative_to_center": [
+					0.003913518984646215,
+					-0.019837476472250686,
+					3.6780380101722088
+				],
+				"native_shell_bias_m": 0.1634,
+				"support_observations": 841,
+				"voxel_m": 0.14
+			},
+			{
+				"center_xz": [
+					156,
+					-347
+				],
+				"half_extents_m": [
+					30,
+					16
+				],
+				"height_plane_relative_to_center": [
+					0.005135378509122202,
+					-0.017585990219795497,
+					-0.008559173927449181
+				],
+				"native_shell_bias_m": 0.1313,
+				"support_observations": 2115,
+				"voxel_m": 0.14
+			}
+		],
+		"source": "res://splatdata/school_raw.sogdata",
+		"terrain_grid_m": 0.5,
+		"tower_voxel_m": 0.12
+	},
 	"tile_m": 96.0,
 	"tiles": [
 		{
@@ -9506,7 +9568,7 @@
 			"relaxation_max_m": 0.25,
 			"seconds": 9.09522370000195,
 			"simplification_error_m": 0.125,
-			"triangles": 106906.0,
+			"triangles": 133843.0,
 			"voxel_m": 0.25,
 			"walking_surface_triangles_before_simplification": 74934.0
 		},
@@ -9806,7 +9868,7 @@
 		],
 		"role": "Clear the town gate and its walkable approach from scan collision only."
 	},
-	"triangles": 2521318.0,
+	"triangles": 2548255.0,
 	"voxel_m": 0.25,
 	"walking_surface": {
 		"gaussian_sigma_cells": 2.0,
