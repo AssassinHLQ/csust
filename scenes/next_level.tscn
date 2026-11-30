@@ -217,7 +217,7 @@ target_spawn = "MondrianGate2F"
 gate_id = "ConstructivistReturn"
 title = "返回 · 蒙德里安大楼"
 prompt = "按 F 返回"
-hint = "走近这扇门，按 F 返回第一场景（蒙德里安大楼）"
+hint = "按F返回第一场景"
 arrival_offset = Vector3(-3, 0.05, 1.3)
 
 [node name="Player" parent="." unique_id=1280127304 instance=ExtResource("2_player")]
