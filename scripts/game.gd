@@ -791,11 +791,14 @@ func _ready() -> void:
 		# 标题卡 → 剧情。`await` 是关键：标题卡淡出之后画面才干净，
 		# 剧情接上去才不会和黑幕打架（两边都在 fades，叠起来会闪）。
 		await _play_title_intro()
-		_play_opening()
+		await _play_opening()
+		# 标题界面会放开光标。开场结束后将鼠标控制交给玩家。
+		_player.capture_gameplay_mouse()
 
 
 ## 东侧三块已经露出来过（成交后只翻一次 `visible`，之后就关掉心跳）
 var _east_rooms_done := false
+var _default_music_empty_frames := 0
 
 ## ⚠️ 2026-11-10 使用者：「为什么每次切回场景都要播放这个落地动画?」
 ##
@@ -995,7 +998,7 @@ func _play_opening() -> void:
 		if a.begins_with("--story="):
 			path = a.substr(8)
 			explicit = true
-	var box := get_node_or_null("DialogueBox")
+	var box: DialogueBox = get_node_or_null("DialogueBox") as DialogueBox
 	if box == null:
 		push_warning("[Game] 场景里没有 DialogueBox，跳过开场剧情")
 		return
@@ -1011,7 +1014,7 @@ func _play_opening() -> void:
 		print("[Game] %s 不存在，改用目录里排序第一份：%s" % [OPENING_STORY, alt])
 		path = alt
 	# 别在这一帧就开演 —— 等画面真的出来（见 `_wait_world_then_play()`）
-	_wait_world_then_play(box, path)
+	await _wait_world_then_play(box, path)
 
 
 ## 等「画面真的出来了」再开演。
@@ -1028,7 +1031,7 @@ func _play_opening() -> void:
 ## —— 超时就照常开演，最多回到「边加载边念」的老样子，不会卡死。
 const OPENING_WAIT_MAX := 10.0
 
-func _wait_world_then_play(box: Node, path: String) -> void:
+func _wait_world_then_play(box: DialogueBox, path: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
 	while true:
@@ -1044,7 +1047,8 @@ func _wait_world_then_play(box: Node, path: String) -> void:
 	await RenderingServer.frame_post_draw
 	print("[Game] 开场剧情：等画面 %.1f s / %d 帧（泼溅 %s）→ 开演" % [
 		waited, frames, "就绪" if _splats_ready() else "还没就绪（等超时了）"])
-	box.call("play_file", path)
+	if box.play_file(path) and box.is_active():
+		await box.finished
 
 
 ## 场上所有泼溅都**解码完了**？（没有泼溅 / `--splat=off` / 解码失败也算）

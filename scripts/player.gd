@@ -351,8 +351,7 @@ func _ready() -> void:
 	# → 两道闸：
 	#   ① 探针 / 自检一律带 `--no-capture`（写在 `--` 之后），**根本不收鼠标**；
 	#   ② 正常启动时，只有窗口**已经拿到焦点**才收 —— 后台起来的窗口不该动用户的鼠标。
-	if _may_capture():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	capture_gameplay_mouse()
 	# 出生朝向：相机绕角 0 → 相机在角色背后（+Z 侧）往场地深处（-Z）看，
 	# 靶区（z = -3 … -16）正好在画面正前方，角色背对镜头面朝靶区。
 	# 这就是「一进场就能看见靶子」的初始视角。
@@ -429,15 +428,19 @@ func _setup_face_fill() -> void:
 ## 菜单开着的时候不收：那正是它故意 `MOUSE_MODE_VISIBLE` 的状态。
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
-		var tree := get_tree()
-		if tree != null and not tree.paused and _may_capture():
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		capture_gameplay_mouse()
 	# 失去焦点（Alt+Tab、点任务栏、被别的窗口盖住）→ **立刻放开鼠标**，
 	# 否则鼠标被困在游戏里，任务栏都点不动（用户 2026-10-21 报的就是这个）。
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT \
 			or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func capture_gameplay_mouse() -> void:
+	var tree: SceneTree = get_tree()
+	if tree != null and not tree.paused and _may_capture():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## 能不能收鼠标：带 `--no-capture` 的探针/自检永远不收；
