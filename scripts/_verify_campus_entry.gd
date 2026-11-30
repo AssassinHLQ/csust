@@ -107,11 +107,12 @@ func _run() -> void:
 	_check(drum_shape.points[0].y + drum.position.y < 45.4,
 		"lantern base extends through the roof under its outer ring")
 	await _verify_town_obstacles(town)
+	await _verify_campus_gate(town)
 	var campus := world.get_node("CampusCollision")
 	_check(campus.get_node_or_null("CampusBridgeExtension") == null, "blue and yellow bridge is gone")
 	var carrier := _player.get_node("Arisu/CarrierForm")
 	var town_start := Vector3(0, -.02, -25)
-	var campus_start := Vector3(-62, 5.1, -155)
+	var campus_start := Vector3(-62, 6.58, -155)
 	_player.global_position = town_start + Vector3.UP * .1
 	await _tick(60)
 	preload("res://scripts/mech_state.gd").set_carrier_for_test(true)
@@ -201,6 +202,31 @@ func _verify_town_obstacles(town: Node3D) -> void:
 		Input.action_release("move_back")
 		_check(end.z - town.to_local(_player.global_position).z > 1.0, "mech can retreat from the facade", end)
 	_player.call("set_flight_lock", false)
+
+
+func _verify_campus_gate(town: Node3D) -> void:
+	_place_at_town(town, Vector3(0.0, 0.12, 72.0))
+	_face_town(town, Vector3.BACK)
+	await _tick(25)
+	Input.action_press("move_forward")
+	for frame in 750:
+		if town.to_local(_player.global_position).z >= 94.5:
+			break
+		await _tick(1)
+	Input.action_release("move_forward")
+	var campus_position: Vector3 = town.to_local(_player.global_position)
+	_check(campus_position.z >= 94.5 and _player.is_on_floor(),
+		"player walks through the town gate onto the scanned campus", campus_position)
+	_face_town(town, Vector3.FORWARD)
+	Input.action_press("move_forward")
+	for frame in 750:
+		if town.to_local(_player.global_position).z <= 73.0:
+			break
+		await _tick(1)
+	Input.action_release("move_forward")
+	var town_position: Vector3 = town.to_local(_player.global_position)
+	_check(town_position.z <= 73.0 and _player.is_on_floor(),
+		"player walks back through the town gate", town_position)
 
 
 func _place_at_town(town: Node3D, at: Vector3) -> void:

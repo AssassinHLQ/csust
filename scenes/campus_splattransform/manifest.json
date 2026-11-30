@@ -1,6 +1,6 @@
 {
 	"access": {
-		"boundary_triangles": 118258.0,
+		"boundary_triangles": 117944,
 		"grid_m": 0.5,
 		"grid_origin_xz": [
 			-288.0,
@@ -9644,7 +9644,7 @@
 			"relaxation_max_m": 0.25,
 			"seconds": 6.08310139999958,
 			"simplification_error_m": 0.125,
-			"triangles": 79018.0,
+			"triangles": 78885,
 			"voxel_m": 0.25,
 			"walking_surface_triangles_before_simplification": 62730.0
 		},
@@ -9667,7 +9667,7 @@
 			"relaxation_max_m": 0.25,
 			"seconds": 11.0916854999959,
 			"simplification_error_m": 0.125,
-			"triangles": 82979.0,
+			"triangles": 82762,
 			"voxel_m": 0.25,
 			"walking_surface_triangles_before_simplification": 72150.0
 		},
@@ -9736,7 +9736,7 @@
 			"relaxation_max_m": 0.25,
 			"seconds": 0.546811799998977,
 			"simplification_error_m": 0.125,
-			"triangles": 2854.0,
+			"triangles": 2639,
 			"voxel_m": 0.25,
 			"walking_surface_triangles_before_simplification": 1337.0
 		},
@@ -9759,7 +9759,7 @@
 			"relaxation_max_m": 0.25,
 			"seconds": 1.01082920000772,
 			"simplification_error_m": 0.125,
-			"triangles": 7967.0,
+			"triangles": 7750,
 			"voxel_m": 0.25,
 			"walking_surface_triangles_before_simplification": 6696.0
 		},
@@ -9789,11 +9789,24 @@
 		{
 			"name": "ScanBoundary",
 			"role": "outline guard",
-			"triangles": 118258
+			"triangles": 117944
 		}
 	],
 	"tool": "@playcanvas/splat-transform 3.11.2",
-	"triangles": 2522414.0,
+	"town_gate_opening": {
+		"max": [
+			3.34999990463257,
+			8.30000019073486,
+			-74.5
+		],
+		"min": [
+			-3.34999990463257,
+			-0.300000011920929,
+			-99.5999984741211
+		],
+		"role": "Clear the town gate and its walkable approach from scan collision only."
+	},
+	"triangles": 2521318.0,
 	"voxel_m": 0.25,
 	"walking_surface": {
 		"gaussian_sigma_cells": 2.0,

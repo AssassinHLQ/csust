@@ -4,6 +4,19 @@
 [ext_resource type="PackedScene" uid="uid://dhjhgqwqlqmar" path="res://models/renaissance_town/town_restored.glb" id="2_44vnd"]
 [ext_resource type="PackedScene" path="res://scenes/renaissance_town_collision.tscn" id="3_44vnd"]
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_gate_walkway"]
+size = Vector3(6.7, 0.8, 22.27)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gate_walkway"]
+size = Vector3(6.7, 0.8, 22.27)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gate_walkway"]
+albedo_color = Color(0.3, 0.285, 0.265, 1)
+roughness = 0.92
+emission_enabled = true
+emission = Color(0.3, 0.285, 0.265, 1)
+emission_energy_multiplier = 0.3
+
 [node name="RenaissanceTown" type="Node3D" unique_id=2112283910]
 
 [node name="TownModel" parent="." unique_id=1755756144 instance=ExtResource("1_town")]
@@ -11,3 +24,15 @@
 [node name="RestoredMasonry" parent="." unique_id=1945044071 instance=ExtResource("2_44vnd")]
 
 [node name="TownCollision" parent="." unique_id=2120515060 instance=ExtResource("3_44vnd")]
+
+[node name="CampusGateWalkway" type="StaticBody3D" parent="."]
+position = Vector3(0, 1.29, 85.55)
+rotation = Vector3(-0.158, 0, 0)
+collision_mask = 0
+
+[node name="Collision" type="CollisionShape3D" parent="CampusGateWalkway"]
+shape = SubResource("BoxShape3D_gate_walkway")
+
+[node name="Mesh" type="MeshInstance3D" parent="CampusGateWalkway"]
+mesh = SubResource("BoxMesh_gate_walkway")
+material_override = SubResource("StandardMaterial3D_gate_walkway")
