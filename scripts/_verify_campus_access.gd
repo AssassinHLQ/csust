@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless acceptance of the real player at scan boundaries.
+## Headless acceptance of the real player on the access bridge and scan guards.
 const SCENE := "res://scenes/campus_splattransform.tscn"
 var _world: Node3D
 var _player: CharacterBody3D
@@ -71,8 +71,23 @@ func _run() -> void:
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_access))
 	if meta.has("access"):
 		meta = meta["access"]
-	_check(_world.get_child(0).get_node_or_null("CampusBridgeExtension") == null,
-		"scan wrapper has no bridge")
+	var points: Array[Vector3] = []
+	for p in meta["bridge_points"]:
+		points.append(Vector3(p[0], p[1], p[2]))
+	# Include the actual transition from the bridge to the original street.
+	var end := points[-1] + Vector3(0, 0, -3)
+	var ground := _ray(end)
+	_check(not ground.is_empty(), "bridge joins measured scan ground")
+	if not ground.is_empty():
+		end.y = ground["position"].y
+		points.append(end)
+	points[0] = points[0].lerp(points[1], .2)
+	for sprint in [false, true]:
+		for reverse in [false, true]:
+			var route := points.duplicate()
+			if reverse:
+				route.reverse()
+			await _follow_bridge(route, sprint, reverse)
 	await _guards(meta["guard_test_edges"] if meta.has("guard_test_edges") else meta["edges"])
 	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "mouse stays uncaptured")
 	var report := {"passed": _passed, "failed": _failed, "checks": _results, "rendering": "headless; no rendered FPS measured"}
@@ -81,6 +96,40 @@ func _run() -> void:
 	file.close()
 	print("[access] RESULT %d passed / %d failed" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
+
+func _follow_bridge(points: Array, sprint: bool, reverse: bool) -> void:
+	await _settle(points[0])
+	var ok := _player.is_on_floor()
+	var min_clearance := 0.0
+	var target := 1
+	var frames := 0
+	var last := _player.global_position
+	var stagnant := 0
+	Input.action_press("move_forward")
+	if sprint:
+		Input.action_press("sprint")
+	while target < points.size() and frames < 9000 and stagnant < 180:
+		_direction(points[target])
+		await physics_frame
+		_player.call("_physics_process", 1.0 / 60)
+		frames += 1
+		var delta := _player.global_position - last
+		stagnant = stagnant + 1 if Vector2(delta.x, delta.z).length() < .004 else 0
+		last = _player.global_position
+		var a: Vector3 = points[target - 1]
+		var b: Vector3 = points[target]
+		var flat := Vector2(b.x - a.x, b.z - a.z)
+		var fraction := clampf(Vector2(last.x - a.x, last.z - a.z).dot(flat) / flat.length_squared(), 0, 1)
+		var expected_y := lerpf(a.y, b.y, fraction)
+		min_clearance = minf(min_clearance, last.y - expected_y)
+		if last.y < expected_y - .6:
+			ok = false
+			break
+		if Vector2(last.x - b.x, last.z - b.z).length() < .25:
+			target += 1
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	_check(ok and target == points.size(), "bridge traversal sprint=%s reverse=%s" % [sprint, reverse], {"waypoint": target, "total": points.size(), "end": str(last), "frames": frames, "min_clearance": min_clearance})
 
 func _guards(edges: Array) -> void:
 	var candidates: Array = []

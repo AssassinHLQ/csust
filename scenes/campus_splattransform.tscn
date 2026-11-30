@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=34 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform/Tile_0_0.scn" id="Tile_0_0"]
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform/Tile_1_0.scn" id="Tile_1_0"]
@@ -32,6 +32,7 @@
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform/Tile_3_5.scn" id="Tile_3_5"]
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform/Tile_4_5.scn" id="Tile_4_5"]
 [ext_resource type="PackedScene" path="res://scenes/campus_splattransform/ScanBoundary.scn" id="ScanBoundary"]
+[ext_resource type="PackedScene" path="res://scenes/campus_splattransform/CampusBridgeExtension.scn" id="CampusBridgeExtension"]
 
 [node name="CampusSplatTransform" type="Node3D"]
 
@@ -98,3 +99,5 @@
 [node name="Tile_4_5" parent="." instance=ExtResource("Tile_4_5")]
 
 [node name="ScanBoundary" parent="." instance=ExtResource("ScanBoundary")]
+
+[node name="CampusBridgeExtension" parent="." instance=ExtResource("CampusBridgeExtension")]
